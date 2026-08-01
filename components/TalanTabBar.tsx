@@ -1,0 +1,106 @@
+/**
+ * Floating pill tab bar — faithful to the prototype's `.nav` (raised surface, 1px line,
+ * 28px radius, 4 column items, accent-green active). Rendered as a custom tabBar so the
+ * look matches exactly rather than the platform default.
+ */
+import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { interpolate, useAnimatedStyle } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Icon, type IconName } from '@/components/Icon';
+import { useStrings } from '@/i18n';
+import { useChrome } from '@/state/ChromeContext';
+import { colors, radius } from '@/theme/tokens';
+import { fonts } from '@/theme/typography';
+
+const TAB_ICONS: Record<string, IconName> = {
+  index: 'home',
+  camera: 'camera',
+  learn: 'book',
+  profile: 'user',
+};
+
+export function TalanTabBar({ state, navigation }: BottomTabBarProps) {
+  const insets = useSafeAreaInsets();
+  const s = useStrings();
+  const { hidden } = useChrome();
+
+  // Slides fully out of frame (and stops taking touches) when the feed scrolls down.
+  const barStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(hidden.value, [0, 1], [1, 0]),
+    transform: [{ translateY: interpolate(hidden.value, [0, 1], [0, 130]) }],
+  }));
+
+  const labels: Record<string, string> = {
+    index: s.nav.home,
+    camera: s.nav.camera,
+    learn: s.nav.learn,
+    profile: s.nav.profile,
+  };
+
+  return (
+    <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) + 6 }]}>
+      <Animated.View style={[styles.pill, barStyle]}>
+        {state.routes.map((route, index) => {
+          const focused = state.index === index;
+          const color = focused ? colors.acc : colors.tmut;
+          const onPress = () => {
+            const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+            if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
+          };
+          return (
+            <Pressable
+              key={route.key}
+              onPress={onPress}
+              accessibilityRole="button"
+              accessibilityState={focused ? { selected: true } : {}}
+              accessibilityLabel={labels[route.name]}
+              style={styles.item}>
+              <Icon name={TAB_ICONS[route.name] ?? 'home'} size={22} color={color} />
+              <Text style={[styles.label, { color, fontFamily: focused ? fonts.semibold : fonts.medium }]}>
+                {labels[route.name]}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </Animated.View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  pill: {
+    width: '100%',
+    maxWidth: 340,
+    height: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 22,
+    marginHorizontal: 20,
+    backgroundColor: colors.raised,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.pill,
+    shadowColor: '#000',
+    shadowOpacity: 0.5,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 16,
+  },
+  item: {
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 6,
+  },
+  label: {
+    fontSize: 11,
+  },
+});

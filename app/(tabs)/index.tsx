@@ -1,98 +1,178 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { Icon } from '@/components/Icon';
+import { PostCard } from '@/components/PostCard';
+import { POSTS } from '@/data/mock';
+import { useStrings } from '@/i18n';
+import { useChrome } from '@/state/ChromeContext';
+import { colors, radius } from '@/theme/tokens';
+import { fonts } from '@/theme/typography';
+
+const AnimatedFlatList = Animated.createAnimatedComponent(FlatList<(typeof POSTS)[number]>);
+/** ignore sub-pixel jitter so the chrome doesn't flicker mid-scroll */
+const DIR_THRESHOLD = 4;
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const insets = useSafeAreaInsets();
+  const s = useStrings();
+  const [tab, setTab] = useState(0);
+  const { hidden } = useChrome();
+  const lastY = useSharedValue(0);
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  // Other tabs should always show their chrome, so reset when Home loses focus.
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        hidden.value = withTiming(0, { duration: 220 });
+      };
+    }, [hidden])
+  );
+
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: (e) => {
+      const y = e.contentOffset.y;
+      const dy = y - lastY.value;
+      if (y <= 0) {
+        hidden.value = withTiming(0, { duration: 220 });
+      } else if (dy > DIR_THRESHOLD) {
+        hidden.value = withTiming(1, { duration: 220 });
+      } else if (dy < -DIR_THRESHOLD) {
+        hidden.value = withTiming(0, { duration: 220 });
+      }
+      lastY.value = y;
+    },
+  });
+
+  // Brand row collapses to nothing as the chrome hides.
+  const brandStyle = useAnimatedStyle(() => ({
+    height: interpolate(hidden.value, [0, 1], [36, 0]),
+    marginBottom: interpolate(hidden.value, [0, 1], [14, 0]),
+    opacity: interpolate(hidden.value, [0, 1], [1, 0]),
+    transform: [{ translateY: interpolate(hidden.value, [0, 1], [0, -8]) }],
+  }));
+
+  // Plan morphs from a labelled pill into a circular FAB and drops toward the corner.
+  const planWrapStyle = useAnimatedStyle(() => ({
+    bottom: interpolate(hidden.value, [0, 1], [insets.bottom + 92, insets.bottom + 24]),
+  }));
+  const planStyle = useAnimatedStyle(() => ({
+    width: interpolate(hidden.value, [0, 1], [116, 56]),
+    height: interpolate(hidden.value, [0, 1], [52, 56]),
+    borderRadius: interpolate(hidden.value, [0, 1], [26, 28]),
+  }));
+  const planLabelStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(hidden.value, [0, 1], [1, 0]),
+    maxWidth: interpolate(hidden.value, [0, 1], [60, 0]),
+    marginLeft: interpolate(hidden.value, [0, 1], [8, 0]),
+  }));
+
+  const Header = (
+    <View style={styles.header}>
+      <Animated.View style={[styles.brandRow, brandStyle]}>
+        <View style={styles.brand}>
+          <Text style={styles.mark}>{s.home.brandMark}</Text>
+          <Text style={styles.word}>{s.home.brandWord}</Text>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Notifications" hitSlop={8} style={styles.bell}>
+          <Icon name="bell" size={24} color={colors.tprim} />
+        </Pressable>
+      </Animated.View>
+
+      <Pressable
+        accessibilityRole="search"
+        accessibilityLabel={s.home.searchPlaceholder}
+        onPress={() => router.push('/choosing')}
+        style={styles.search}>
+        <Icon name="search" size={20} color={colors.tmut} />
+        <Text style={styles.searchText}>{s.home.searchPlaceholder}</Text>
+      </Pressable>
+
+      <View style={styles.tabs}>
+        {s.home.tabs.map((label, i) => {
+          const active = i === tab;
+          return (
+            <Pressable key={label} onPress={() => setTab(i)} style={styles.tab} accessibilityRole="tab" accessibilityState={{ selected: active }}>
+              <Text style={[styles.tabText, active && styles.tabTextActive]}>{label}</Text>
+              {active && <View style={styles.tabUnderline} />}
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <AnimatedFlatList
+        data={POSTS}
+        keyExtractor={(p) => p.name + p.title}
+        renderItem={({ item }) => <PostCard post={item} onPress={() => router.push('/choosing')} />}
+        ListHeaderComponent={Header}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.feed}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+      />
+
+      <Animated.View style={[styles.planWrap, planWrapStyle]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={s.home.plan} onPress={() => router.push('/choosing')}>
+          <Animated.View style={planStyle}>
+            <LinearGradient
+              colors={[colors.acc, colors.accDeep]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.plan}>
+              <Icon name="compass" size={20} color={colors.white} />
+              <Animated.Text numberOfLines={1} style={[styles.planLabel, planLabelStyle]}>
+                {s.home.plan}
+              </Animated.Text>
+            </LinearGradient>
+          </Animated.View>
+        </Pressable>
+      </Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  screen: { flex: 1, backgroundColor: colors.bg },
+  feed: { paddingHorizontal: 16, paddingBottom: 150, gap: 16 },
+
+  header: { paddingTop: 6, paddingBottom: 14, gap: 14, backgroundColor: colors.bg },
+  brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', overflow: 'hidden' },
+  brand: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  mark: { fontFamily: fonts.bold, fontSize: 22, color: colors.tprim, letterSpacing: 0.4 },
+  word: { fontFamily: fonts.semibold, fontSize: 17, color: colors.tsec },
+  bell: { padding: 6 },
+
+  search: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, height: 44, paddingHorizontal: 16,
+    borderRadius: radius.xl, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  searchText: { fontFamily: fonts.regular, fontSize: 15, color: colors.tmut },
+
+  tabs: { flexDirection: 'row', gap: 26, justifyContent: 'center' },
+  tab: { alignItems: 'center', paddingBottom: 6 },
+  tabText: { fontFamily: fonts.medium, fontSize: 14, color: colors.tmut },
+  tabTextActive: { fontFamily: fonts.semibold, color: colors.acc },
+  tabUnderline: { position: 'absolute', bottom: 0, height: 3, width: 24, borderRadius: 2, backgroundColor: colors.acc },
+
+  planWrap: { position: 'absolute', alignSelf: 'center' },
+  plan: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    borderRadius: 28, overflow: 'hidden',
+    shadowColor: colors.acc, shadowOpacity: 0.4, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 12,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
+  planLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white, overflow: 'hidden' },
 });
