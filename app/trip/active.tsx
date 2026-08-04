@@ -1,143 +1,291 @@
 /**
- * Trip active — the "Camping 101" safety-course completion gate shown after Start trip.
- * Either take the course, or hold the button for ~2.5s to assert you already know it.
- * Releasing early resets the fill; completing it returns to the Homepage.
+ * Active trip — the screen the whole product exists for.
+ *
+ * This route previously held a "Camping 101" completion gate: it blocked starting a
+ * trip behind a course, offered a 2.5s press-and-hold to assert you already knew the
+ * material, and then sent you back to the tab bar. That punished experienced hikers,
+ * pressured beginners, and left the check-in loop — the reason anyone installs a
+ * dead-man's-switch app — with no screen at all. The course now lives in the Learn
+ * tab, where it is chosen rather than tolled.
+ *
+ * What this screen owes the user, in priority order: how long until my contact is
+ * alerted, one unmissable way to reset that clock, where I am in numbers I can read
+ * aloud, and a way to call for help.
  */
+import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, {
-  cancelAnimation,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import { useEffect, useState } from 'react';
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
+import { parseDate } from '@/components/trip/DatePickerSheet';
+import { useToast } from '@/components/ui/Toast';
 import { useStrings } from '@/i18n';
-import { colors, radius } from '@/theme/tokens';
-import { fonts } from '@/theme/typography';
+import { makeStyles, useColors } from '@/state/ThemeContext';
+import { useTrip } from '@/state/TripContext';
+import { radius, tint } from '@/theme/tokens';
+import { type } from '@/theme/typography';
 
-const HOLD_MS = 2500;
+/**
+ * Placeholder position. There is no location permission or backend in this pass, so
+ * this stands in for a GPS fix the same way data/mock.ts stands in for an API.
+ */
+const MOCK_POSITION = { lat: 24.0612, lon: 121.2698, ageMinutes: 18 };
+const MOCK_PRESSURE = { hPa: 1008, falling: true };
+
+/** Amount a single "extend" adds, in hours. */
+const EXTEND_HOURS = 2;
 
 export default function TripActiveScreen() {
   const insets = useSafeAreaInsets();
   const s = useStrings();
+  const c = useColors();
+  const styles = useStyles();
+  const toast = useToast();
+  const { trail, tripName, returnDate, extraHours, lastCheckIn, checkIn, extendDeadline } = useTrip();
 
-  const progress = useSharedValue(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const clearTimer = useCallback(() => {
-    if (timer.current) {
-      clearTimeout(timer.current);
-      timer.current = null;
-    }
+  // One tick a second keeps the countdown honest without a timer per element.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
   }, []);
 
-  useEffect(() => clearTimer, [clearTimer]);
+  const deadline = deadlineFrom(returnDate, extraHours);
+  const remainingMs = deadline ? deadline.getTime() - now : null;
+  const overdue = remainingMs !== null && remainingMs <= 0;
 
-  const goHome = useCallback(() => {
-    clearTimer();
-    progress.value = 0;
-    router.replace('/(tabs)');
-  }, [clearTimer, progress]);
+  // Amber inside two hours, red inside thirty minutes: the colour should change while
+  // there is still time to act on it.
+  const urgency =
+    remainingMs === null ? 'none'
+    : remainingMs <= 0 ? 'overdue'
+    : remainingMs < 30 * 60_000 ? 'critical'
+    : remainingMs < 2 * 60 * 60_000 ? 'soon'
+    : 'ok';
 
-  const startHold = () => {
-    clearTimer();
-    progress.value = withTiming(1, { duration: HOLD_MS });
-    timer.current = setTimeout(goHome, HOLD_MS);
+  const clockColor =
+    urgency === 'overdue' || urgency === 'critical' ? c.danger
+    : urgency === 'soon' ? c.warning
+    : c.tprim;
+
+  const onCheckIn = () => {
+    checkIn();
+    if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    toast(s.active.checkedIn);
   };
 
-  const cancelHold = () => {
-    clearTimer();
-    cancelAnimation(progress);
-    progress.value = withTiming(0, { duration: 280 });
+  const onExtend = () => {
+    extendDeadline(EXTEND_HOURS);
+    toast(s.active.extendedBy);
   };
 
-  const fillStyle = useAnimatedStyle(() => ({ width: `${progress.value * 100}%` }));
+  const coords = `${MOCK_POSITION.lat.toFixed(4)}° N  ${MOCK_POSITION.lon.toFixed(4)}° E`;
+  const onCopy = async () => {
+    await Clipboard.setStringAsync(coords);
+    toast(s.active.copied);
+  };
+
+  if (!trail) {
+    return (
+      <View style={[styles.screen, styles.empty, { paddingTop: insets.top + 80 }]}>
+        <Icon name="compass" size={40} color={c.tmut} />
+        <Text style={styles.emptyTitle}>{s.active.empty}</Text>
+        <Text style={styles.emptyBody}>{s.active.emptyBody}</Text>
+        <Pressable onPress={() => router.replace('/choosing')} accessibilityRole="button" style={styles.primary}>
+          <Text style={styles.primaryText}>{s.active.plan}</Text>
+        </Pressable>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.screen}>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 64, paddingBottom: insets.bottom + 40 }]}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }]}
         showsVerticalScrollIndicator={false}>
-        <View style={styles.msg}>
-          <Text style={styles.head}>{s.gate.head}</Text>
-          <Text style={styles.learnNow}>{s.gate.learnNow}</Text>
-          <View style={styles.badgeRow}>
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{s.gate.free}</Text>
-            </View>
-            <Text style={styles.badgeNote}>{s.gate.freeNote}</Text>
+        <View style={styles.header}>
+          <View style={styles.headerText}>
+            <Text style={styles.trailName} numberOfLines={1}>{tripName || trail.name}</Text>
+            <Text style={styles.trailSub} numberOfLines={1}>
+              {trail.loc}{trail.kind ? ` · ${s.choosing.kind[trail.kind]}` : ''}
+            </Text>
+          </View>
+          <View style={styles.offline}>
+            <View style={styles.offlineDot} />
+            <Text style={styles.offlineText}>{s.active.offline}</Text>
           </View>
         </View>
 
+        {/* The countdown is the single most important number on the screen. */}
+        <View style={[styles.clockCard, overdue && { backgroundColor: tint(c.danger, 0.12), borderColor: c.danger }]}>
+          <Text style={styles.overline}>{overdue ? s.active.overdue : s.active.deadline}</Text>
+          <Text style={[styles.clock, { color: clockColor }]} accessibilityLiveRegion="polite">
+            {remainingMs === null ? '—' : formatRemaining(Math.abs(remainingMs))}
+          </Text>
+          <Text style={styles.clockSub}>
+            {overdue ? s.active.overdueBody : `${s.active.until} ${returnDate || '—'}`}
+          </Text>
+        </View>
+
         <Pressable
-          onPress={() => router.push('/(tabs)/learn')}
+          onPress={onCheckIn}
           accessibilityRole="button"
-          accessibilityLabel={s.gate.course}
-          style={styles.course}>
-          <Text style={styles.courseText}>{s.gate.course}</Text>
-          <Icon name="arrowRight" size={20} color={colors.acc} />
+          accessibilityLabel={s.active.checkIn}
+          style={({ pressed }) => [styles.checkIn, pressed && styles.checkInPressed]}>
+          <Icon name="shield" size={22} color={c.accInk} />
+          <View>
+            <Text style={styles.checkInText}>{s.active.checkIn}</Text>
+            <Text style={styles.checkInSub}>{s.active.checkInSub}</Text>
+          </View>
         </Pressable>
 
-        <View style={styles.or}>
-          <View style={styles.orLine} />
-          <Text style={styles.orText}>{s.common.or}</Text>
-          <View style={styles.orLine} />
+        <Pressable onPress={onExtend} accessibilityRole="button" style={styles.secondary}>
+          <Icon name="clock" size={17} color={c.acc} />
+          <Text style={styles.secondaryText}>{s.active.extend}</Text>
+        </Pressable>
+
+        <View style={styles.card}>
+          <View style={styles.cardHead}>
+            <Text style={styles.overline}>{s.active.position}</Text>
+            <Text style={styles.age}>{MOCK_POSITION.ageMinutes}m</Text>
+          </View>
+          <Text style={styles.coords} accessibilityLabel={coords}>{coords}</Text>
+          <Pressable onPress={onCopy} accessibilityRole="button" style={styles.copyBtn}>
+            <Icon name="copy" size={16} color={c.tprim} />
+            <Text style={styles.copyText}>{s.active.copy}</Text>
+          </Pressable>
+
+          <View style={styles.statRow}>
+            {trail.peakM ? <Stat value={`${trail.peakM.toLocaleString()}m`} label={s.active.elevation} /> : null}
+            {trail.gainM ? <Stat value={`↑${trail.gainM.toLocaleString()}m`} label={s.active.climbed} /> : null}
+            <Stat
+              value={`${MOCK_PRESSURE.hPa}${MOCK_PRESSURE.falling ? '↓' : ''}`}
+              label={s.active.pressure}
+              tone={MOCK_PRESSURE.falling ? c.warning : undefined}
+            />
+          </View>
         </View>
 
-        <View style={styles.holdWrap}>
-          <Pressable
-            onPressIn={startHold}
-            onPressOut={cancelHold}
-            accessibilityRole="button"
-            accessibilityLabel={`${s.gate.mastered} — ${s.gate.holdHint}`}
-            style={styles.hold}>
-            <Animated.View style={[styles.holdFill, fillStyle]} pointerEvents="none" />
-            <Text style={styles.holdLabel}>{s.gate.mastered}</Text>
-          </Pressable>
-          <Text style={styles.holdHint}>{s.gate.holdHint}</Text>
-        </View>
+        <Pressable onPress={() => toast(s.active.sosToast)} accessibilityRole="button" style={styles.sos}>
+          <Icon name="alertTriangle" size={20} color={c.danger} />
+          <Text style={styles.sosText}>{s.active.sos}</Text>
+          <View style={styles.grow} />
+          <Icon name="chevronRight" size={18} color={c.danger} />
+        </Pressable>
+
+        <Text style={styles.footer}>
+          {s.active.synced} {lastCheckIn ? formatAgo(now - lastCheckIn) : '—'} · {s.active.notified}
+        </Text>
       </ScrollView>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  content: { alignItems: 'center', paddingHorizontal: 22 },
+function Stat({ value, label, tone }: { value: string; label: string; tone?: string }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.stat}>
+      <Text style={[styles.statValue, tone ? { color: tone } : null]} numberOfLines={1}>{value}</Text>
+      <Text style={styles.statLabel} numberOfLines={1}>{label}</Text>
+    </View>
+  );
+}
 
-  msg: { marginBottom: 22, maxWidth: 320, alignItems: 'center' },
-  head: { fontFamily: fonts.semibold, fontSize: 16.5, lineHeight: 24, color: colors.tprim, textAlign: 'center' },
-  learnNow: { fontFamily: fonts.extrabold, fontSize: 21, color: colors.tprim, marginTop: 16 },
-  badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 11 },
-  badge: { backgroundColor: colors.acc, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  badgeText: {
-    fontFamily: fonts.extrabold, fontSize: 11, letterSpacing: 0.6,
-    textTransform: 'uppercase', color: colors.accInk,
+/** Planned return date plus any extensions the user has added. */
+function deadlineFrom(returnDate: string, extraHours: number): Date | null {
+  const base = parseDate(returnDate);
+  if (!base) return null;
+  return new Date(base.getTime() + extraHours * 3_600_000);
+}
+
+/** "14h 30m" while there is a day or less, "2d 4h" beyond that. */
+function formatRemaining(ms: number): string {
+  const totalMinutes = Math.floor(ms / 60_000);
+  const days = Math.floor(totalMinutes / (60 * 24));
+  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+  const minutes = totalMinutes % 60;
+  if (days > 0) return `${days}d ${hours}h`;
+  return `${hours}h ${String(minutes).padStart(2, '0')}m`;
+}
+
+function formatAgo(ms: number): string {
+  const minutes = Math.max(0, Math.floor(ms / 60_000));
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  return `${Math.floor(minutes / 60)}h ago`;
+}
+
+const useStyles = makeStyles((c) => ({
+  screen: { flex: 1, backgroundColor: c.bg },
+  content: { paddingHorizontal: 16, gap: 12 },
+
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 2 },
+  headerText: { flex: 1, gap: 2 },
+  trailName: { ...type.title, color: c.tprim },
+  trailSub: { ...type.label, color: c.tsec },
+  offline: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingHorizontal: 10,
+    borderRadius: radius.round, backgroundColor: c.raised, borderWidth: 1, borderColor: c.line,
   },
-  badgeNote: { fontFamily: fonts.regular, fontSize: 13, color: colors.tsec },
+  offlineDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: c.tmut },
+  offlineText: { ...type.caption, color: c.tsec },
 
-  course: {
-    width: '100%', maxWidth: 330, height: 60, paddingHorizontal: 18, borderRadius: radius.md,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line,
+  clockCard: {
+    backgroundColor: c.card, borderWidth: 1, borderColor: c.line, borderRadius: radius.lg,
+    paddingVertical: 18, paddingHorizontal: 16, alignItems: 'center', gap: 5,
   },
-  courseText: { fontFamily: fonts.bold, fontSize: 16, color: colors.tprim },
+  overline: { ...type.overline, color: c.tmut },
+  clock: { ...type.monoDisplay },
+  clockSub: { ...type.label, color: c.tsec, textAlign: 'center' },
 
-  or: { flexDirection: 'row', alignItems: 'center', gap: 12, width: '100%', maxWidth: 330, marginVertical: 18 },
-  orLine: { flex: 1, height: 1, backgroundColor: colors.line },
-  orText: { fontFamily: fonts.regular, fontSize: 13, color: colors.tmut },
-
-  holdWrap: { width: '100%', maxWidth: 330 },
-  hold: {
-    position: 'relative', overflow: 'hidden', height: 56, borderRadius: 28,
-    backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.line,
-    alignItems: 'center', justifyContent: 'center',
+  checkIn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12,
+    backgroundColor: c.acc, borderRadius: radius.md, paddingVertical: 17, paddingHorizontal: 16,
   },
-  holdFill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: colors.accDeep },
-  holdLabel: { fontFamily: fonts.bold, fontSize: 15, color: colors.tprim },
-  holdHint: { fontFamily: fonts.regular, fontSize: 12, color: colors.tmut, textAlign: 'center', marginTop: 9 },
-});
+  checkInPressed: { backgroundColor: c.accDeep, transform: [{ scale: 0.99 }] },
+  checkInText: { ...type.heading, color: c.accInk },
+  checkInSub: { ...type.caption, color: c.accInk, opacity: 0.75 },
+
+  secondary: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    paddingVertical: 13, borderRadius: radius.md, borderWidth: 1, borderColor: c.line,
+  },
+  secondaryText: { ...type.label, color: c.tprim },
+
+  card: { backgroundColor: c.card, borderWidth: 1, borderColor: c.line, borderRadius: radius.lg, padding: 14, gap: 10 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  age: { ...type.mono, fontSize: 12, color: c.tmut },
+  // Large, tabular, high contrast: this gets read aloud to a rescue dispatcher.
+  coords: { ...type.monoLarge, color: c.tprim },
+  copyBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
+    height: 44, borderRadius: radius.sm, backgroundColor: c.raised, borderWidth: 1, borderColor: c.line,
+  },
+  copyText: { ...type.label, color: c.tprim },
+
+  statRow: { flexDirection: 'row', gap: 8 },
+  stat: { flex: 1, backgroundColor: c.bg, borderRadius: radius.sm, paddingVertical: 8, paddingHorizontal: 10, gap: 1 },
+  statValue: { ...type.mono, fontSize: 14, color: c.tprim },
+  statLabel: { ...type.caption, color: c.tmut },
+
+  sos: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 14,
+    borderRadius: radius.md, backgroundColor: tint(c.danger, 0.12),
+  },
+  sosText: { ...type.bodySemibold, color: c.danger },
+  grow: { flex: 1 },
+
+  footer: { ...type.caption, color: c.tmut, textAlign: 'center', marginTop: 2 },
+
+  empty: { alignItems: 'center', paddingHorizontal: 32, gap: 10 },
+  emptyTitle: { ...type.heading, color: c.tprim, marginTop: 6 },
+  emptyBody: { ...type.body, color: c.tsec, textAlign: 'center' },
+  primary: {
+    marginTop: 8, backgroundColor: c.acc, borderRadius: radius.md,
+    paddingVertical: 14, paddingHorizontal: 22, minHeight: 48, justifyContent: 'center',
+  },
+  primaryText: { ...type.bodySemibold, color: c.accInk },
+}));

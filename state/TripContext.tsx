@@ -23,6 +23,12 @@ export interface TripState {
   graceHours: number;
   /** download item id -> enabled */
   downloads: Record<string, boolean>;
+  /** the trip has been started and the safety loop is running */
+  started: boolean;
+  /** epoch ms of the last "I'm safe" check-in, or null if none yet */
+  lastCheckIn: number | null;
+  /** hours added to the planned return deadline via "extend" */
+  extraHours: number;
 }
 
 export interface TripActions {
@@ -32,6 +38,11 @@ export interface TripActions {
   togglePartner: (id: string) => void;
   setDownload: (id: string, enabled: boolean) => void;
   setAllDownloads: (enabled: boolean) => void;
+  /** begin the safety loop — called when the wizard's Confirm step finishes */
+  startTrip: () => void;
+  /** "I'm safe": records the check-in that keeps the dead-man's switch from firing */
+  checkIn: () => void;
+  extendDeadline: (hours: number) => void;
   reset: () => void;
 }
 
@@ -48,6 +59,9 @@ const initialState = (): TripState => ({
   partnerIds: [],
   graceHours: 3,
   downloads: defaultDownloads(),
+  started: false,
+  lastCheckIn: null,
+  extraHours: 0,
 });
 
 const TripContext = createContext<(TripState & TripActions) | null>(null);
@@ -70,6 +84,9 @@ export function TripProvider({ children }: { children: ReactNode }) {
       setDownload: (id, enabled) => setState((s) => ({ ...s, downloads: { ...s.downloads, [id]: enabled } })),
       setAllDownloads: (enabled) =>
         setState((s) => ({ ...s, downloads: Object.fromEntries(Object.keys(s.downloads).map((k) => [k, enabled])) })),
+      startTrip: () => setState((s) => ({ ...s, started: true, lastCheckIn: Date.now() })),
+      checkIn: () => setState((s) => ({ ...s, lastCheckIn: Date.now() })),
+      extendDeadline: (hours) => setState((s) => ({ ...s, extraHours: s.extraHours + hours })),
       reset: () => setState(initialState()),
     }),
     []

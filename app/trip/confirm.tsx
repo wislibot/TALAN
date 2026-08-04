@@ -21,7 +21,7 @@ import { fonts } from '@/theme/typography';
 export default function ConfirmStepScreen() {
   const s = useStrings();
   const toast = useToast();
-  const { trail, startDate, returnDate, trustedContact, alerts, partnerIds, graceHours } = useTrip();
+  const { trail, startDate, returnDate, trustedContact, alerts, partnerIds, graceHours, startTrip } = useTrip();
 
   // Everything below is derived from the earlier steps — nothing is stored twice.
   // Trip length comes from the date range now that Route has no separate "Days Out".
@@ -69,7 +69,11 @@ export default function ConfirmStepScreen() {
       headerTitle={s.confirm.title}
       headerSub={s.confirm.sub}
       ctaLabel={s.confirm.startTrip}
-      onContinue={() => router.push('/trip/active')}
+      onContinue={() => {
+        // Starting the trip arms the dead-man's switch and records the first check-in.
+        startTrip();
+        router.replace('/trip/active');
+      }}
       ctaContent={
         <>
           <Icon name="shield" size={18} color="#fff" />
