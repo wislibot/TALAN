@@ -29,6 +29,14 @@ export const en = {
     tabs: ['For you', 'Following', 'Nearby'],
     plan: 'Plan',
   },
+  post: {
+    safe: 'Returned safely',
+    onTrail: 'on trail',
+    climbed: 'climbed',
+    checkIns: 'check-ins',
+    headsUp: 'Heads-up:',
+    useful: 'found useful',
+  },
   stub: {
     cameraTitle: 'Camera',
     cameraBody: 'Plant & wildlife ID lands in a later pass.',
@@ -50,6 +58,17 @@ export const en = {
     importRoute: 'Import a route',
     recent: 'Recent',
     saved: 'Saved',
+    /** Trip type. Kept in Chinese in both locales — these are the terms the
+     *  Taiwanese outdoor community actually uses, English has no crisp equivalent. */
+    kind: { hike: '登山', traverse: '縱走', river: '溯溪' },
+    /** Access permits, likewise the official Taiwanese terms. */
+    permitPark: '入園證',
+    permitMountain: '入山證',
+    packReady: 'Pack',
+    packNone: 'No pack',
+    densityPhoto: 'Photo',
+    densityList: 'List',
+    densityLabel: 'Result density',
   },
   trip: {
     steps: ['Route', 'Contact', 'Download', 'Confirm'],
@@ -191,6 +210,14 @@ export const zh: Strings = {
     tabs: ['為你推薦', '追蹤中', '附近'],
     plan: '規劃',
   },
+  post: {
+    safe: '平安下山',
+    onTrail: '行程時間',
+    climbed: '總爬升',
+    checkIns: '回報次數',
+    headsUp: '注意：',
+    useful: '人覺得有用',
+  },
   stub: {
     cameraTitle: '相機',
     cameraBody: '植物與野生動物辨識將於後續版本推出。',
@@ -212,6 +239,14 @@ export const zh: Strings = {
     importRoute: '匯入路線',
     recent: '最近瀏覽',
     saved: '已收藏',
+    kind: { hike: '登山', traverse: '縱走', river: '溯溪' },
+    permitPark: '入園證',
+    permitMountain: '入山證',
+    packReady: '離線包',
+    packNone: '無離線包',
+    densityPhoto: '圖片',
+    densityList: '列表',
+    densityLabel: '顯示密度',
   },
   trip: {
     steps: ['路線', '聯絡人', '離線下載', '確認'],

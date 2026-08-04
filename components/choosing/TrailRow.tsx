@@ -1,62 +1,155 @@
 /**
- * TrailRow — port of the prototype's `trailRow()`: gradient thumb with a save toggle,
- * name/location, star rating, and a difficulty + length + time stat line. Shared by the
- * sheet's trail list and the search overlay's recent/saved lists.
+ * TrailRow — a trail in the picker sheet and the search overlay.
+ *
+ * Carries the photo (what does this place look like?) *and* the planning signals a
+ * safety app owns: trip type, whether a permit is required, whether an offline pack
+ * exists, and the shape of the climb. The photo answers "do I want to go"; the rest
+ * answers "can I go, and what am I in for".
+ *
+ * One component, three densities — `dense` is the list view, `compact` is the search
+ * overlay. They share a data model, so a change lands in all of them at once.
  */
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
+import { ElevationSpark } from '@/components/ElevationSpark';
 import { Icon } from '@/components/Icon';
 import type { Trail } from '@/data/mock';
-import { colors, difficultyColor } from '@/theme/tokens';
-import { fonts } from '@/theme/typography';
+import { useStrings } from '@/i18n';
+import { makeStyles, useColors } from '@/state/ThemeContext';
+import { difficultyColorFor, tint } from '@/theme/tokens';
+import { type } from '@/theme/typography';
 
 interface TrailRowProps {
   trail: Trail;
   onPress: (trail: Trail) => void;
   /** search-overlay variant uses tighter horizontal padding */
   compact?: boolean;
+  /** list-density variant: one line per trail, small thumbnail retained */
+  dense?: boolean;
 }
 
-export function TrailRow({ trail, onPress, compact }: TrailRowProps) {
+export function TrailRow({ trail, onPress, compact, dense }: TrailRowProps) {
   const [saved, setSaved] = useState(false);
-  const diff = difficultyColor[trail.diff];
+  const c = useColors();
+  const s = useStrings();
+  const styles = useStyles();
+  const diff = difficultyColorFor(c)[trail.diff];
+
+  const permitLabel =
+    trail.permit === 'park' ? s.choosing.permitPark
+    : trail.permit === 'mountain' ? s.choosing.permitMountain
+    : null;
+
+  // Spoken as one phrase, so a screen-reader user gets the permit warning without
+  // having to explore the row.
+  const a11yLabel = [
+    trail.name,
+    trail.loc,
+    trail.diff,
+    trail.len,
+    permitLabel ? `${permitLabel} required` : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  if (dense) {
+    return (
+      <Pressable
+        onPress={() => onPress(trail)}
+        accessibilityRole="button"
+        accessibilityLabel={a11yLabel}
+        style={styles.denseRow}>
+        <LinearGradient colors={trail.grad} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.denseThumb} />
+        <View style={styles.denseInfo}>
+          <Text style={styles.name} numberOfLines={1}>{trail.name}</Text>
+          <Text style={styles.denseStats} numberOfLines={1}>
+            {trail.gainM ? `↑${trail.gainM.toLocaleString()} · ` : ''}{trail.len} · {trail.time}
+          </Text>
+        </View>
+        <View style={styles.denseRight}>
+          <View style={[styles.chip, { backgroundColor: tint(diff) }]}>
+            <Text style={[styles.chipText, { color: diff }]}>{trail.diff}</Text>
+          </View>
+          {permitLabel ? <Icon name="fileText" size={14} color={c.warning} /> : null}
+        </View>
+      </Pressable>
+    );
+  }
 
   return (
     <Pressable
       onPress={() => onPress(trail)}
       accessibilityRole="button"
-      accessibilityLabel={`${trail.name}, ${trail.loc}`}
+      accessibilityLabel={a11yLabel}
       style={[styles.row, compact && styles.rowCompact]}>
-      <LinearGradient
-        colors={trail.grad}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.photo}>
-        <Pressable
-          onPress={() => setSaved((v) => !v)}
-          accessibilityRole="button"
-          accessibilityLabel={saved ? `Remove ${trail.name} from saved` : `Save ${trail.name}`}
-          accessibilityState={{ selected: saved }}
-          hitSlop={6}
-          style={styles.save}>
-          <Icon name="bookmark" size={15} color={saved ? colors.acc : '#fff'} />
-        </Pressable>
-      </LinearGradient>
+      <View style={styles.media}>
+        <LinearGradient colors={trail.grad} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.photo}>
+          <Pressable
+            onPress={() => setSaved((v) => !v)}
+            accessibilityRole="button"
+            accessibilityLabel={saved ? `Remove ${trail.name} from saved` : `Save ${trail.name}`}
+            accessibilityState={{ selected: saved }}
+            hitSlop={10}
+            style={styles.save}>
+            <Icon name="bookmark" size={15} color={saved ? c.acc : '#fff'} />
+          </Pressable>
+          {trail.peakM ? <Text style={styles.peak}>{trail.peakM.toLocaleString()}m</Text> : null}
+        </LinearGradient>
+        {trail.profile ? (
+          <View style={styles.spark}>
+            <ElevationSpark profile={trail.profile} width={104} height={20} color={c.acc} fill={tint(c.acc, 0.16)} />
+          </View>
+        ) : null}
+      </View>
 
       <View style={styles.info}>
-        <Text style={styles.name} numberOfLines={1}>{trail.name}</Text>
-        <Text style={styles.loc}>{trail.loc}</Text>
+        <View style={styles.titleRow}>
+          <Text style={styles.name} numberOfLines={1}>{trail.name}</Text>
+          {trail.kind ? (
+            <View style={[styles.chip, { backgroundColor: tint(c.acc) }]}>
+              <Text style={[styles.chipText, { color: c.acc }]}>{s.choosing.kind[trail.kind]}</Text>
+            </View>
+          ) : null}
+        </View>
+        <Text style={styles.loc} numberOfLines={1}>{trail.loc}</Text>
+
         <View style={styles.rate}>
-          <Icon name="star" size={14} color={colors.acc} />
+          <Icon name="star" size={14} color={c.acc} />
           <Text style={styles.rateNum}>{trail.rating}</Text>
           <Text style={styles.rateRevs}>({trail.revs})</Text>
         </View>
+
+        <View style={styles.badges}>
+          {permitLabel ? (
+            <View style={[styles.chip, styles.chipIcon, { backgroundColor: tint(c.warning) }]}>
+              <Icon name="fileText" size={12} color={c.warning} />
+              <Text style={[styles.chipText, { color: c.warning }]}>{permitLabel}</Text>
+            </View>
+          ) : null}
+          {trail.packMB ? (
+            <View style={[styles.chip, styles.chipIcon, { backgroundColor: tint(c.success) }]}>
+              <Icon name="check" size={12} color={c.success} />
+              <Text style={[styles.chipText, { color: c.success }]}>{s.choosing.packReady} {trail.packMB}MB</Text>
+            </View>
+          ) : (
+            <View style={[styles.chip, { backgroundColor: tint(c.tmut, 0.14) }]}>
+              <Text style={[styles.chipText, { color: c.tsec }]}>{s.choosing.packNone}</Text>
+            </View>
+          )}
+        </View>
+
         <View style={styles.stats}>
-          <View style={[styles.chip, { backgroundColor: diff + '2b' }]}>
+          <View style={[styles.chip, { backgroundColor: tint(diff) }]}>
             <Text style={[styles.chipText, { color: diff }]}>{trail.diff}</Text>
           </View>
+          {trail.gainM ? (
+            <>
+              <Text style={styles.dot}>·</Text>
+              <Text style={styles.statMono}>↑{trail.gainM.toLocaleString()}m</Text>
+            </>
+          ) : null}
           <Text style={styles.dot}>·</Text>
           <Text style={styles.statText}>{trail.len}</Text>
           <Text style={styles.dot}>·</Text>
@@ -67,23 +160,45 @@ export function TrailRow({ trail, onPress, compact }: TrailRowProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 12, padding: 14, borderBottomWidth: 1, borderBottomColor: colors.line },
+const useStyles = makeStyles((c) => ({
+  row: { flexDirection: 'row', gap: 12, padding: 14, borderBottomWidth: 1, borderBottomColor: c.line },
   rowCompact: { paddingHorizontal: 2 },
+
+  media: { width: 104 },
   photo: { width: 104, height: 82, borderRadius: 14, overflow: 'hidden' },
   save: {
     position: 'absolute', top: 6, right: 6, width: 26, height: 26, borderRadius: 13,
     backgroundColor: 'rgba(11,13,12,0.5)', alignItems: 'center', justifyContent: 'center',
   },
+  peak: {
+    position: 'absolute', left: 7, bottom: 6, color: '#fff', ...type.caption,
+    textShadowColor: 'rgba(0,0,0,0.75)', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 },
+  },
+  spark: { marginTop: 4, height: 20, overflow: 'hidden' },
+
   info: { flex: 1, gap: 3 },
-  name: { fontFamily: fonts.semibold, fontSize: 15, color: colors.tprim },
-  loc: { fontFamily: fonts.regular, fontSize: 12, color: colors.tmut },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  name: { ...type.bodySemibold, color: c.tprim, flexShrink: 1 },
+  loc: { ...type.caption, color: c.tmut },
   rate: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  rateNum: { fontFamily: fonts.semibold, fontSize: 12, color: colors.tprim },
-  rateRevs: { fontFamily: fonts.medium, fontSize: 12, color: colors.tsec },
-  stats: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 2 },
-  chip: { height: 20, paddingHorizontal: 8, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  chipText: { fontFamily: fonts.semibold, fontSize: 11 },
-  statText: { fontFamily: fonts.regular, fontSize: 12, color: colors.tsec },
-  dot: { color: colors.tmut, fontSize: 12 },
-});
+  rateNum: { ...type.captionMedium, color: c.tprim },
+  rateRevs: { ...type.caption, color: c.tsec },
+
+  badges: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3, flexWrap: 'wrap' },
+  stats: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 3 },
+  chip: { height: 22, paddingHorizontal: 8, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  chipIcon: { flexDirection: 'row', gap: 4 },
+  chipText: { ...type.captionMedium },
+  statText: { ...type.caption, color: c.tsec },
+  statMono: { ...type.mono, fontSize: 12, color: c.tsec },
+  dot: { color: c.tmut, ...type.caption },
+
+  denseRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingHorizontal: 14,
+    borderBottomWidth: 1, borderBottomColor: c.line,
+  },
+  denseThumb: { width: 38, height: 30, borderRadius: 7 },
+  denseInfo: { flex: 1, gap: 2 },
+  denseStats: { ...type.mono, fontSize: 12, color: c.tsec },
+  denseRight: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+}));
