@@ -194,7 +194,7 @@ export default function ChoosingScreen() {
                   <LinearGradient
                     colors={[`${c.bg}00`, c.bg]}
                     start={{ x: 0, y: 0.5 }}
-                    end={{ x: 0.36, y: 0.5 }}
+                    end={{ x: 0.22, y: 0.5 }}
                     style={StyleSheet.absoluteFill}
                     pointerEvents="none"
                   />
@@ -332,8 +332,9 @@ const useStyles = makeStyles((c) => ({
   summary: { ...type.heading, color: c.tprim, paddingHorizontal: 18, paddingTop: 2, paddingBottom: 18 },
 
   sheetHead: { borderBottomWidth: 1, borderBottomColor: c.line, justifyContent: 'center' },
-  // Right padding clears the sort + density cluster floating over the chip strip.
-  chips: { gap: 8, paddingHorizontal: 14, paddingVertical: 12, paddingRight: 176 },
+  // Right padding must clear the whole pinned cluster (density toggle + gap + sort
+  // button + its padding), or the last chip sits underneath it at rest.
+  chips: { gap: 8, paddingHorizontal: 14, paddingVertical: 12, paddingRight: 232 },
   chip: {
     flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12,
     borderRadius: 17, backgroundColor: c.card, borderWidth: 1, borderColor: c.line,
@@ -341,7 +342,9 @@ const useStyles = makeStyles((c) => ({
   chipActive: { backgroundColor: tint(c.acc, 0.16), borderColor: c.acc },
   chipText: { ...type.label, color: c.tsec },
   chipTextActive: { color: c.acc },
-  sortWrap: { position: 'absolute', right: 0, top: 0, bottom: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 30, paddingRight: 12 },
+  // paddingLeft is the runway the gradient needs to fade the scrolling chips out
+  // before they reach the opaque controls — without it a chip is simply guillotined.
+  sortWrap: { position: 'absolute', right: 0, top: 0, bottom: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 72, paddingRight: 12 },
   sortBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 13,
     borderRadius: 17, backgroundColor: c.raised, borderWidth: 1, borderColor: c.line,
