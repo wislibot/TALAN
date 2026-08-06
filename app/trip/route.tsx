@@ -5,8 +5,9 @@
  */
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 
+import { makeStyles, useColors } from '@/state/ThemeContext';
 import { Icon } from '@/components/Icon';
 import { ConditionsRow } from '@/components/trip/ConditionsRow';
 import { DatePickerSheet } from '@/components/trip/DatePickerSheet';
@@ -15,7 +16,7 @@ import { RoutePreview } from '@/components/trip/RoutePreview';
 import { StepLayout } from '@/components/trip/StepLayout';
 import { useStrings } from '@/i18n';
 import { useTrip } from '@/state/TripContext';
-import { colors, radius } from '@/theme/tokens';
+
 import { fonts } from '@/theme/typography';
 
 type DateTarget = 'start' | 'end' | null;
@@ -27,6 +28,8 @@ function joinList(items: string[]): string {
 }
 
 export default function RouteStepScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const s = useStrings();
   const { trail, tripName, startDate, returnDate, patch } = useTrip();
 
@@ -115,6 +118,8 @@ function DateField({
 }: {
   label: string; value: string; placeholder: string; invalid: boolean; onPress: () => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <View style={[styles.field, styles.dateField]}>
       <Text style={styles.fieldLabel}>{label}</Text>
@@ -134,27 +139,27 @@ function DateField({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   title: {
-    fontFamily: fonts.bold, fontSize: 26, color: colors.tprim, lineHeight: 30,
+    fontFamily: fonts.bold, fontSize: 26, color: c.tprim, lineHeight: 30,
     marginTop: 8, marginBottom: 18, marginHorizontal: 2,
   },
 
   details: { gap: 16 },
-  detailsLabel: { fontFamily: fonts.bold, fontSize: 18, color: colors.tprim },
+  detailsLabel: { fontFamily: fonts.bold, fontSize: 18, color: c.tprim },
   field: { gap: 8 },
-  fieldLabel: { fontFamily: fonts.semibold, fontSize: 13, color: colors.tsec },
+  fieldLabel: { fontFamily: fonts.semibold, fontSize: 13, color: c.tsec },
   input: {
-    height: 48, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.card,
-    borderWidth: 1, borderColor: colors.line, color: colors.tprim,
+    height: 48, paddingHorizontal: 14, borderRadius: 14, backgroundColor: c.card,
+    borderWidth: 1, borderColor: c.line, color: c.tprim,
     fontFamily: fonts.regular, fontSize: 15,
   },
-  inputInvalid: { borderColor: colors.danger },
+  inputInvalid: { borderColor: c.danger },
 
   dateRow: { flexDirection: 'row', gap: 12 },
   dateField: { flex: 1, minWidth: 0 },
   dateInput: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, paddingHorizontal: 12 },
   dateValue: { flexShrink: 1 },
-  dateText: { fontFamily: fonts.regular, fontSize: 15, color: colors.tprim },
-  datePlaceholder: { fontFamily: fonts.regular, fontSize: 15, color: colors.tmut },
-});
+  dateText: { fontFamily: fonts.regular, fontSize: 15, color: c.tprim },
+  datePlaceholder: { fontFamily: fonts.regular, fontSize: 15, color: c.tmut },
+}));

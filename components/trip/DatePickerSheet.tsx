@@ -9,7 +9,8 @@ import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, radius } from '@/theme/tokens';
+import { makeStyles } from '@/state/ThemeContext';
+import { radius } from '@/theme/tokens';
 import { fonts } from '@/theme/typography';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -50,6 +51,7 @@ interface DatePickerSheetProps {
 }
 
 export function DatePickerSheet({ visible, value, onSelect, onClose }: DatePickerSheetProps) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   // Prototype opens on July 2026.
   const [cursor, setCursor] = useState({ y: 2026, m: 6 });
@@ -112,29 +114,29 @@ export function DatePickerSheet({ visible, value, onSelect, onClose }: DatePicke
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.5)' },
   panel: {
-    position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.bg,
+    position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: c.bg,
     borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl,
-    borderTopWidth: 1, borderTopColor: colors.line, paddingHorizontal: 14,
+    borderTopWidth: 1, borderTopColor: c.line, paddingHorizontal: 14,
   },
-  grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: colors.line, alignSelf: 'center', marginVertical: 11 },
+  grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: c.line, alignSelf: 'center', marginVertical: 11 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4, paddingBottom: 14 },
-  month: { fontFamily: fonts.bold, fontSize: 16, color: colors.tprim },
+  month: { fontFamily: fonts.bold, fontSize: 16, color: c.tprim },
   nav: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: colors.card,
-    borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center',
+    width: 36, height: 36, borderRadius: 18, backgroundColor: c.card,
+    borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center',
   },
-  navText: { fontFamily: fonts.medium, fontSize: 18, color: colors.tprim, lineHeight: 22 },
+  navText: { fontFamily: fonts.medium, fontSize: 18, color: c.tprim, lineHeight: 22 },
 
   dow: { flexDirection: 'row', marginBottom: 6 },
-  dowText: { flex: 1, textAlign: 'center', fontFamily: fonts.bold, fontSize: 11, color: colors.tmut },
+  dowText: { flex: 1, textAlign: 'center', fontFamily: fonts.bold, fontSize: 11, color: c.tmut },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: `${100 / 7}%`, aspectRatio: 1, alignItems: 'center', justifyContent: 'center', padding: 1 },
   day: { width: '100%', height: '100%', borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  daySel: { backgroundColor: colors.acc },
-  dayText: { fontFamily: fonts.regular, fontSize: 14, color: colors.tprim },
+  daySel: { backgroundColor: c.acc },
+  dayText: { fontFamily: fonts.regular, fontSize: 14, color: c.tprim },
   dayTextSel: { fontFamily: fonts.bold, color: '#fff' },
-});
+}));

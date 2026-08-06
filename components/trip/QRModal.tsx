@@ -6,8 +6,9 @@ import { useMemo } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 
+import { makeStyles, useColors } from '@/state/ThemeContext';
 import { useStrings } from '@/i18n';
-import { colors, radius } from '@/theme/tokens';
+import { radius } from '@/theme/tokens';
 import { fonts } from '@/theme/typography';
 
 const N = 23;
@@ -32,6 +33,7 @@ function buildModules(): { x: number; y: number }[] {
 }
 
 function Finder({ fx, fy }: { fx: number; fy: number }) {
+  const colors = useColors();
   return (
     <>
       <Rect x={fx * CELL} y={fy * CELL} width={7 * CELL} height={7 * CELL} fill={colors.bg} />
@@ -42,6 +44,8 @@ function Finder({ fx, fy }: { fx: number; fy: number }) {
 }
 
 export function QRModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
   const s = useStrings();
   const modules = useMemo(buildModules, []);
 
@@ -71,18 +75,18 @@ export function QRModal({ visible, onClose }: { visible: boolean; onClose: () =>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.6)' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   card: {
-    width: 280, maxWidth: '80%', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line,
+    width: 280, maxWidth: '80%', backgroundColor: c.card, borderWidth: 1, borderColor: c.line,
     borderRadius: 20, padding: 22, alignItems: 'center',
   },
   codeWrap: { backgroundColor: '#fff', borderRadius: 12, padding: 12 },
-  caption: { fontFamily: fonts.regular, fontSize: 13, color: colors.tsec, textAlign: 'center', marginTop: 14, marginBottom: 16, lineHeight: 18 },
+  caption: { fontFamily: fonts.regular, fontSize: 13, color: c.tsec, textAlign: 'center', marginTop: 14, marginBottom: 16, lineHeight: 18 },
   close: {
-    width: '100%', height: 44, borderRadius: radius.xl, backgroundColor: colors.raised,
-    borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center',
+    width: '100%', height: 44, borderRadius: radius.xl, backgroundColor: c.raised,
+    borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center',
   },
-  closeText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.tprim },
-});
+  closeText: { fontFamily: fonts.semibold, fontSize: 14, color: c.tprim },
+}));

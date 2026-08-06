@@ -7,7 +7,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
 
-import { colors } from '@/theme/tokens';
+
+import { makeStyles, useColors } from '@/state/ThemeContext';
 import { fonts } from '@/theme/typography';
 
 /** count pins, positioned as % of the map area (from the prototype's inline styles) */
@@ -33,6 +34,8 @@ const FAINT_PATHS = [
 ];
 
 export function MapBackdrop() {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <View style={StyleSheet.absoluteFill}>
       {/* base terrain wash */}
@@ -69,7 +72,7 @@ export function MapBackdrop() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   glow: { position: 'absolute', borderRadius: 999, opacity: 0.9 },
   glowA: { left: '-16%', top: '4%', width: '76%', height: '32%', backgroundColor: 'rgba(63,163,90,0.10)' },
   glowB: { right: '-16%', top: '42%', width: '70%', height: '30%', backgroundColor: 'rgba(47,160,196,0.08)' },
@@ -81,7 +84,7 @@ const styles = StyleSheet.create({
     height: 34,
     paddingHorizontal: 9,
     borderRadius: 17,
-    backgroundColor: colors.acc,
+    backgroundColor: c.acc,
     borderWidth: 2,
     borderColor: 'rgba(255,255,255,0.9)',
     alignItems: 'center',
@@ -97,4 +100,4 @@ const styles = StyleSheet.create({
   },
   pinText: { fontFamily: fonts.bold, fontSize: 13, color: '#06130B' },
   me: { width: 20, minWidth: 20, height: 20, paddingHorizontal: 0, backgroundColor: '#2FA0C4', marginLeft: -10, marginTop: -10 },
-});
+}));

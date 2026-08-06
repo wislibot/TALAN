@@ -5,8 +5,9 @@
  */
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
-import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Share, Text, View } from 'react-native';
 
+import { makeStyles, useColors } from '@/state/ThemeContext';
 import { Icon, type IconName } from '@/components/Icon';
 import { daysBetween } from '@/components/trip/DatePickerSheet';
 import { SectionHead } from '@/components/trip/GroupCard';
@@ -15,10 +16,12 @@ import { useToast } from '@/components/ui/Toast';
 import { PARTNERS } from '@/data/mock';
 import { useStrings } from '@/i18n';
 import { useTrip } from '@/state/TripContext';
-import { colors, radius } from '@/theme/tokens';
+import { radius, tint } from '@/theme/tokens';
 import { fonts } from '@/theme/typography';
 
 export default function ConfirmStepScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const s = useStrings();
   const toast = useToast();
   const { trail, startDate, returnDate, trustedContact, alerts, partnerIds, graceHours, startTrip } = useTrip();
@@ -130,47 +133,47 @@ export default function ConfirmStepScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   ctaText: { fontFamily: fonts.bold, fontSize: 16, color: '#fff' },
 
   sumCard: {
-    marginTop: 2, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line,
+    marginTop: 2, backgroundColor: c.card, borderWidth: 1, borderColor: c.line,
     borderRadius: radius.lg, overflow: 'hidden',
   },
   sumRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
-  sumRowBorder: { borderTopWidth: 1, borderTopColor: colors.line },
+  sumRowBorder: { borderTopWidth: 1, borderTopColor: c.line },
   sumIcon: {
-    width: 36, height: 36, borderRadius: 11, backgroundColor: colors.raised,
-    borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center',
+    width: 36, height: 36, borderRadius: 11, backgroundColor: c.raised,
+    borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center',
   },
   sumText: { flex: 1 },
   sumLabel: {
     fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.7,
-    textTransform: 'uppercase', color: colors.tmut,
+    textTransform: 'uppercase', color: c.tmut,
   },
-  sumVal: { fontFamily: fonts.semibold, fontSize: 15, color: colors.tprim, marginTop: 2, lineHeight: 20 },
+  sumVal: { fontFamily: fonts.semibold, fontSize: 15, color: c.tprim, marginTop: 2, lineHeight: 20 },
 
   trackCard: {
-    marginTop: 22, backgroundColor: 'rgba(63,163,90,0.10)', borderWidth: 1,
-    borderColor: 'rgba(63,163,90,0.32)', borderRadius: radius.lg, padding: 16,
+    marginTop: 22, backgroundColor: tint(c.acc, 0.1), borderWidth: 1,
+    borderColor: tint(c.acc, 0.32), borderRadius: radius.lg, padding: 16,
   },
   trackHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
-  trackHeadText: { flex: 1, fontFamily: fonts.bold, fontSize: 13, color: colors.acc },
+  trackHeadText: { flex: 1, fontFamily: fonts.bold, fontSize: 13, color: c.acc },
   trackField: {
     flexDirection: 'row', alignItems: 'center', gap: 8, height: 46,
     paddingLeft: 14, paddingRight: 6, borderRadius: radius.sm,
-    backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line,
+    backgroundColor: c.bg, borderWidth: 1, borderColor: c.line,
   },
-  trackUrl: { flex: 1, fontSize: 14, color: colors.tprim, fontFamily: 'monospace' },
+  trackUrl: { flex: 1, fontSize: 14, color: c.tprim, fontFamily: 'monospace' },
   trackBtn: {
-    width: 34, height: 34, borderRadius: 9, backgroundColor: colors.raised,
-    borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center',
+    width: 34, height: 34, borderRadius: 9, backgroundColor: c.raised,
+    borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center',
   },
   trackTags: { flexDirection: 'row', gap: 16, marginTop: 12, flexWrap: 'wrap' },
   trackTag: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  ttDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.acc },
-  trackTagText: { fontFamily: fonts.regular, fontSize: 12, color: colors.tsec },
+  ttDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.acc },
+  trackTagText: { fontFamily: fonts.regular, fontSize: 12, color: c.tsec },
 
   ownNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 20, marginHorizontal: 2 },
-  ownNoteText: { flex: 1, fontFamily: fonts.regular, fontSize: 12, color: colors.tmut, lineHeight: 19 },
-});
+  ownNoteText: { flex: 1, fontFamily: fonts.regular, fontSize: 12, color: c.tmut, lineHeight: 19 },
+}));

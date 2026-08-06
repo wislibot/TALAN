@@ -5,7 +5,8 @@
  * `fill: true` handles the mixed/filled glyphs (star, more, filter dots).
  */
 import Svg, { Circle, Line, Path, Polygon, Polyline, Rect } from 'react-native-svg';
-import { colors } from '@/theme/tokens';
+
+import { useColors } from '@/state/ThemeContext';
 
 type Prim =
   | { t: 'path'; d: string; fill?: boolean }
@@ -79,15 +80,19 @@ interface IconProps {
   strokeWidth?: number;
 }
 
-export function Icon({ name, size = 24, color = colors.tprim, strokeWidth }: IconProps) {
+export function Icon({ name, size = 24, color, strokeWidth }: IconProps) {
+  // Defaulting inside the component rather than in the signature keeps the fallback
+  // on the *active* palette — a default parameter would freeze it to one theme.
+  const palette = useColors();
+  const tint = color ?? palette.tprim;
   const def: IconDef = ICONS[name];
   const sw = strokeWidth ?? def.sw ?? 2;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       {def.prims.map((p, i) => {
-        const strokeProps = { stroke: color, strokeWidth: sw, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+        const strokeProps = { stroke: tint, strokeWidth: sw, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
         const filled = 'fill' in p && p.fill;
-        const fillProps = filled ? { fill: color, stroke: 'none' as const } : { fill: 'none' as const };
+        const fillProps = filled ? { fill: tint, stroke: 'none' as const } : { fill: 'none' as const };
         switch (p.t) {
           case 'path':
             return <Path key={i} d={p.d} {...strokeProps} {...fillProps} />;

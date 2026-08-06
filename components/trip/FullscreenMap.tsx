@@ -6,15 +6,19 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles, useColors } from '@/state/ThemeContext';
+import { tint } from '@/theme/tokens';
 import { Icon } from '@/components/Icon';
 import { MapBackdrop } from '@/components/choosing/MapBackdrop';
 import { useStrings } from '@/i18n';
-import { colors } from '@/theme/tokens';
+
 import { fonts } from '@/theme/typography';
 
 const FULL_PATH = 'M74 660 C 150 520, 118 380, 214 336 S 322 176, 300 96';
 
 export function FullscreenMap({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const s = useStrings();
 
@@ -42,12 +46,12 @@ export function FullscreenMap({ visible, onClose }: { visible: boolean; onClose:
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+const useStyles = makeStyles((c) => ({
+  screen: { flex: 1, backgroundColor: c.bg },
   title: { position: 'absolute', left: 20, zIndex: 3, fontFamily: fonts.bold, fontSize: 16, color: '#fff' },
   close: {
     position: 'absolute', right: 16, zIndex: 3, width: 40, height: 40, borderRadius: 20,
-    backgroundColor: 'rgba(30,34,31,0.92)', borderWidth: 1, borderColor: colors.line,
+    backgroundColor: tint(c.raised, 0.92), borderWidth: 1, borderColor: c.line,
     alignItems: 'center', justifyContent: 'center',
   },
-});
+}));

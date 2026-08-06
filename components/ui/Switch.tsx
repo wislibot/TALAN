@@ -3,9 +3,10 @@
  * on). Hand-built rather than RN's Switch so the dimensions/colors match exactly.
  */
 import { useEffect, useRef } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';import { makeStyles, useColors } from '@/state/ThemeContext';
 
-import { colors } from '@/theme/tokens';
+
+
 
 interface SwitchProps {
   value: boolean;
@@ -14,6 +15,8 @@ interface SwitchProps {
 }
 
 export function Switch({ value, onValueChange, accessibilityLabel }: SwitchProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const anim = useRef(new Animated.Value(value ? 1 : 0)).current;
 
   useEffect(() => {
@@ -38,7 +41,7 @@ export function Switch({ value, onValueChange, accessibilityLabel }: SwitchProps
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   wrap: { width: 46, height: 28, justifyContent: 'center' },
   track: { ...StyleSheet.absoluteFillObject, borderRadius: 14 },
   knob: {
@@ -55,4 +58,4 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     elevation: 2,
   },
-});
+}));

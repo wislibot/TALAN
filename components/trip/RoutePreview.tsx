@@ -8,14 +8,17 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { makeStyles, useColors } from '@/state/ThemeContext';
 import { Icon } from '@/components/Icon';
 import { useStrings } from '@/i18n';
-import { colors, radius } from '@/theme/tokens';
+import { radius, tint } from '@/theme/tokens';
 import { fonts } from '@/theme/typography';
 
 export const ROUTE_PATH = 'M26 144 C 78 112, 96 66, 150 78 S 250 44, 298 30';
 
 export function RoutePreview({ onExpand, children }: { onExpand?: () => void; children?: ReactNode }) {
+  const colors = useColors();
+  const styles = useStyles();
   const s = useStrings();
   return (
     <View style={styles.wrap}>
@@ -55,15 +58,15 @@ export function RoutePreview({ onExpand, children }: { onExpand?: () => void; ch
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   wrap: { marginBottom: 20 },
-  map: { height: 172, borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: colors.line },
+  map: { height: 172, borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: c.line },
   glowA: { position: 'absolute', left: '2%', top: '2%', width: '58%', height: '52%', borderRadius: 999, backgroundColor: 'rgba(63,163,90,0.12)' },
   glowB: { position: 'absolute', right: '2%', bottom: '4%', width: '52%', height: '50%', borderRadius: 999, backgroundColor: 'rgba(47,160,196,0.09)' },
 
   badge: {
     position: 'absolute', zIndex: 2, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10,
-    backgroundColor: 'rgba(11,13,12,0.72)', borderWidth: 1, borderColor: colors.line,
+    backgroundColor: tint(c.bg, 0.72), borderWidth: 1, borderColor: c.line,
   },
   badgeStart: { left: 12, bottom: 12 },
   badgeEnd: { right: 12, top: 12 },
@@ -71,7 +74,7 @@ const styles = StyleSheet.create({
 
   expand: {
     position: 'absolute', right: 12, bottom: 12, zIndex: 2, width: 38, height: 38, borderRadius: 12,
-    backgroundColor: 'rgba(30,34,31,0.92)', borderWidth: 1, borderColor: colors.line,
+    backgroundColor: tint(c.raised, 0.92), borderWidth: 1, borderColor: c.line,
     alignItems: 'center', justifyContent: 'center',
   },
-});
+}));

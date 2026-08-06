@@ -3,14 +3,16 @@
  * after ~1.9s). Exposed as a provider so any screen can call `useToast()`.
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, StyleSheet, Text } from 'react-native';
+import { Animated, Text } from 'react-native';
 
-import { colors, radius } from '@/theme/tokens';
+import { makeStyles } from '@/state/ThemeContext';
+import { radius, tint } from '@/theme/tokens';
 import { fonts } from '@/theme/typography';
 
 const ToastContext = createContext<(message: string) => void>(() => {});
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const styles = useStyles();
   const [message, setMessage] = useState<string | null>(null);
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(12)).current;
@@ -59,15 +61,15 @@ export function useToast(): (message: string) => void {
   return useContext(ToastContext);
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   toast: {
     position: 'absolute',
     bottom: 100,
     alignSelf: 'center',
     zIndex: 50,
-    backgroundColor: 'rgba(30,34,31,0.98)',
+    backgroundColor: tint(c.raised, 0.98),
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.line,
     paddingHorizontal: 18,
     paddingVertical: 11,
     borderRadius: radius.xl,
@@ -78,5 +80,5 @@ const styles = StyleSheet.create({
     elevation: 20,
     maxWidth: '86%',
   },
-  text: { fontFamily: fonts.semibold, fontSize: 13, color: colors.tprim, textAlign: 'center' },
-});
+  text: { fontFamily: fonts.semibold, fontSize: 13, color: c.tprim, textAlign: 'center' },
+}));

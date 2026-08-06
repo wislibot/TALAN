@@ -2,13 +2,15 @@
  * Stepper — port of the prototype's `stepperHTML(active)`: four equal segments, each a
  * track bar + label. Completed and active segments are accent-filled; upcoming are muted.
  */
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
+import { makeStyles } from '@/state/ThemeContext';
 import { useStrings } from '@/i18n';
-import { colors } from '@/theme/tokens';
+
 import { fonts } from '@/theme/typography';
 
 export function Stepper({ active }: { active: 0 | 1 | 2 | 3 }) {
+  const styles = useStyles();
   const s = useStrings();
   return (
     <View style={styles.stepper} accessibilityRole="progressbar" accessibilityValue={{ min: 1, max: 4, now: active + 1 }}>
@@ -26,11 +28,11 @@ export function Stepper({ active }: { active: 0 | 1 | 2 | 3 }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   stepper: { flex: 1, flexDirection: 'row', gap: 8 },
   step: { flex: 1, gap: 6 },
-  track: { height: 4, borderRadius: 2, backgroundColor: colors.line },
-  trackOn: { backgroundColor: colors.acc },
-  label: { fontFamily: fonts.semibold, fontSize: 11, color: colors.tmut },
-  labelActive: { color: colors.acc },
-});
+  track: { height: 4, borderRadius: 2, backgroundColor: c.line },
+  trackOn: { backgroundColor: c.acc },
+  label: { fontFamily: fonts.semibold, fontSize: 11, color: c.tmut },
+  labelActive: { color: c.acc },
+}));

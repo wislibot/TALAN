@@ -4,14 +4,15 @@
  * row-links, and a Clear / "See N trails" footer.
  */
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles, useColors } from '@/state/ThemeContext';
 import { Icon } from '@/components/Icon';
 import { Slider } from '@/components/ui/Slider';
 import { Switch } from '@/components/ui/Switch';
 import { useToast } from '@/components/ui/Toast';
-import { colors, radius } from '@/theme/tokens';
+import { tint } from '@/theme/tokens';
 import { fonts } from '@/theme/typography';
 
 const DIFFICULTIES = ['Easy', 'Moderate', 'Hard'] as const;
@@ -24,6 +25,8 @@ interface FilterModalProps {
 }
 
 export function FilterModal({ visible, onClose }: FilterModalProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const toast = useToast();
 
@@ -127,46 +130,46 @@ export function FilterModal({ visible, onClose }: FilterModalProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+const useStyles = makeStyles((c) => ({
+  screen: { flex: 1, backgroundColor: c.bg },
   head: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingBottom: 6 },
-  headTitle: { fontFamily: fonts.bold, fontSize: 26, color: colors.tprim },
+  headTitle: { fontFamily: fonts.bold, fontSize: 26, color: c.tprim },
   body: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16 },
 
-  sec: { paddingVertical: 18, borderBottomWidth: 1, borderBottomColor: colors.line },
+  sec: { paddingVertical: 18, borderBottomWidth: 1, borderBottomColor: c.line },
   secHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  secTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.tprim },
-  secVal: { fontFamily: fonts.semibold, fontSize: 14, color: colors.tsec },
-  desc: { fontFamily: fonts.regular, fontSize: 13, color: colors.tmut, marginTop: 4 },
+  secTitle: { fontFamily: fonts.bold, fontSize: 17, color: c.tprim },
+  secVal: { fontFamily: fonts.semibold, fontSize: 14, color: c.tsec },
+  desc: { fontFamily: fonts.regular, fontSize: 13, color: c.tmut, marginTop: 4 },
 
   seg: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 14 },
   chip: {
     flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12,
-    borderRadius: 17, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line,
+    borderRadius: 17, backgroundColor: c.card, borderWidth: 1, borderColor: c.line,
   },
   chipTall: { height: 38 },
-  chipActive: { backgroundColor: 'rgba(63,163,90,0.16)', borderColor: colors.acc },
-  chipText: { fontFamily: fonts.medium, fontSize: 13, color: colors.tsec },
-  chipTextActive: { color: colors.acc },
+  chipActive: { backgroundColor: tint(c.acc, 0.16), borderColor: c.acc },
+  chipText: { fontFamily: fonts.medium, fontSize: 13, color: c.tsec },
+  chipTextActive: { color: c.acc },
 
   rowToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14 },
-  rowToggleText: { fontFamily: fonts.medium, fontSize: 15, color: colors.tprim },
+  rowToggleText: { fontFamily: fonts.medium, fontSize: 15, color: c.tprim },
 
   rowLink: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingVertical: 17, borderBottomWidth: 1, borderBottomColor: colors.line,
+    paddingVertical: 17, borderBottomWidth: 1, borderBottomColor: c.line,
   },
-  rowLinkText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.tprim },
+  rowLinkText: { fontFamily: fonts.semibold, fontSize: 16, color: c.tprim },
 
   foot: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16,
-    paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.bg,
+    paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.line, backgroundColor: c.bg,
   },
-  clear: { fontFamily: fonts.semibold, fontSize: 15, color: colors.tprim, textDecorationLine: 'underline' },
+  clear: { fontFamily: fonts.semibold, fontSize: 15, color: c.tprim, textDecorationLine: 'underline' },
   see: {
-    flex: 1, maxWidth: 220, height: 52, borderRadius: 26, backgroundColor: colors.acc,
+    flex: 1, maxWidth: 220, height: 52, borderRadius: 26, backgroundColor: c.acc,
     alignItems: 'center', justifyContent: 'center',
-    shadowColor: colors.acc, shadowOpacity: 0.34, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 10,
+    shadowColor: c.acc, shadowOpacity: 0.34, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 10,
   },
   seeText: { fontFamily: fonts.bold, fontSize: 15, color: '#fff' },
-});
+}));

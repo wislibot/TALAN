@@ -4,9 +4,10 @@
  * matches exactly and no extra native dependency is required.
  */
 import { useCallback, useRef, useState } from 'react';
-import { PanResponder, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { PanResponder, View, type LayoutChangeEvent } from 'react-native';import { makeStyles } from '@/state/ThemeContext';
 
-import { colors } from '@/theme/tokens';
+
+
 
 const THUMB = 22;
 
@@ -20,6 +21,7 @@ interface SliderProps {
 }
 
 export function Slider({ min, max, value, onChange, step = 1, accessibilityLabel }: SliderProps) {
+  const styles = useStyles();
   const [width, setWidth] = useState(0);
   const widthRef = useRef(0);
   const startValue = useRef(value);
@@ -79,10 +81,10 @@ export function Slider({ min, max, value, onChange, step = 1, accessibilityLabel
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   wrap: { height: THUMB + 10, justifyContent: 'center', marginTop: 12 },
-  track: { height: 4, borderRadius: 2, backgroundColor: colors.line, marginHorizontal: THUMB / 2, overflow: 'hidden' },
-  fill: { height: 4, borderRadius: 2, backgroundColor: colors.acc },
+  track: { height: 4, borderRadius: 2, backgroundColor: c.line, marginHorizontal: THUMB / 2, overflow: 'hidden' },
+  fill: { height: 4, borderRadius: 2, backgroundColor: c.acc },
   thumb: {
     position: 'absolute',
     width: THUMB,
@@ -90,11 +92,11 @@ const styles = StyleSheet.create({
     borderRadius: THUMB / 2,
     backgroundColor: '#fff',
     borderWidth: 2,
-    borderColor: colors.acc,
+    borderColor: c.acc,
     shadowColor: '#000',
     shadowOpacity: 0.4,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
     elevation: 4,
   },
-});
+}));

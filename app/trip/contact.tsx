@@ -5,8 +5,9 @@
  */
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 
+import { makeStyles, useColors } from '@/state/ThemeContext';
 import { Icon } from '@/components/Icon';
 import { GroupCard, GroupRow, SectionHead } from '@/components/trip/GroupCard';
 import { PartnerAvatar, PartnerSheet } from '@/components/trip/PartnerSheet';
@@ -17,10 +18,12 @@ import { Switch } from '@/components/ui/Switch';
 import { PARTNERS } from '@/data/mock';
 import { useStrings } from '@/i18n';
 import { useTrip } from '@/state/TripContext';
-import { colors, radius } from '@/theme/tokens';
+
 import { fonts } from '@/theme/typography';
 
 export default function ContactStepScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const s = useStrings();
   const { trustedContact, alerts, partnerIds, graceHours, patch, setAlert, togglePartner } = useTrip();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -128,40 +131,40 @@ export default function ContactStepScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   field: { gap: 8, marginBottom: 20 },
-  fieldLabel: { fontFamily: fonts.semibold, fontSize: 13, color: colors.tsec },
+  fieldLabel: { fontFamily: fonts.semibold, fontSize: 13, color: c.tsec },
   input: {
-    height: 48, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.card,
-    borderWidth: 1, borderColor: colors.line, color: colors.tprim,
+    height: 48, paddingHorizontal: 14, borderRadius: 14, backgroundColor: c.card,
+    borderWidth: 1, borderColor: c.line, color: c.tprim,
     fontFamily: fonts.regular, fontSize: 15,
   },
 
   section: { marginTop: 26 },
-  body: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.tmut },
-  note: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: colors.tmut, marginTop: 14 },
+  body: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: c.tmut },
+  note: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, color: c.tmut, marginTop: 14 },
 
   selectedList: { gap: 8, marginTop: 14 },
   gsRow: {
     flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12,
-    backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 14,
+    backgroundColor: c.card, borderWidth: 1, borderColor: c.line, borderRadius: 14,
   },
   gsInfo: { flex: 1 },
-  gsName: { fontFamily: fonts.semibold, fontSize: 15, color: colors.tprim },
-  gsSub: { fontFamily: fonts.regular, fontSize: 12, color: colors.tmut },
+  gsName: { fontFamily: fonts.semibold, fontSize: 15, color: c.tprim },
+  gsSub: { fontFamily: fonts.regular, fontSize: 12, color: c.tmut },
   remove: {
-    width: 26, height: 26, borderRadius: 13, backgroundColor: colors.raised,
-    borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center',
+    width: 26, height: 26, borderRadius: 13, backgroundColor: c.raised,
+    borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center',
   },
 
   addPartner: {
-    marginTop: 14, height: 50, borderRadius: 14, borderWidth: 1.5, borderColor: colors.line,
+    marginTop: 14, height: 50, borderRadius: 14, borderWidth: 1.5, borderColor: c.line,
     borderStyle: 'dashed', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
   },
-  addPartnerText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.tprim },
+  addPartnerText: { fontFamily: fonts.semibold, fontSize: 14, color: c.tprim },
 
   graceVal: {
-    fontFamily: fonts.extrabold, fontSize: 28, color: colors.tprim,
+    fontFamily: fonts.extrabold, fontSize: 28, color: c.tprim,
     marginTop: 8, marginBottom: 6,
   },
-});
+}));

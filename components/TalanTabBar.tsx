@@ -4,14 +4,15 @@
  * look matches exactly rather than the platform default.
  */
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles, useColors } from '@/state/ThemeContext';
 import { Icon, type IconName } from '@/components/Icon';
 import { useStrings } from '@/i18n';
 import { useChrome } from '@/state/ChromeContext';
-import { colors, radius } from '@/theme/tokens';
+import { radius } from '@/theme/tokens';
 import { fonts } from '@/theme/typography';
 
 const TAB_ICONS: Record<string, IconName> = {
@@ -22,6 +23,8 @@ const TAB_ICONS: Record<string, IconName> = {
 };
 
 export function TalanTabBar({ state, navigation }: BottomTabBarProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const s = useStrings();
   const { hidden } = useChrome();
@@ -69,7 +72,7 @@ export function TalanTabBar({ state, navigation }: BottomTabBarProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   wrap: {
     position: 'absolute',
     left: 0,
@@ -85,9 +88,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 22,
     marginHorizontal: 20,
-    backgroundColor: colors.raised,
+    backgroundColor: c.raised,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.line,
     borderRadius: radius.pill,
     shadowColor: '#000',
     shadowOpacity: 0.5,
@@ -103,4 +106,4 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 11,
   },
-});
+}));

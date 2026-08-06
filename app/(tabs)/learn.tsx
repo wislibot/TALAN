@@ -1,12 +1,14 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles } from '@/state/ThemeContext';
 import { LearnContent } from '@/components/LearnContent';
 import { useStrings } from '@/i18n';
-import { colors } from '@/theme/tokens';
+
 import { fonts } from '@/theme/typography';
 
 export default function LearnScreen() {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const s = useStrings();
   return (
@@ -22,10 +24,10 @@ export default function LearnScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+const useStyles = makeStyles((c) => ({
+  screen: { flex: 1, backgroundColor: c.bg },
   header: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14, gap: 4 },
-  title: { fontFamily: fonts.extrabold, fontSize: 24, color: colors.tprim },
-  sub: { fontFamily: fonts.regular, fontSize: 13.5, color: colors.tsec },
+  title: { fontFamily: fonts.extrabold, fontSize: 24, color: c.tprim },
+  sub: { fontFamily: fonts.regular, fontSize: 13.5, color: c.tsec },
   body: { paddingHorizontal: 16, paddingBottom: 150 },
-});
+}));

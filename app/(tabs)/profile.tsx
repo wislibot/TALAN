@@ -1,10 +1,11 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles, useColors } from '@/state/ThemeContext';
 import { Icon } from '@/components/Icon';
 import { useLanguage, useStrings } from '@/i18n';
 import type { Language } from '@/i18n/strings';
-import { colors, radius } from '@/theme/tokens';
+import { radius, tint } from '@/theme/tokens';
 import { fonts } from '@/theme/typography';
 
 const LANGUAGES: { id: Language; label: string }[] = [
@@ -13,6 +14,8 @@ const LANGUAGES: { id: Language; label: string }[] = [
 ];
 
 export default function ProfileScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const s = useStrings();
   const { lang, setLang } = useLanguage();
@@ -50,27 +53,27 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+const useStyles = makeStyles((c) => ({
+  screen: { flex: 1, backgroundColor: c.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40, gap: 12 },
   iconWrap: {
     width: 72, height: 72, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(63,163,90,0.14)', marginBottom: 6,
+    backgroundColor: tint(c.acc, 0.14), marginBottom: 6,
   },
-  title: { fontFamily: fonts.bold, fontSize: 22, color: colors.tprim },
-  body: { fontFamily: fonts.regular, fontSize: 14, color: colors.tsec, textAlign: 'center', lineHeight: 20 },
+  title: { fontFamily: fonts.bold, fontSize: 22, color: c.tprim },
+  body: { fontFamily: fonts.regular, fontSize: 14, color: c.tsec, textAlign: 'center', lineHeight: 20 },
   badge: {
     marginTop: 6, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999,
-    borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card,
+    borderWidth: 1, borderColor: c.line, backgroundColor: c.card,
   },
-  badgeText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.tmut },
+  badgeText: { fontFamily: fonts.semibold, fontSize: 12, color: c.tmut },
 
   langRow: { flexDirection: 'row', gap: 10, marginTop: 28 },
   langBtn: {
     paddingHorizontal: 18, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line,
+    backgroundColor: c.card, borderWidth: 1, borderColor: c.line,
   },
-  langBtnActive: { backgroundColor: 'rgba(63,163,90,0.16)', borderColor: colors.acc },
-  langText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.tsec },
-  langTextActive: { color: colors.acc },
-});
+  langBtnActive: { backgroundColor: tint(c.acc, 0.16), borderColor: c.acc },
+  langText: { fontFamily: fonts.semibold, fontSize: 14, color: c.tsec },
+  langTextActive: { color: c.acc },
+}));

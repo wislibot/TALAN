@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, Text, View } from 'react-native';
 import Animated, {
   interpolate,
   useAnimatedScrollHandler,
@@ -11,12 +11,13 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles, useColors } from '@/state/ThemeContext';
 import { Icon } from '@/components/Icon';
 import { PostCard } from '@/components/PostCard';
 import { POSTS } from '@/data/mock';
 import { useStrings } from '@/i18n';
 import { useChrome } from '@/state/ChromeContext';
-import { colors, radius } from '@/theme/tokens';
+import { radius } from '@/theme/tokens';
 import { fonts } from '@/theme/typography';
 
 const AnimatedFlatList = Animated.createAnimatedComponent(FlatList<(typeof POSTS)[number]>);
@@ -24,6 +25,8 @@ const AnimatedFlatList = Animated.createAnimatedComponent(FlatList<(typeof POSTS
 const DIR_THRESHOLD = 4;
 
 export default function HomeScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const s = useStrings();
   const [tab, setTab] = useState(0);
@@ -145,34 +148,34 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+const useStyles = makeStyles((c) => ({
+  screen: { flex: 1, backgroundColor: c.bg },
   feed: { paddingHorizontal: 16, paddingBottom: 150, gap: 16 },
 
-  header: { paddingTop: 6, paddingBottom: 14, gap: 14, backgroundColor: colors.bg },
+  header: { paddingTop: 6, paddingBottom: 14, gap: 14, backgroundColor: c.bg },
   brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', overflow: 'hidden' },
   brand: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  mark: { fontFamily: fonts.bold, fontSize: 22, color: colors.tprim, letterSpacing: 0.4 },
-  word: { fontFamily: fonts.semibold, fontSize: 17, color: colors.tsec },
+  mark: { fontFamily: fonts.bold, fontSize: 22, color: c.tprim, letterSpacing: 0.4 },
+  word: { fontFamily: fonts.semibold, fontSize: 17, color: c.tsec },
   bell: { padding: 6 },
 
   search: {
     flexDirection: 'row', alignItems: 'center', gap: 10, height: 44, paddingHorizontal: 16,
-    borderRadius: radius.xl, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line,
+    borderRadius: radius.xl, backgroundColor: c.card, borderWidth: 1, borderColor: c.line,
   },
-  searchText: { fontFamily: fonts.regular, fontSize: 15, color: colors.tmut },
+  searchText: { fontFamily: fonts.regular, fontSize: 15, color: c.tmut },
 
   tabs: { flexDirection: 'row', gap: 26, justifyContent: 'center' },
   tab: { alignItems: 'center', paddingBottom: 6 },
-  tabText: { fontFamily: fonts.medium, fontSize: 14, color: colors.tmut },
-  tabTextActive: { fontFamily: fonts.semibold, color: colors.acc },
-  tabUnderline: { position: 'absolute', bottom: 0, height: 3, width: 24, borderRadius: 2, backgroundColor: colors.acc },
+  tabText: { fontFamily: fonts.medium, fontSize: 14, color: c.tmut },
+  tabTextActive: { fontFamily: fonts.semibold, color: c.acc },
+  tabUnderline: { position: 'absolute', bottom: 0, height: 3, width: 24, borderRadius: 2, backgroundColor: c.acc },
 
   planWrap: { position: 'absolute', alignSelf: 'center' },
   plan: {
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     borderRadius: 28, overflow: 'hidden',
-    shadowColor: colors.acc, shadowOpacity: 0.4, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 12,
+    shadowColor: c.acc, shadowOpacity: 0.4, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 12,
   },
-  planLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white, overflow: 'hidden' },
-});
+  planLabel: { fontFamily: fonts.semibold, fontSize: 15, color: c.white, overflow: 'hidden' },
+}));

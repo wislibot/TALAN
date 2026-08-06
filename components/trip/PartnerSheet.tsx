@@ -6,14 +6,16 @@
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles, useColors } from '@/state/ThemeContext';
 import { Icon } from '@/components/Icon';
 import { useToast } from '@/components/ui/Toast';
 import { PARTNERS, type Partner } from '@/data/mock';
 import { useStrings } from '@/i18n';
-import { colors, radius } from '@/theme/tokens';
+import { radius } from '@/theme/tokens';
 import { fonts } from '@/theme/typography';
 
 export function PartnerAvatar({ partner, small }: { partner: Partner; small?: boolean }) {
+  const styles = useStyles();
   const size = small ? 26 : 44;
   return (
     <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: partner.color }]}>
@@ -31,6 +33,8 @@ interface PartnerSheetProps {
 }
 
 export function PartnerSheet({ visible, selectedIds, onToggle, onClose, onShowQR }: PartnerSheetProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const s = useStrings();
   const toast = useToast();
@@ -121,6 +125,8 @@ export function PartnerSheet({ visible, selectedIds, onToggle, onClose, onShowQR
 }
 
 function RemoveButton({ onPress, label, bare }: { onPress: () => void; label: string; bare?: boolean }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -133,15 +139,15 @@ function RemoveButton({ onPress, label, bare }: { onPress: () => void; label: st
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.5)' },
   panel: {
     position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '88%',
-    backgroundColor: colors.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl,
-    borderTopWidth: 1, borderTopColor: colors.line, paddingHorizontal: 16,
+    backgroundColor: c.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl,
+    borderTopWidth: 1, borderTopColor: c.line, paddingHorizontal: 16,
   },
-  grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: colors.line, alignSelf: 'center', marginVertical: 11 },
-  title: { fontFamily: fonts.bold, fontSize: 18, color: colors.tprim, paddingHorizontal: 2, paddingBottom: 6 },
+  grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: c.line, alignSelf: 'center', marginVertical: 11 },
+  title: { fontFamily: fonts.bold, fontSize: 18, color: c.tprim, paddingHorizontal: 2, paddingBottom: 6 },
 
   avatar: { alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontFamily: fonts.bold, fontSize: 15, color: '#06130B' },
@@ -149,53 +155,53 @@ const styles = StyleSheet.create({
 
   selCard: {
     flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, marginVertical: 4,
-    backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md,
+    backgroundColor: c.card, borderWidth: 1, borderColor: c.line, borderRadius: radius.md,
   },
   pills: { gap: 8, paddingVertical: 4 },
   pill: {
     flexDirection: 'row', alignItems: 'center', gap: 7, paddingLeft: 5, paddingRight: 8, paddingVertical: 5,
-    backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 22,
+    backgroundColor: c.card, borderWidth: 1, borderColor: c.line, borderRadius: 22,
   },
-  pillText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.tprim },
+  pillText: { fontFamily: fonts.semibold, fontSize: 13, color: c.tprim },
 
   info: { flex: 1 },
-  name: { fontFamily: fonts.semibold, fontSize: 15, color: colors.tprim },
-  sub: { fontFamily: fonts.regular, fontSize: 12, color: colors.tmut },
+  name: { fontFamily: fonts.semibold, fontSize: 15, color: c.tprim },
+  sub: { fontFamily: fonts.regular, fontSize: 12, color: c.tmut },
 
   secLabel: {
     fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase',
-    color: colors.tmut, marginTop: 6, marginBottom: 2, marginHorizontal: 2,
+    color: c.tmut, marginTop: 6, marginBottom: 2, marginHorizontal: 2,
   },
   prow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 2 },
   toggle: {
-    width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: colors.line,
+    width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: c.line,
     alignItems: 'center', justifyContent: 'center',
   },
-  toggleOn: { backgroundColor: colors.acc, borderColor: colors.acc },
+  toggleOn: { backgroundColor: c.acc, borderColor: c.acc },
   remove: {
-    width: 26, height: 26, borderRadius: 13, backgroundColor: colors.raised,
-    borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center',
+    width: 26, height: 26, borderRadius: 13, backgroundColor: c.raised,
+    borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center',
   },
   removeBare: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },
 
   or: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 16 },
-  orLine: { flex: 1, height: 1, backgroundColor: colors.line },
-  orText: { fontFamily: fonts.regular, fontSize: 12, color: colors.tmut },
+  orLine: { flex: 1, height: 1, backgroundColor: c.line },
+  orText: { fontFamily: fonts.regular, fontSize: 12, color: c.tmut },
 
   invite: { flexDirection: 'row', gap: 10 },
   inviteBtn: {
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 46,
-    borderRadius: 14, borderWidth: 1, borderColor: colors.line,
+    borderRadius: 14, borderWidth: 1, borderColor: c.line,
   },
-  inviteText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.tprim },
+  inviteText: { fontFamily: fonts.semibold, fontSize: 13, color: c.tprim },
 
   privacy: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 16, marginHorizontal: 2 },
-  privacyText: { flex: 1, fontFamily: fonts.regular, fontSize: 12, color: colors.tmut, lineHeight: 18 },
+  privacyText: { flex: 1, fontFamily: fonts.regular, fontSize: 12, color: c.tmut, lineHeight: 18 },
 
   done: {
-    height: 54, marginTop: 16, borderRadius: 27, backgroundColor: colors.acc,
+    height: 54, marginTop: 16, borderRadius: 27, backgroundColor: c.acc,
     alignItems: 'center', justifyContent: 'center',
-    shadowColor: colors.acc, shadowOpacity: 0.34, shadowRadius: 28, shadowOffset: { width: 0, height: 12 }, elevation: 12,
+    shadowColor: c.acc, shadowOpacity: 0.34, shadowRadius: 28, shadowOffset: { width: 0, height: 12 }, elevation: 12,
   },
   doneText: { fontFamily: fonts.bold, fontSize: 16, color: '#fff' },
-});
+}));

@@ -4,13 +4,16 @@
  * leading icon tile, a title (+ optional badge), a subtitle, and a trailing control.
  */
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
+import { makeStyles, useColors } from '@/state/ThemeContext';
 import { Icon, type IconName } from '@/components/Icon';
-import { colors, radius } from '@/theme/tokens';
+import { radius, tint } from '@/theme/tokens';
 import { fonts } from '@/theme/typography';
 
 export function SectionHead({ icon, children }: { icon: IconName; children: string }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <View style={styles.secHead}>
       <Icon name={icon} size={16} color={colors.acc} />
@@ -20,6 +23,7 @@ export function SectionHead({ icon, children }: { icon: IconName; children: stri
 }
 
 export function GroupCard({ children }: { children: ReactNode }) {
+  const styles = useStyles();
   return <View style={styles.card}>{children}</View>;
 }
 
@@ -34,6 +38,8 @@ interface GroupRowProps {
 }
 
 export function GroupRow({ icon, title, sub, badge, trailing, first }: GroupRowProps) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <View style={[styles.row, !first && styles.rowBorder]}>
       <View style={styles.iconTile}>
@@ -55,27 +61,27 @@ export function GroupRow({ icon, title, sub, badge, trailing, first }: GroupRowP
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   secHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
   secHeadText: {
     fontFamily: fonts.bold, fontSize: 13, letterSpacing: 0.6,
-    textTransform: 'uppercase', color: colors.tsec, flex: 1,
+    textTransform: 'uppercase', color: c.tsec, flex: 1,
   },
 
-  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, overflow: 'hidden' },
+  card: { backgroundColor: c.card, borderWidth: 1, borderColor: c.line, borderRadius: radius.lg, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
-  rowBorder: { borderTopWidth: 1, borderTopColor: colors.line },
+  rowBorder: { borderTopWidth: 1, borderTopColor: c.line },
   iconTile: {
-    width: 38, height: 38, borderRadius: 11, backgroundColor: colors.raised,
-    borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center',
+    width: 38, height: 38, borderRadius: 11, backgroundColor: c.raised,
+    borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center',
   },
   text: { flex: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  title: { fontFamily: fonts.semibold, fontSize: 15, color: colors.tprim },
-  sub: { fontFamily: fonts.regular, fontSize: 12, color: colors.tmut, marginTop: 2 },
+  title: { fontFamily: fonts.semibold, fontSize: 15, color: c.tprim },
+  sub: { fontFamily: fonts.regular, fontSize: 12, color: c.tmut, marginTop: 2 },
   badge: {
     paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6,
-    backgroundColor: 'rgba(63,163,90,0.16)', borderWidth: 1, borderColor: 'rgba(63,163,90,0.4)',
+    backgroundColor: tint(c.acc, 0.16), borderWidth: 1, borderColor: tint(c.acc, 0.4),
   },
-  badgeText: { fontFamily: fonts.extrabold, fontSize: 9, letterSpacing: 0.5, color: colors.acc },
-});
+  badgeText: { fontFamily: fonts.extrabold, fontSize: 9, letterSpacing: 0.5, color: c.acc },
+}));

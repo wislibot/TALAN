@@ -1,9 +1,10 @@
 import { Tabs } from 'expo-router';
 
 import { TalanTabBar } from '@/components/TalanTabBar';
-import { colors } from '@/theme/tokens';
+import { useColors } from '@/state/ThemeContext';
 
 export default function TabLayout() {
+  const colors = useColors();
   return (
     <Tabs
       tabBar={(props) => <TalanTabBar {...props} />}
