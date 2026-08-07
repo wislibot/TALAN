@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { parseDate } from '@/components/trip/DatePickerSheet';
 import { FullscreenMap } from '@/components/trip/FullscreenMap';
+import { HoldButton } from '@/components/trip/HoldButton';
 import { RoutePreview } from '@/components/trip/RoutePreview';
 import { useToast } from '@/components/ui/Toast';
 import { useStrings } from '@/i18n';
@@ -50,7 +51,7 @@ export function ActiveTripDashboard() {
   const toast = useToast();
   // Reads the *saved* trip, not the wizard draft, so planning a new trip while one is
   // running cannot move a live deadline.
-  const { activeTrip, checkIn, extendDeadline } = useTrip();
+  const { activeTrip, checkIn, extendDeadline, finishTrip } = useTrip();
   const [mapOpen, setMapOpen] = useState(false);
 
   // One tick a second keeps the countdown honest without a timer per element.
@@ -87,6 +88,11 @@ export function ActiveTripDashboard() {
   const onExtend = () => {
     extendDeadline(EXTEND_HOURS);
     toast(s.active.extendedBy);
+  };
+
+  const onEndTrip = () => {
+    finishTrip();
+    toast(s.active.ended);
   };
 
   const coords = `${MOCK_POSITION.lat.toFixed(4)}° N  ${MOCK_POSITION.lon.toFixed(4)}° E`;
@@ -182,6 +188,15 @@ export function ActiveTripDashboard() {
           <View style={styles.grow} />
           <Icon name="chevronRight" size={18} color={c.danger} />
         </Pressable>
+
+        {/* Ending disarms the switch, so it is a hold rather than a tap — and it sits
+            well away from check-in, which gets pressed every few hours. */}
+        <HoldButton
+          label={s.active.endTrip}
+          hint={s.active.endTripHint}
+          onComplete={onEndTrip}
+          style={styles.endTrip}
+        />
 
         <Text style={styles.footer}>
           {s.active.synced} {lastCheckIn ? formatAgo(now - lastCheckIn) : '—'} · {s.active.notified}
@@ -287,6 +302,7 @@ const useStyles = makeStyles((c) => ({
   sosText: { ...type.bodySemibold, color: c.danger },
   grow: { flex: 1 },
 
+  endTrip: { marginTop: 4 },
   footer: { ...type.caption, color: c.tmut, textAlign: 'center', marginTop: 2 },
 
   empty: { alignItems: 'center', paddingHorizontal: 32, gap: 10 },
