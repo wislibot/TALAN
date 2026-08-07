@@ -48,7 +48,9 @@ export function ActiveTripDashboard() {
   const c = useColors();
   const styles = useStyles();
   const toast = useToast();
-  const { trail, tripName, returnDate, extraHours, lastCheckIn, checkIn, extendDeadline } = useTrip();
+  // Reads the *saved* trip, not the wizard draft, so planning a new trip while one is
+  // running cannot move a live deadline.
+  const { activeTrip, checkIn, extendDeadline } = useTrip();
   const [mapOpen, setMapOpen] = useState(false);
 
   // One tick a second keeps the countdown honest without a timer per element.
@@ -58,7 +60,7 @@ export function ActiveTripDashboard() {
     return () => clearInterval(id);
   }, []);
 
-  const deadline = deadlineFrom(returnDate, extraHours);
+  const deadline = activeTrip ? deadlineFrom(activeTrip.returnDate, activeTrip.extraHours) : null;
   const remainingMs = deadline ? deadline.getTime() - now : null;
   const overdue = remainingMs !== null && remainingMs <= 0;
 
@@ -94,7 +96,8 @@ export function ActiveTripDashboard() {
   };
 
   // The Trips tab owns the no-trip case; this component only renders a live trip.
-  if (!trail) return null;
+  if (!activeTrip) return null;
+  const { trail, tripName, returnDate, lastCheckIn } = activeTrip;
 
   return (
     <View style={styles.screen}>

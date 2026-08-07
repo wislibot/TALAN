@@ -1,15 +1,40 @@
 /**
- * Trip-setup state shared across the Route -> Contact -> Download -> Confirm flow,
- * mirroring the prototype's cross-step data (currentTrail, dates, contacts, partners,
- * downloads, grace period). Mock/local only — no backend this pass.
+ * Trip state — both the wizard's working draft and the trips that have been saved.
+ *
+ * The draft fields (trail, dates, contact, downloads…) are what Route → Contact →
+ * Download → Confirm write to. `startTrip()` commits that draft into `trips` as a
+ * running trip; from then on the active-trip screen reads the *saved* copy, so editing
+ * a new plan later cannot disturb a trip that is already underway.
+ *
+ * Mock/local only — no backend, and nothing survives a reload.
  */
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import { DOWNLOAD_ITEMS, type Trail } from '@/data/mock';
+
+import { formatDate } from '@/components/trip/DatePickerSheet';
+import { DOWNLOAD_ITEMS, SAVED, TRAILS, type Trail } from '@/data/mock';
 
 export interface AlertPrefs {
   line: boolean;
   email: boolean;
   weatherAck: boolean;
+}
+
+export type TripStatus = 'planned' | 'active' | 'completed';
+
+/** A trip that has been committed, as opposed to the draft being edited. */
+export interface SavedTrip {
+  id: string;
+  trail: Trail;
+  tripName: string;
+  startDate: string;
+  returnDate: string;
+  trustedContact: string;
+  graceHours: number;
+  status: TripStatus;
+  /** epoch ms of the last "I'm safe" check-in, or null if none yet */
+  lastCheckIn: number | null;
+  /** hours added to the planned return deadline via "extend" */
+  extraHours: number;
 }
 
 export interface TripState {
@@ -23,12 +48,8 @@ export interface TripState {
   graceHours: number;
   /** download item id -> enabled */
   downloads: Record<string, boolean>;
-  /** the trip has been started and the safety loop is running */
-  started: boolean;
-  /** epoch ms of the last "I'm safe" check-in, or null if none yet */
-  lastCheckIn: number | null;
-  /** hours added to the planned return deadline via "extend" */
-  extraHours: number;
+  /** every committed trip, newest first */
+  trips: SavedTrip[];
 }
 
 export interface TripActions {
@@ -38,16 +59,65 @@ export interface TripActions {
   togglePartner: (id: string) => void;
   setDownload: (id: string, enabled: boolean) => void;
   setAllDownloads: (enabled: boolean) => void;
-  /** begin the safety loop — called when the wizard's Confirm step finishes */
+  /** Commit the draft and arm the dead-man's switch. */
   startTrip: () => void;
-  /** "I'm safe": records the check-in that keeps the dead-man's switch from firing */
+  /** "I'm safe": the check-in that keeps the switch from firing. */
   checkIn: () => void;
   extendDeadline: (hours: number) => void;
+  /** Close out the running trip — it moves to Past. */
+  finishTrip: () => void;
   reset: () => void;
+}
+
+interface TripValue extends TripState, TripActions {
+  /** The one running trip, or null. At most one trip is ever active. */
+  activeTrip: SavedTrip | null;
 }
 
 const defaultDownloads = (): Record<string, boolean> =>
   Object.fromEntries(DOWNLOAD_ITEMS.map((it) => [it.id, it.enabled]));
+
+let seq = 0;
+const nextId = (): string => `trip-${Date.now().toString(36)}-${seq++}`;
+
+/** N days from today in the wizard's own date format. */
+function daysFromNow(n: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return formatDate(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+/**
+ * Seed plans so the Trips list has something to show before there is a backend.
+ * Dates are relative to today rather than hardcoded — a fixed future date silently
+ * becomes a past one, which is exactly the state the wizard now refuses to create.
+ */
+const seedTrips = (): SavedTrip[] => [
+  {
+    id: nextId(),
+    trail: SAVED[0],
+    tripName: '錐麓古道 day hike',
+    startDate: daysFromNow(9),
+    returnDate: daysFromNow(9),
+    trustedContact: 'Mom 媽媽',
+    graceHours: 3,
+    status: 'planned',
+    lastCheckIn: null,
+    extraHours: 0,
+  },
+  {
+    id: nextId(),
+    trail: TRAILS[4],
+    tripName: '加羅湖 overnight',
+    startDate: daysFromNow(23),
+    returnDate: daysFromNow(24),
+    trustedContact: 'Wei Chen',
+    graceHours: 3,
+    status: 'planned',
+    lastCheckIn: null,
+    extraHours: 0,
+  },
+];
 
 const initialState = (): TripState => ({
   trail: null,
@@ -59,12 +129,10 @@ const initialState = (): TripState => ({
   partnerIds: [],
   graceHours: 3,
   downloads: defaultDownloads(),
-  started: false,
-  lastCheckIn: null,
-  extraHours: 0,
+  trips: seedTrips(),
 });
 
-const TripContext = createContext<(TripState & TripActions) | null>(null);
+const TripContext = createContext<TripValue | null>(null);
 
 export function TripProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<TripState>(initialState);
@@ -84,19 +152,59 @@ export function TripProvider({ children }: { children: ReactNode }) {
       setDownload: (id, enabled) => setState((s) => ({ ...s, downloads: { ...s.downloads, [id]: enabled } })),
       setAllDownloads: (enabled) =>
         setState((s) => ({ ...s, downloads: Object.fromEntries(Object.keys(s.downloads).map((k) => [k, enabled])) })),
-      startTrip: () => setState((s) => ({ ...s, started: true, lastCheckIn: Date.now() })),
-      checkIn: () => setState((s) => ({ ...s, lastCheckIn: Date.now() })),
-      extendDeadline: (hours) => setState((s) => ({ ...s, extraHours: s.extraHours + hours })),
+
+      startTrip: () =>
+        setState((s) => {
+          if (!s.trail) return s;
+          const trip: SavedTrip = {
+            id: nextId(),
+            trail: s.trail,
+            tripName: s.tripName,
+            startDate: s.startDate,
+            returnDate: s.returnDate,
+            trustedContact: s.trustedContact,
+            graceHours: s.graceHours,
+            status: 'active',
+            lastCheckIn: Date.now(),
+            extraHours: 0,
+          };
+          // Any trip already running is closed out: only one switch may be armed.
+          const rest = s.trips.map((t) => (t.status === 'active' ? { ...t, status: 'completed' as const } : t));
+          return { ...s, trips: [trip, ...rest] };
+        }),
+
+      checkIn: () =>
+        setState((s) => ({
+          ...s,
+          trips: s.trips.map((t) => (t.status === 'active' ? { ...t, lastCheckIn: Date.now() } : t)),
+        })),
+
+      extendDeadline: (hours) =>
+        setState((s) => ({
+          ...s,
+          trips: s.trips.map((t) => (t.status === 'active' ? { ...t, extraHours: t.extraHours + hours } : t)),
+        })),
+
+      finishTrip: () =>
+        setState((s) => ({
+          ...s,
+          trips: s.trips.map((t) => (t.status === 'active' ? { ...t, status: 'completed' as const } : t)),
+        })),
+
       reset: () => setState(initialState()),
     }),
     []
   );
 
-  const value = useMemo(() => ({ ...state, ...actions }), [state, actions]);
+  const value = useMemo<TripValue>(() => {
+    const activeTrip = state.trips.find((t) => t.status === 'active') ?? null;
+    return { ...state, ...actions, activeTrip };
+  }, [state, actions]);
+
   return <TripContext.Provider value={value}>{children}</TripContext.Provider>;
 }
 
-export function useTrip(): TripState & TripActions {
+export function useTrip(): TripValue {
   const ctx = useContext(TripContext);
   if (!ctx) throw new Error('useTrip must be used within TripProvider');
   return ctx;
