@@ -2,7 +2,7 @@
  * Trims the Forestry Agency trail feed down to what the app actually reads.
  *
  * Run: node scripts/prepare-trails.mjs
- *   in :  assets/data/TrailList.json          (raw TDX export, ~1.8 MB)
+ *   in :  data/source/TrailList.json          (raw TDX export, ~1.8 MB)
  *   out:  assets/data/trails.json             (bundled with the app)
  *
  * Two levers, in order of payoff:
@@ -25,6 +25,10 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
+// The raw export lives outside assets/ on purpose: it is a build-time input, and
+// anything under assets/ is a candidate for the app bundle. Only the trimmed output
+// belongs there.
+const sourceDir = join(here, '..', 'data', 'source');
 const dataDir = join(here, '..', 'assets', 'data');
 
 const COORD_DP = 6;
@@ -49,7 +53,7 @@ function placeOf(cities) {
   return [start.City, start.Town].filter(Boolean).join('') || null;
 }
 
-const raw = JSON.parse(readFileSync(join(dataDir, 'TrailList.json'), 'utf8'));
+const raw = JSON.parse(readFileSync(join(sourceDir, 'TrailList.json'), 'utf8'));
 
 const trails = raw.Trails.filter((t) => t.Geometry).map((t) => ({
   id: t.TrailID,
@@ -68,7 +72,7 @@ const trails = raw.Trails.filter((t) => t.Geometry).map((t) => ({
 const out = { updated: raw.UpdateTime, provider: raw.ProviderID, trails };
 writeFileSync(join(dataDir, 'trails.json'), JSON.stringify(out));
 
-const before = readFileSync(join(dataDir, 'TrailList.json')).length;
+const before = readFileSync(join(sourceDir, 'TrailList.json')).length;
 const after = readFileSync(join(dataDir, 'trails.json')).length;
 const pct = (100 * (1 - after / before)).toFixed(1);
 console.log(`trails: ${trails.length}`);

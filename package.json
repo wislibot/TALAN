@@ -2,13 +2,18 @@
   "name": "talan",
   "main": "expo-router/entry",
   "version": "1.0.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wislibot/TALAN.git"
+  },
   "scripts": {
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "trails": "node ./scripts/prepare-trails.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/manrope": "^0.4.2",
