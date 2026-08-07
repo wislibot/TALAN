@@ -154,6 +154,10 @@ export const en = {
     missingReturn: 'a return date',
     /** A whole sentence, unlike the missing* fragments — it does not go through joinList. */
     warnReturnBeforeStart: 'Your return date is before your start date. Pick a later return before continuing.',
+    timeLabel: 'What time?',
+    hour: 'Hour',
+    minute: 'Min',
+    backToCalendar: 'Back to the calendar',
   },
   contact: {
     alertHead: 'Who should we alert?',
@@ -383,6 +387,10 @@ export const zh: Strings = {
     missingStart: '出發日期',
     missingReturn: '返回日期',
     warnReturnBeforeStart: '返回日期早於出發日期，請改選較晚的日期再繼續。',
+    timeLabel: '幾點？',
+    hour: '時',
+    minute: '分',
+    backToCalendar: '回到日曆',
   },
   contact: {
     alertHead: '該通知誰？',

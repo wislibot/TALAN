@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useStrings } from '@/i18n';
 import { makeStyles } from '@/state/ThemeContext';
 import { radius } from '@/theme/tokens';
 import { fonts } from '@/theme/typography';
@@ -26,24 +27,49 @@ export function formatDate(y: number, m: number, d: number): string {
   return `${MON[m]} ${d}, ${y}`;
 }
 
-/** Parses our own "Mmm D, YYYY" format. Explicit rather than relying on Date.parse. */
+/** "Mmm D, YYYY HH:MM" — the date form plus a 24h clock. */
+export function formatDateTime(y: number, m: number, d: number, hh: number, mm: number): string {
+  return `${formatDate(y, m, d)} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+/**
+ * Parses our own format. The time is optional so values stored before times existed
+ * still read back — those simply land at midnight, which is what they always meant.
+ */
 export function parseDate(formatted: string): Date | null {
-  const m = /^([A-Za-z]{3}) (\d{1,2}), (\d{4})$/.exec(formatted.trim());
+  const m = /^([A-Za-z]{3}) (\d{1,2}), (\d{4})(?: (\d{2}):(\d{2}))?$/.exec(formatted.trim());
   if (!m) return null;
   const month = MON.indexOf(m[1]);
   if (month < 0) return null;
-  return new Date(Number(m[3]), month, Number(m[2]));
+  return new Date(Number(m[3]), month, Number(m[2]), Number(m[4] ?? 0), Number(m[5] ?? 0));
+}
+
+/** The date part alone, for fields too narrow to show date and time on one line. */
+export function dateOnly(formatted: string): string {
+  return formatted.replace(/\s+\d{2}:\d{2}$/, '').trim();
+}
+
+/** The clock part, or null when the value carries only a date. */
+export function timeOf(formatted: string): { hh: number; mm: number } | null {
+  const m = /(\d{2}):(\d{2})$/.exec(formatted.trim());
+  return m ? { hh: Number(m[1]), mm: Number(m[2]) } : null;
+}
+
+/** Drops the clock so two values can be compared as calendar days. */
+function atMidnight(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
 /**
  * Trip length in days, counted inclusively — a same-day trip is 1 day, and
- * Jul 15 → Jul 17 is 3 days. Returns null if either date is missing/unparseable.
+ * Jul 15 → Jul 17 is 3 days. Compared at day granularity, so a 06:00 start and an
+ * 18:00 return on the same day is still one day rather than a fraction.
  */
 export function daysBetween(start: string, end: string): number | null {
   const a = parseDate(start);
   const b = parseDate(end);
   if (!a || !b) return null;
-  const diff = Math.round((b.getTime() - a.getTime()) / 86400000) + 1;
+  const diff = Math.round((atMidnight(b).getTime() - atMidnight(a).getTime()) / 86400000) + 1;
   return diff > 0 ? diff : null;
 }
 
@@ -62,7 +88,9 @@ export function isBeforeDay(end: string, start: string): boolean {
   const a = parseDate(end);
   const b = parseDate(start);
   if (!a || !b) return false;
-  return a.getTime() < b.getTime();
+  // Compared as days: returning at 06:00 on the day you left is early in the morning,
+  // not an out-of-order plan, and should not be rejected as one.
+  return atMidnight(a).getTime() < atMidnight(b).getTime();
 }
 
 /** The month a value sits in, falling back to the current month when there is none. */
@@ -73,24 +101,39 @@ function monthOf(value: string): { y: number; m: number } {
 
 interface DatePickerSheetProps {
   visible: boolean;
-  /** currently selected value, as "Mmm D, YYYY" */
+  /** currently selected value, as "Mmm D, YYYY" or "Mmm D, YYYY HH:MM" */
   value: string;
   onSelect: (formatted: string) => void;
   onClose: () => void;
+  /** Hour the time step opens on when the value carries no time of its own. */
+  defaultHour?: number;
 }
 
-export function DatePickerSheet({ visible, value, onSelect, onClose }: DatePickerSheetProps) {
+/** Minutes move in quarters — finer than that is false precision for a trip plan. */
+const MINUTE_STEP = 15;
+
+export function DatePickerSheet({ visible, value, onSelect, onClose, defaultHour = 6 }: DatePickerSheetProps) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  const s = useStrings();
   const [cursor, setCursor] = useState(() => monthOf(value));
+  // Picking a day advances to the clock rather than closing: a deadline accurate only
+  // to the day is what makes an evening return look overdue from midnight.
+  const [step, setStep] = useState<'day' | 'time'>('day');
+  const [pending, setPending] = useState<{ y: number; m: number; d: number } | null>(null);
+  const [clock, setClock] = useState(() => timeOf(value) ?? { hh: defaultHour, mm: 0 });
 
   // Re-anchor each time the sheet opens: on the selected date's month if there is one,
   // otherwise the current month. The sheet stays mounted between visits, so without
   // this the grid would still sit wherever the last visit left it — including on the
   // *other* field's month, since Starts and Return by share this component.
   useEffect(() => {
-    if (visible) setCursor(monthOf(value));
-  }, [visible, value]);
+    if (!visible) return;
+    setCursor(monthOf(value));
+    setStep('day');
+    setPending(null);
+    setClock(timeOf(value) ?? { hh: defaultHour, mm: 0 });
+  }, [visible, value, defaultHour]);
 
   const today = startOfToday();
   const first = new Date(cursor.y, cursor.m, 1).getDay();
@@ -118,6 +161,52 @@ export function DatePickerSheet({ visible, value, onSelect, onClose }: DatePicke
       <View style={[styles.panel, { paddingBottom: insets.bottom + 22 }]}>
         <View style={styles.grabber} />
 
+        {step === 'time' && pending ? (
+          <View style={styles.timeStep}>
+            <View style={styles.head}>
+              <Pressable
+                onPress={() => setStep('day')}
+                accessibilityRole="button"
+                accessibilityLabel={s.trip.backToCalendar}
+                style={styles.nav}>
+                <Text style={styles.navText}>‹</Text>
+              </Pressable>
+              <Text style={styles.month}>{formatDate(pending.y, pending.m, pending.d)}</Text>
+              {/* Balances the back button so the date stays centred — deliberately not
+                  styles.nav, which would draw an empty button that invites a tap. */}
+              <View style={styles.navSpacer} />
+            </View>
+
+            <Text style={styles.timeLabel}>{s.trip.timeLabel}</Text>
+
+            <View style={styles.clockRow}>
+              <Spinner
+                label={s.trip.hour}
+                value={String(clock.hh).padStart(2, '0')}
+                onDown={() => setClock((t) => ({ ...t, hh: (t.hh + 23) % 24 }))}
+                onUp={() => setClock((t) => ({ ...t, hh: (t.hh + 1) % 24 }))}
+              />
+              <Text style={styles.colon}>:</Text>
+              <Spinner
+                label={s.trip.minute}
+                value={String(clock.mm).padStart(2, '0')}
+                onDown={() => setClock((t) => ({ ...t, mm: (t.mm + 60 - MINUTE_STEP) % 60 }))}
+                onUp={() => setClock((t) => ({ ...t, mm: (t.mm + MINUTE_STEP) % 60 }))}
+              />
+            </View>
+
+            <Pressable
+              onPress={() => {
+                onSelect(formatDateTime(pending.y, pending.m, pending.d, clock.hh, clock.mm));
+                onClose();
+              }}
+              accessibilityRole="button"
+              style={styles.done}>
+              <Text style={styles.doneText}>{s.common.done}</Text>
+            </Pressable>
+          </View>
+        ) : (
+        <>
         <View style={styles.head}>
           <Pressable
             onPress={() => shift(-1)}
@@ -142,14 +231,14 @@ export function DatePickerSheet({ visible, value, onSelect, onClose }: DatePicke
           {cells.map((d, i) => {
             if (d === null) return <View key={`e${i}`} style={styles.cell} />;
             const formatted = formatDate(cursor.y, cursor.m, d);
-            const selected = value === formatted;
+            const selected = value.startsWith(formatted);
             // Today is still fair game — a trip can start the morning you plan it.
             const past = new Date(cursor.y, cursor.m, d).getTime() < today.getTime();
             return (
               <Pressable
                 key={d}
                 disabled={past}
-                onPress={() => { onSelect(formatted); onClose(); }}
+                onPress={() => { setPending({ y: cursor.y, m: cursor.m, d }); setStep('time'); }}
                 accessibilityRole="button"
                 accessibilityLabel={formatted}
                 accessibilityState={{ selected, disabled: past }}
@@ -161,8 +250,29 @@ export function DatePickerSheet({ visible, value, onSelect, onClose }: DatePicke
             );
           })}
         </View>
+        </>
+        )}
       </View>
     </Modal>
+  );
+}
+
+/** One column of the clock: a big readout with generous +/- targets either side. */
+function Spinner({
+  label, value, onUp, onDown,
+}: { label: string; value: string; onUp: () => void; onDown: () => void }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.spinner}>
+      <Pressable onPress={onUp} accessibilityRole="button" accessibilityLabel={`${label} up`} style={styles.spinBtn}>
+        <Text style={styles.spinBtnText}>+</Text>
+      </Pressable>
+      <Text style={styles.spinValue}>{value}</Text>
+      <Pressable onPress={onDown} accessibilityRole="button" accessibilityLabel={`${label} down`} style={styles.spinBtn}>
+        <Text style={styles.spinBtnText}>−</Text>
+      </Pressable>
+      <Text style={styles.spinLabel}>{label}</Text>
+    </View>
   );
 }
 
@@ -176,11 +286,31 @@ const useStyles = makeStyles((c) => ({
   grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: c.line, alignSelf: 'center', marginVertical: 11 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4, paddingBottom: 14 },
   month: { fontFamily: fonts.bold, fontSize: 16, color: c.tprim },
+
+  timeStep: { paddingBottom: 6 },
+  timeLabel: { fontFamily: fonts.regular, fontSize: 13, color: c.tsec, textAlign: 'center', marginTop: 2 },
+  clockRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 14 },
+  colon: { fontFamily: fonts.bold, fontSize: 30, color: c.tmut, marginBottom: 22 },
+  spinner: { alignItems: 'center', gap: 6 },
+  // 56pt targets: this gets tapped with cold hands, sometimes gloved.
+  spinBtn: {
+    width: 78, height: 56, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: c.card, borderWidth: 1, borderColor: c.line,
+  },
+  spinBtnText: { fontFamily: fonts.bold, fontSize: 24, color: c.tprim },
+  spinValue: { fontFamily: fonts.bold, fontSize: 34, color: c.tprim, letterSpacing: 1 },
+  spinLabel: { fontFamily: fonts.medium, fontSize: 12, color: c.tmut },
+  done: {
+    marginTop: 20, minHeight: 54, borderRadius: radius.md, backgroundColor: c.acc,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  doneText: { fontFamily: fonts.bold, fontSize: 16, color: c.accInk },
   nav: {
     width: 36, height: 36, borderRadius: 18, backgroundColor: c.card,
     borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center',
   },
   navText: { fontFamily: fonts.medium, fontSize: 18, color: c.tprim, lineHeight: 22 },
+  navSpacer: { width: 36, height: 36 },
   navDisabled: { opacity: 0.4 },
 
   dow: { flexDirection: 'row', marginBottom: 6 },

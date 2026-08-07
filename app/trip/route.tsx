@@ -11,7 +11,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { makeStyles, useColors } from '@/state/ThemeContext';
 import { Icon } from '@/components/Icon';
 import { ConditionsRow } from '@/components/trip/ConditionsRow';
-import { DatePickerSheet, isBeforeDay } from '@/components/trip/DatePickerSheet';
+import { DatePickerSheet, dateOnly, isBeforeDay, timeOf } from '@/components/trip/DatePickerSheet';
 import { FullscreenMap } from '@/components/trip/FullscreenMap';
 import { RoutePreview } from '@/components/trip/RoutePreview';
 import { StepLayout } from '@/components/trip/StepLayout';
@@ -115,6 +115,9 @@ export default function RouteStepScreen() {
       <FullscreenMap visible={mapOpen} onClose={() => setMapOpen(false)} />
       <DatePickerSheet
         visible={dateTarget !== null}
+        // Alpine starts are pre-dawn and returns are before dark; opening on those
+        // saves most people any tapping at all.
+        defaultHour={dateTarget === 'start' ? 6 : 18}
         value={dateTarget === 'start' ? startDate : returnDate}
         onSelect={(formatted) => patch(dateTarget === 'start' ? { startDate: formatted } : { returnDate: formatted })}
         onClose={() => setDateTarget(null)}
@@ -130,6 +133,8 @@ function DateField({
 }) {
   const colors = useColors();
   const styles = useStyles();
+  const clock = timeOf(value);
+  const time = clock ? `${String(clock.hh).padStart(2, '0')}:${String(clock.mm).padStart(2, '0')}` : null;
   return (
     <View style={[styles.field, styles.dateField]}>
       <Text style={styles.fieldLabel}>{label}</Text>
@@ -138,11 +143,14 @@ function DateField({
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${value || placeholder}`}
         style={[styles.input, styles.dateInput, invalid && styles.inputInvalid]}>
-        <Text
-          numberOfLines={1}
-          style={[styles.dateValue, value ? styles.dateText : styles.datePlaceholder]}>
-          {value || placeholder}
-        </Text>
+        {/* Date and time are stacked: side by side these two fields are too narrow to
+            hold "Mmm D, YYYY HH:MM" on one line, and it silently truncated. */}
+        <View style={styles.dateValue}>
+          <Text numberOfLines={1} style={value ? styles.dateText : styles.datePlaceholder}>
+            {value ? dateOnly(value) : placeholder}
+          </Text>
+          {time ? <Text numberOfLines={1} style={styles.dateTime}>{time}</Text> : null}
+        </View>
         <Icon name="calendar" size={18} color={colors.tmut} />
       </Pressable>
     </View>
@@ -168,8 +176,9 @@ const useStyles = makeStyles((c) => ({
 
   dateRow: { flexDirection: 'row', gap: 12 },
   dateField: { flex: 1, minWidth: 0 },
-  dateInput: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, paddingHorizontal: 12 },
-  dateValue: { flexShrink: 1 },
+  dateInput: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, paddingHorizontal: 12, height: 56 },
+  dateValue: { flexShrink: 1, gap: 1 },
   dateText: { fontFamily: fonts.regular, fontSize: 15, color: c.tprim },
   datePlaceholder: { fontFamily: fonts.regular, fontSize: 15, color: c.tmut },
+  dateTime: { fontFamily: fonts.semibold, fontSize: 12, color: c.acc },
 }));
