@@ -83,7 +83,15 @@ export function ActiveTripDashboard() {
     : c.tprim;
 
   const onCheckIn = () => {
-    checkIn();
+    // The fix rides along when there is one and is simply absent when there is not.
+    // Never gate this button on GPS: the press is the signal that keeps the switch
+    // from firing, and under canopy or in a gully there is routinely no fix at the
+    // moment someone stops to report in.
+    checkIn(
+      position
+        ? { lng: position[0], lat: position[1], accuracyM: accuracyMeters, altitudeM: altitudeMeters }
+        : undefined
+    );
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     toast(s.active.checkedIn);
   };

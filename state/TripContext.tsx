@@ -14,6 +14,7 @@ import Storage from 'expo-sqlite/kv-store';
 import { formatDate } from '@/components/trip/DatePickerSheet';
 import { DOWNLOAD_ITEMS, SAVED, TRAILS, type Trail } from '@/data/mock';
 import { trailByFeedId } from '@/data/trails';
+import { useTripSync } from '@/state/useTripSync';
 
 export interface AlertPrefs {
   line: boolean;
@@ -22,6 +23,41 @@ export interface AlertPrefs {
 }
 
 export type TripStatus = 'planned' | 'active' | 'completed';
+
+/**
+ * One "I'm OK" press, with wherever the phone thought it was at the time.
+ *
+ * The position is optional and stays optional. A check-in with no fix is still a
+ * check-in — somebody pressed the button, which is the signal the whole dead-man's
+ * switch turns on — and a trail under canopy or in a gully routinely has no fix at
+ * the moment you stop to report in.
+ */
+export interface CheckInRecord {
+  id: string;
+  /** epoch ms */
+  at: number;
+  lat?: number;
+  lng?: number;
+  accuracyM?: number;
+  altitudeM?: number;
+}
+
+/** Where the check-in happened, as the active-trip screen knows it. */
+export interface CheckInFix {
+  lat: number;
+  lng: number;
+  accuracyM?: number | null;
+  altitudeM?: number | null;
+}
+
+/**
+ * How many check-ins a trip keeps.
+ *
+ * A week-long trip checking in hourly is ~170 entries, and the log is rewritten to
+ * local storage on every change. Capped, keeping the newest — the recent track is
+ * what a search starts from.
+ */
+const MAX_CHECK_INS = 200;
 
 /** A trip that has been committed, as opposed to the draft being edited. */
 export interface SavedTrip {
@@ -39,6 +75,11 @@ export interface SavedTrip {
   extraHours: number;
   /** how many times the user reported in, starting included */
   checkInCount: number;
+  /**
+   * The check-ins themselves, oldest first. Optional because trips written before
+   * this existed are still on disk — read it as `trip.checkIns ?? []`.
+   */
+  checkIns?: CheckInRecord[];
   /** epoch ms the trip was closed out, for ordering the Past list */
   completedAt?: number;
 }
@@ -70,8 +111,11 @@ export interface TripActions {
   /** Arm the switch on a trip that was planned earlier. */
   startPlannedTrip: (id: string) => void;
   deleteTrip: (id: string) => void;
-  /** "I'm safe": the check-in that keeps the switch from firing. */
-  checkIn: () => void;
+  /**
+   * "I'm safe": the check-in that keeps the switch from firing. The fix is
+   * optional — never gate the button on having one.
+   */
+  checkIn: (fix?: CheckInFix) => void;
   extendDeadline: (hours: number) => void;
   /** Close out the running trip — it moves to Past. */
   finishTrip: () => void;
@@ -88,6 +132,34 @@ const defaultDownloads = (): Record<string, boolean> =>
 
 let seq = 0;
 const nextId = (): string => `trip-${Date.now().toString(36)}-${seq++}`;
+
+let checkSeq = 0;
+/**
+ * Ids for check-ins are generated on the device and are what makes syncing them
+ * idempotent — a log re-pushed after a week offline inserts only what is missing.
+ */
+const nextCheckInId = (): string => `chk-${Date.now().toString(36)}-${checkSeq++}`;
+
+/** A check-in record from an optional fix, dropping the keys we have no value for. */
+function makeCheckIn(fix?: CheckInFix): CheckInRecord {
+  return {
+    id: nextCheckInId(),
+    at: Date.now(),
+    ...(fix
+      ? {
+          lat: fix.lat,
+          lng: fix.lng,
+          ...(fix.accuracyM != null ? { accuracyM: fix.accuracyM } : {}),
+          ...(fix.altitudeM != null ? { altitudeM: fix.altitudeM } : {}),
+        }
+      : {}),
+  };
+}
+
+/** Append, keeping the newest {@link MAX_CHECK_INS}. */
+function appendCheckIn(log: CheckInRecord[] | undefined, entry: CheckInRecord): CheckInRecord[] {
+  return [...(log ?? []), entry].slice(-MAX_CHECK_INS);
+}
 
 /** N days from today in the wizard's own date format. */
 function daysFromNow(n: number): string {
@@ -184,6 +256,11 @@ const TripContext = createContext<TripValue | null>(null);
 export function TripProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<TripState>(initialState);
 
+  // Mirror the list to Supabase when there is a Supabase to mirror it to. Local
+  // storage above stays the source of truth: this never reads back, so a stale
+  // server row can never overwrite a trip somebody is currently on.
+  useTripSync(state.trips);
+
   // Write on change, skipping the initial render — that first value is what we just
   // read back, so persisting it again would only rewrite the file on every launch.
   const hydrated = useRef(false);
@@ -217,6 +294,10 @@ export function TripProvider({ children }: { children: ReactNode }) {
       startTrip: () =>
         setState((s) => {
           if (!s.trail) return s;
+          // Setting off counts as the first check-in — it is the moment the switch
+          // is armed, and the log should start from it rather than from whenever
+          // the first button press happens to land.
+          const first = makeCheckIn();
           const trip: SavedTrip = {
             id: nextId(),
             trail: s.trail,
@@ -226,9 +307,10 @@ export function TripProvider({ children }: { children: ReactNode }) {
             trustedContact: s.trustedContact,
             graceHours: s.graceHours,
             status: 'active',
-            lastCheckIn: Date.now(),
+            lastCheckIn: first.at,
             extraHours: 0,
             checkInCount: 1,
+            checkIns: [first],
           };
           // Any trip already running is closed out: only one switch may be armed.
           const rest = s.trips.map((t) =>
@@ -238,25 +320,47 @@ export function TripProvider({ children }: { children: ReactNode }) {
         }),
 
       startPlannedTrip: (id) =>
-        setState((s) => ({
-          ...s,
-          trips: s.trips.map((t) =>
-            t.id === id
-              ? { ...t, status: 'active' as const, lastCheckIn: Date.now(), extraHours: 0, checkInCount: 1 }
-              : // Same rule as startTrip: only one switch may be armed.
-                t.status === 'active' ? { ...t, status: 'completed' as const, completedAt: Date.now() } : t
-          ),
-        })),
+        setState((s) => {
+          const first = makeCheckIn();
+          return {
+            ...s,
+            trips: s.trips.map((t) =>
+              t.id === id
+                ? {
+                    ...t,
+                    status: 'active' as const,
+                    lastCheckIn: first.at,
+                    extraHours: 0,
+                    checkInCount: 1,
+                    // Fresh log: starting a plan begins a trip, and a previous
+                    // attempt's positions are not this trip's track.
+                    checkIns: [first],
+                  }
+                : // Same rule as startTrip: only one switch may be armed.
+                  t.status === 'active' ? { ...t, status: 'completed' as const, completedAt: Date.now() } : t
+            ),
+          };
+        }),
 
       deleteTrip: (id) => setState((s) => ({ ...s, trips: s.trips.filter((t) => t.id !== id) })),
 
-      checkIn: () =>
-        setState((s) => ({
-          ...s,
-          trips: s.trips.map((t) =>
-            t.status === 'active' ? { ...t, lastCheckIn: Date.now(), checkInCount: t.checkInCount + 1 } : t
-          ),
-        })),
+      checkIn: (fix) =>
+        setState((s) => {
+          const entry = makeCheckIn(fix);
+          return {
+            ...s,
+            trips: s.trips.map((t) =>
+              t.status === 'active'
+                ? {
+                    ...t,
+                    lastCheckIn: entry.at,
+                    checkInCount: t.checkInCount + 1,
+                    checkIns: appendCheckIn(t.checkIns, entry),
+                  }
+                : t
+            ),
+          };
+        }),
 
       extendDeadline: (hours) =>
         setState((s) => ({

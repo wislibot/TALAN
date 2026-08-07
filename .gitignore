@@ -35,6 +35,11 @@ yarn-error.*
 .env.*
 !.env.example
 
+# Agent skills. `.agents/skills/` is the source and is committed; the per-client
+# links under .claude/ are absolute paths into one machine's checkout and would be
+# broken for anyone else. Recreate them with `npx skills add supabase/agent-skills`.
+.claude/skills/
+
 # typescript
 *.tsbuildinfo
 
