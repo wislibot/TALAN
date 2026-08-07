@@ -17,6 +17,7 @@
  */
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -91,8 +92,10 @@ export function ActiveTripDashboard() {
   };
 
   const onEndTrip = () => {
+    // Grab the id before finishing — once it completes there is no active trip to read.
+    const endedId = activeTrip?.id;
     finishTrip();
-    toast(s.active.ended);
+    if (endedId) router.replace({ pathname: '/trip/complete', params: { id: endedId } });
   };
 
   const coords = `${MOCK_POSITION.lat.toFixed(4)}° N  ${MOCK_POSITION.lon.toFixed(4)}° E`;

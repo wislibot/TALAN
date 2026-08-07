@@ -36,6 +36,10 @@ export interface SavedTrip {
   lastCheckIn: number | null;
   /** hours added to the planned return deadline via "extend" */
   extraHours: number;
+  /** how many times the user reported in, starting included */
+  checkInCount: number;
+  /** epoch ms the trip was closed out, for ordering the Past list */
+  completedAt?: number;
 }
 
 export interface TripState {
@@ -108,6 +112,7 @@ const seedTrips = (): SavedTrip[] => [
     status: 'planned',
     lastCheckIn: null,
     extraHours: 0,
+    checkInCount: 0,
   },
   {
     id: nextId(),
@@ -120,6 +125,7 @@ const seedTrips = (): SavedTrip[] => [
     status: 'planned',
     lastCheckIn: null,
     extraHours: 0,
+    checkInCount: 0,
   },
 ];
 
@@ -207,9 +213,12 @@ export function TripProvider({ children }: { children: ReactNode }) {
             status: 'active',
             lastCheckIn: Date.now(),
             extraHours: 0,
+            checkInCount: 1,
           };
           // Any trip already running is closed out: only one switch may be armed.
-          const rest = s.trips.map((t) => (t.status === 'active' ? { ...t, status: 'completed' as const } : t));
+          const rest = s.trips.map((t) =>
+            t.status === 'active' ? { ...t, status: 'completed' as const, completedAt: Date.now() } : t
+          );
           return { ...s, trips: [trip, ...rest] };
         }),
 
@@ -218,9 +227,9 @@ export function TripProvider({ children }: { children: ReactNode }) {
           ...s,
           trips: s.trips.map((t) =>
             t.id === id
-              ? { ...t, status: 'active' as const, lastCheckIn: Date.now(), extraHours: 0 }
+              ? { ...t, status: 'active' as const, lastCheckIn: Date.now(), extraHours: 0, checkInCount: 1 }
               : // Same rule as startTrip: only one switch may be armed.
-                t.status === 'active' ? { ...t, status: 'completed' as const } : t
+                t.status === 'active' ? { ...t, status: 'completed' as const, completedAt: Date.now() } : t
           ),
         })),
 
@@ -229,7 +238,9 @@ export function TripProvider({ children }: { children: ReactNode }) {
       checkIn: () =>
         setState((s) => ({
           ...s,
-          trips: s.trips.map((t) => (t.status === 'active' ? { ...t, lastCheckIn: Date.now() } : t)),
+          trips: s.trips.map((t) =>
+            t.status === 'active' ? { ...t, lastCheckIn: Date.now(), checkInCount: t.checkInCount + 1 } : t
+          ),
         })),
 
       extendDeadline: (hours) =>
@@ -241,7 +252,9 @@ export function TripProvider({ children }: { children: ReactNode }) {
       finishTrip: () =>
         setState((s) => ({
           ...s,
-          trips: s.trips.map((t) => (t.status === 'active' ? { ...t, status: 'completed' as const } : t)),
+          trips: s.trips.map((t) =>
+            t.status === 'active' ? { ...t, status: 'completed' as const, completedAt: Date.now() } : t
+          ),
         })),
 
       reset: () => setState(initialState()),
