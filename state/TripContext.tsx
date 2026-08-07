@@ -8,7 +8,8 @@
  *
  * Mock/local only — no backend, and nothing survives a reload.
  */
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import Storage from 'expo-sqlite/kv-store';
 
 import { formatDate } from '@/components/trip/DatePickerSheet';
 import { DOWNLOAD_ITEMS, SAVED, TRAILS, type Trail } from '@/data/mock';
@@ -61,6 +62,9 @@ export interface TripActions {
   setAllDownloads: (enabled: boolean) => void;
   /** Commit the draft and arm the dead-man's switch. */
   startTrip: () => void;
+  /** Arm the switch on a trip that was planned earlier. */
+  startPlannedTrip: (id: string) => void;
+  deleteTrip: (id: string) => void;
   /** "I'm safe": the check-in that keeps the switch from firing. */
   checkIn: () => void;
   extendDeadline: (hours: number) => void;
@@ -119,6 +123,28 @@ const seedTrips = (): SavedTrip[] => [
   },
 ];
 
+const TRIPS_KEY = 'talan.trips.v1';
+
+/**
+ * Trips are read back synchronously so the list is correct on the first frame — an
+ * async read would render an empty list and then pop, which on a screen whose whole
+ * job is "what have I got planned" reads as data loss.
+ *
+ * Only the trips array is persisted. The wizard draft is deliberately not: a
+ * half-finished plan surviving a relaunch would be more confusing than useful.
+ */
+function loadTrips(): SavedTrip[] {
+  try {
+    const raw = Storage.getItemSync(TRIPS_KEY);
+    if (raw === null) return seedTrips(); // first run
+    const parsed = JSON.parse(raw) as SavedTrip[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    // A corrupt or unreadable store must not stop the app booting; start clean.
+    return [];
+  }
+}
+
 const initialState = (): TripState => ({
   trail: null,
   tripName: '',
@@ -129,13 +155,27 @@ const initialState = (): TripState => ({
   partnerIds: [],
   graceHours: 3,
   downloads: defaultDownloads(),
-  trips: seedTrips(),
+  trips: loadTrips(),
 });
 
 const TripContext = createContext<TripValue | null>(null);
 
 export function TripProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<TripState>(initialState);
+
+  // Write on change, skipping the initial render — that first value is what we just
+  // read back, so persisting it again would only rewrite the file on every launch.
+  const hydrated = useRef(false);
+  useEffect(() => {
+    if (!hydrated.current) {
+      hydrated.current = true;
+      return;
+    }
+    Storage.setItem(TRIPS_KEY, JSON.stringify(state.trips)).catch(() => {
+      // Losing a write is survivable — the in-memory list stays correct for this
+      // session, so failing loudly here would cost more than it saves.
+    });
+  }, [state.trips]);
 
   const actions = useMemo<TripActions>(
     () => ({
@@ -172,6 +212,19 @@ export function TripProvider({ children }: { children: ReactNode }) {
           const rest = s.trips.map((t) => (t.status === 'active' ? { ...t, status: 'completed' as const } : t));
           return { ...s, trips: [trip, ...rest] };
         }),
+
+      startPlannedTrip: (id) =>
+        setState((s) => ({
+          ...s,
+          trips: s.trips.map((t) =>
+            t.id === id
+              ? { ...t, status: 'active' as const, lastCheckIn: Date.now(), extraHours: 0 }
+              : // Same rule as startTrip: only one switch may be armed.
+                t.status === 'active' ? { ...t, status: 'completed' as const } : t
+          ),
+        })),
+
+      deleteTrip: (id) => setState((s) => ({ ...s, trips: s.trips.filter((t) => t.id !== id) })),
 
       checkIn: () =>
         setState((s) => ({

@@ -90,6 +90,7 @@ function TripRow({ trip }: { trip: SavedTrip }) {
 
   return (
     <Pressable
+      onPress={() => router.push({ pathname: '/trip/[id]', params: { id: trip.id } })}
       accessibilityRole="button"
       accessibilityLabel={`${trip.tripName || trip.trail.name}, ${trip.startDate}`}
       style={styles.row}>
