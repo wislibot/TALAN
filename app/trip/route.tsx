@@ -1,7 +1,8 @@
 /**
  * Trip setup — Step 1 "Route". Shows the chosen trail, a route preview (expandable to
  * fullscreen), elevation + weather conditions, and the trip-details form. Trip name and
- * both dates are required; Continue surfaces a red warning listing what's missing.
+ * both dates are required, and the return date must not precede the start date;
+ * Continue surfaces a red warning naming whichever of those is unsatisfied.
  */
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -10,7 +11,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { makeStyles, useColors } from '@/state/ThemeContext';
 import { Icon } from '@/components/Icon';
 import { ConditionsRow } from '@/components/trip/ConditionsRow';
-import { DatePickerSheet } from '@/components/trip/DatePickerSheet';
+import { DatePickerSheet, isBeforeDay } from '@/components/trip/DatePickerSheet';
 import { FullscreenMap } from '@/components/trip/FullscreenMap';
 import { RoutePreview } from '@/components/trip/RoutePreview';
 import { StepLayout } from '@/components/trip/StepLayout';
@@ -43,14 +44,23 @@ export default function RouteStepScreen() {
     !returnDate && s.trip.missingReturn,
   ].filter(Boolean) as string[];
 
-  const warning = warnActive && missing.length > 0
-    ? `${s.trip.warnPrefix}${joinList(missing)}${s.trip.warnSuffix}`
+  // The picker refuses past days, so an out-of-order pair is the one remaining way to
+  // set a deadline that has already expired — and a trip started that way is overdue
+  // on arrival, alerting the 留守人 before anyone has left the trailhead.
+  const returnBeforeStart = isBeforeDay(returnDate, startDate);
+  const blocked = missing.length > 0 || returnBeforeStart;
+
+  // A blank field outranks an ordering problem: while either date is still empty
+  // there is nothing to order, and "please add …" is the more useful thing to say.
+  const warning = !warnActive ? null
+    : missing.length > 0 ? `${s.trip.warnPrefix}${joinList(missing)}${s.trip.warnSuffix}`
+    : returnBeforeStart ? s.trip.warnReturnBeforeStart
     : null;
 
-  const showInvalid = warnActive && missing.length > 0;
+  const showInvalid = warnActive && blocked;
 
   const handleContinue = () => {
-    if (missing.length > 0) {
+    if (blocked) {
       setWarnActive(true);
       return;
     }
@@ -95,7 +105,7 @@ export default function RouteStepScreen() {
               label={s.trip.returnBy}
               value={returnDate}
               placeholder={s.trip.selectDate}
-              invalid={showInvalid && !returnDate}
+              invalid={showInvalid && (!returnDate || returnBeforeStart)}
               onPress={() => setDateTarget('end')}
             />
           </View>

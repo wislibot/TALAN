@@ -118,6 +118,8 @@ export const en = {
     missingName: 'a trip name',
     missingStart: 'a start date',
     missingReturn: 'a return date',
+    /** A whole sentence, unlike the missing* fragments — it does not go through joinList. */
+    warnReturnBeforeStart: 'Your return date is before your start date. Pick a later return before continuing.',
   },
   contact: {
     alertHead: 'Who should we alert?',
@@ -313,6 +315,7 @@ export const zh: Strings = {
     missingName: '行程名稱',
     missingStart: '出發日期',
     missingReturn: '返回日期',
+    warnReturnBeforeStart: '返回日期早於出發日期，請改選較晚的日期再繼續。',
   },
   contact: {
     alertHead: '該通知誰？',
