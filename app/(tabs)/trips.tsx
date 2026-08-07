@@ -98,7 +98,7 @@ function TripRow({ trip }: { trip: SavedTrip }) {
         <View style={styles.rowText}>
           <Text style={styles.rowTitle} numberOfLines={1}>{trip.tripName || trip.trail.name}</Text>
           <Text style={styles.rowSub} numberOfLines={1}>
-            {trip.trail.name} · {trip.trail.loc}
+            {[trip.trail.name, trip.trail.loc].filter(Boolean).join(' · ')}
           </Text>
         </View>
         {countdown ? (

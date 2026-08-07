@@ -73,8 +73,8 @@ export default function RouteStepScreen() {
       <StepLayout active={0} ctaLabel={s.common.continue} onContinue={handleContinue} warning={warning}>
         <Text style={styles.title}>“{trail?.name ?? 'Trail'}”</Text>
 
-        <RoutePreview onExpand={() => setMapOpen(true)} />
-        <ConditionsRow />
+        <RoutePreview trailId={trail?.trailId} onExpand={() => setMapOpen(true)} />
+        <ConditionsRow trail={trail ?? undefined} />
 
         <View style={styles.details}>
           <Text style={styles.detailsLabel}>{s.trip.details}</Text>
@@ -112,7 +112,7 @@ export default function RouteStepScreen() {
         </View>
       </StepLayout>
 
-      <FullscreenMap visible={mapOpen} onClose={() => setMapOpen(false)} />
+      <FullscreenMap visible={mapOpen} onClose={() => setMapOpen(false)} trailId={trail?.trailId} />
       <DatePickerSheet
         visible={dateTarget !== null}
         // Alpine starts are pre-dawn and returns are before dark; opening on those

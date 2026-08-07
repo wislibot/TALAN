@@ -15,24 +15,35 @@ import { TRAIL_INDEX, type TrailSummary } from '@/components/map';
 import type { Difficulty, Trail } from '@/data/mock';
 
 /**
- * The feed's TrailClass onto our three-step scale.
+ * Difficulty estimated from the two figures the feed publishes for every trail:
+ * length and high point.
  *
- * TDX classes run 0–3, roughly 一般/健行/登山 in ascending seriousness. This is a
- * mapping of *their* classification, not a difficulty we computed — which is the only
- * honest way to put a difficulty on a card we did not survey.
+ * `TrailClass` is NOT a difficulty scale, despite running 0–3. Its actual grouping,
+ * across all 202 records:
+ *
+ * - class 0 (24) — 嘉明湖國家步道 3,603 m, 大霸尖山 3,380 m, 能高越嶺道 3,263 m
+ * - class 1 (165) — everything from 780 m median to 合歡東峰 3,421 m
+ * - class 2 (9) — 鼻頭角步道 240 m, 草嶺古道 350 m, 三貂角燈塔步道 100 m
+ * - class 3 (4) — 北大武山 and the three 水社大山 entries only
+ *
+ * It groups by region and administering office. Reading it as an ascending scale put
+ * "Easy" on Taiwan's most serious alpine routes and "Moderate" on seaside boardwalks,
+ * which on a safety app is worse than showing nothing.
+ *
+ * So this computes instead. Altitude counts on its own — 合歡東峰步道 is 950 m long
+ * and starts at 3,275 m, where the hazard is the air, not the distance — and length
+ * counts on its own past the point where a day runs out. Every trail this touches is
+ * flagged `diffEstimated`, and the screens say so.
  */
-function difficultyOf(trailClass: number | null): Difficulty | undefined {
-  switch (trailClass) {
-    case 0:
-    case 1:
-      return 'Easy';
-    case 2:
-      return 'Moderate';
-    case 3:
-      return 'Hard';
-    default:
-      return undefined;
-  }
+const HIGH_ALTITUDE_M = 3000;
+const MID_ALTITUDE_M = 1500;
+
+export function estimateDifficulty(lengthMeters: number, heightMeters: number | null): Difficulty {
+  const high = heightMeters ?? 0;
+  if (lengthMeters >= 15000 || (high >= HIGH_ALTITUDE_M && lengthMeters >= 3000)) return 'Hard';
+  if (high >= HIGH_ALTITUDE_M || lengthMeters >= 8000) return 'Moderate';
+  if (high >= MID_ALTITUDE_M && lengthMeters >= 3000) return 'Moderate';
+  return 'Easy';
 }
 
 /** "5.2 km" / "800 m" from metres. */
@@ -63,12 +74,16 @@ export function toTalanTrail(s: TrailSummary): Trail {
   return {
     trailId: s.id,
     name: s.name,
-    loc: s.place ?? '臺灣',
+    // The feed locates 83 of its 202 trails. Substituting "臺灣" for the rest filled
+    // the row's location slot with something true of every trail in the app and
+    // therefore useful for none — so an unlocated trail simply omits the line.
+    loc: s.place ?? '',
     // Ratings are a social signal we have no source for; the cards treat these as
     // optional and omit the row when absent rather than showing a fabricated score.
     rating: '',
     revs: '',
-    diff: difficultyOf(s.trailClass) ?? 'Moderate',
+    diff: estimateDifficulty(s.lengthMeters, s.heightMeters),
+    diffEstimated: true,
     len: s.lengthMeters ? formatLength(s.lengthMeters) : '—',
     time: s.minutes ? formatDuration(s.minutes) : '—',
     grad: GRADIENTS[Math.abs(hash) % GRADIENTS.length],
@@ -81,6 +96,16 @@ export function toTalanTrail(s: TrailSummary): Trail {
 
 /** Every real trail, in the app's own shape. */
 export const REAL_TRAILS: Trail[] = TRAIL_INDEX.map(toTalanTrail);
+
+/**
+ * One trail by its Forestry Agency TrailID, or `undefined` if the feed is missing it.
+ *
+ * Callers must handle the miss: the feed is a snapshot, and a stored trip can outlive
+ * the entry it was planned from.
+ */
+export function trailByFeedId(id: string): Trail | undefined {
+  return REAL_TRAILS.find((t) => t.trailId === id);
+}
 
 /** Substring search over name + alternate names. */
 export function searchTrails(query: string, limit = 30): Trail[] {

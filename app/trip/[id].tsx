@@ -46,7 +46,11 @@ export default function TripDetailScreen() {
   const planned = trip.status === 'planned';
 
   const rows: { icon: IconName; label: string; value: string }[] = [
-    { icon: 'pin', label: s.tripDetail.route, value: `${trip.trail.name} · ${trip.trail.loc}` },
+    {
+      icon: 'pin',
+      label: s.tripDetail.route,
+      value: [trip.trail.name, trip.trail.loc].filter(Boolean).join(' · '),
+    },
     {
       icon: 'calendar',
       label: s.tripDetail.dates,
@@ -93,12 +97,25 @@ export default function TripDetailScreen() {
         <Text style={styles.title}>{trip.tripName || trip.trail.name}</Text>
         <View style={styles.diffRow}>
           <View style={[styles.diffDot, { backgroundColor: diff }]} />
-          <Text style={styles.diffText}>{trip.trail.diff}</Text>
+          <Text style={styles.diffText}>
+            {trip.trail.diff}
+            {trip.trail.diffEstimated ? ` (${s.choosing.diffEstimated})` : ''}
+          </Text>
           {trip.trail.gainM ? <Text style={styles.diffText}>· ↑{trip.trail.gainM.toLocaleString()}m</Text> : null}
-          <Text style={styles.diffText}>· {trip.trail.len}</Text>
+          {trip.trail.len && trip.trail.len !== '—' ? <Text style={styles.diffText}>· {trip.trail.len}</Text> : null}
         </View>
 
-        <RoutePreview />
+        {/* The row above is a chip's worth of nuance; this is where the full caveat
+            fits. Someone reading a plan they are about to commit to is the right
+            audience for it. */}
+        {trip.trail.diffEstimated ? (
+          <View style={styles.note}>
+            <Icon name="info" size={15} color={c.tmut} />
+            <Text style={styles.noteText}>{s.choosing.diffEstimatedNote}</Text>
+          </View>
+        ) : null}
+
+        <RoutePreview trailId={trip.trail.trailId} />
 
         <View style={styles.card}>
           {rows.map((r, i) => (
@@ -143,6 +160,12 @@ const useStyles = makeStyles((c) => ({
   diffRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -6, marginBottom: 2 },
   diffDot: { width: 7, height: 7, borderRadius: 4 },
   diffText: { ...type.label, color: c.tsec },
+
+  note: {
+    flexDirection: 'row', gap: 9, padding: 12, borderRadius: radius.md,
+    backgroundColor: tint(c.tmut, 0.1),
+  },
+  noteText: { flex: 1, ...type.caption, lineHeight: 18, color: c.tsec },
 
   card: {
     backgroundColor: c.card, borderWidth: 1, borderColor: c.line,

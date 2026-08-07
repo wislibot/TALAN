@@ -13,6 +13,7 @@ import Storage from 'expo-sqlite/kv-store';
 
 import { formatDate } from '@/components/trip/DatePickerSheet';
 import { DOWNLOAD_ITEMS, SAVED, TRAILS, type Trail } from '@/data/mock';
+import { trailByFeedId } from '@/data/trails';
 
 export interface AlertPrefs {
   line: boolean;
@@ -97,14 +98,28 @@ function daysFromNow(n: number): string {
 
 /**
  * Seed plans so the Trips list has something to show before there is a backend.
+ *
+ * Both trails are real entries in the bundled Forestry Agency feed, so the seeded
+ * trips carry real geometry and their maps draw the actual route on first run. The
+ * previous seed named 錐麓古道 and 加羅湖 — both genuine trails, neither in this feed
+ * (it covers 林業署 national trails, not Taroko NP or unmaintained routes), which left
+ * every map on the demo path falling back to the drawn placeholder.
+ *
  * Dates are relative to today rather than hardcoded — a fixed future date silently
  * becomes a past one, which is exactly the state the wizard now refuses to create.
  */
+const SEED_TRAILS = {
+  /** 特富野古道 — 6.3 km old Tsou hunting trail on Alishan. */
+  dayHike: 'Trail_345040000G_008100',
+  /** 嘉明湖國家步道 — 13 km to 3,603 m, the classic two-day. */
+  overnight: 'Trail_345040000G_013900',
+} as const;
+
 const seedTrips = (): SavedTrip[] => [
   {
     id: nextId(),
-    trail: SAVED[0],
-    tripName: '錐麓古道 day hike',
+    trail: trailByFeedId(SEED_TRAILS.dayHike) ?? SAVED[0],
+    tripName: '特富野古道 day hike',
     startDate: daysFromNow(9),
     returnDate: daysFromNow(9),
     trustedContact: 'Mom 媽媽',
@@ -116,8 +131,8 @@ const seedTrips = (): SavedTrip[] => [
   },
   {
     id: nextId(),
-    trail: TRAILS[4],
-    tripName: '加羅湖 overnight',
+    trail: trailByFeedId(SEED_TRAILS.overnight) ?? TRAILS[4],
+    tripName: '嘉明湖 overnight',
     startDate: daysFromNow(23),
     returnDate: daysFromNow(24),
     trustedContact: 'Wei Chen',

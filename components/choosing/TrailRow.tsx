@@ -10,7 +10,7 @@
  * overlay. They share a data model, so a change lands in all of them at once.
  */
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { ElevationSpark } from '@/components/ElevationSpark';
@@ -42,12 +42,21 @@ export function TrailRow({ trail, onPress, compact, dense }: TrailRowProps) {
     : trail.permit === 'mountain' ? s.choosing.permitMountain
     : null;
 
+  // The feed writes an unpublished length or walking time as an em dash. Dropping
+  // those keeps the stat line from trailing off into "· —" on real trails.
+  const stats = [trail.len, trail.time].filter((v) => v && v !== '—');
+
+  // "~" marks a difficulty we computed from length and altitude rather than read off
+  // a survey. It is one character on a crowded chip; the screen reader gets the word.
+  const diffLabel = trail.diffEstimated ? `~${trail.diff}` : trail.diff;
+  const diffSpoken = trail.diffEstimated ? `${trail.diff} (${s.choosing.diffEstimated})` : trail.diff;
+
   // Spoken as one phrase, so a screen-reader user gets the permit warning without
   // having to explore the row.
   const a11yLabel = [
     trail.name,
     trail.loc,
-    trail.diff,
+    diffSpoken,
     trail.len,
     permitLabel ? `${permitLabel} required` : null,
   ]
@@ -65,12 +74,12 @@ export function TrailRow({ trail, onPress, compact, dense }: TrailRowProps) {
         <View style={styles.denseInfo}>
           <Text style={styles.name} numberOfLines={1}>{trail.name}</Text>
           <Text style={styles.denseStats} numberOfLines={1}>
-            {trail.gainM ? `↑${trail.gainM.toLocaleString()} · ` : ''}{trail.len} · {trail.time}
+            {[trail.gainM ? `↑${trail.gainM.toLocaleString()}` : null, ...stats].filter(Boolean).join(' · ')}
           </Text>
         </View>
         <View style={styles.denseRight}>
           <View style={[styles.chip, { backgroundColor: tint(diff) }]}>
-            <Text style={[styles.chipText, { color: diff }]}>{trail.diff}</Text>
+            <Text style={[styles.chipText, { color: diff }]}>{diffLabel}</Text>
           </View>
           {permitLabel ? <Icon name="fileText" size={14} color={c.warning} /> : null}
         </View>
@@ -113,36 +122,41 @@ export function TrailRow({ trail, onPress, compact, dense }: TrailRowProps) {
             </View>
           ) : null}
         </View>
-        <Text style={styles.loc} numberOfLines={1}>{trail.loc}</Text>
+        {trail.loc ? <Text style={styles.loc} numberOfLines={1}>{trail.loc}</Text> : null}
 
-        <View style={styles.rate}>
-          <Icon name="star" size={14} color={c.acc} />
-          <Text style={styles.rateNum}>{trail.rating}</Text>
-          <Text style={styles.rateRevs}>({trail.revs})</Text>
-        </View>
+        {/* Ratings come from a social layer the real Forestry Agency feed has no
+            equivalent of. An empty row rendered "★ ()" on all 202 real trails. */}
+        {trail.rating ? (
+          <View style={styles.rate}>
+            <Icon name="star" size={14} color={c.acc} />
+            <Text style={styles.rateNum}>{trail.rating}</Text>
+            {trail.revs ? <Text style={styles.rateRevs}>({trail.revs})</Text> : null}
+          </View>
+        ) : null}
 
-        <View style={styles.badges}>
-          {permitLabel ? (
-            <View style={[styles.chip, styles.chipIcon, { backgroundColor: tint(c.warning) }]}>
-              <Icon name="fileText" size={12} color={c.warning} />
-              <Text style={[styles.chipText, { color: c.warning }]}>{permitLabel}</Text>
-            </View>
-          ) : null}
-          {trail.packMB ? (
-            <View style={[styles.chip, styles.chipIcon, { backgroundColor: tint(c.success) }]}>
-              <Icon name="check" size={12} color={c.success} />
-              <Text style={[styles.chipText, { color: c.success }]}>{s.choosing.packReady} {trail.packMB}MB</Text>
-            </View>
-          ) : (
-            <View style={[styles.chip, { backgroundColor: tint(c.tmut, 0.14) }]}>
-              <Text style={[styles.chipText, { color: c.tsec }]}>{s.choosing.packNone}</Text>
-            </View>
-          )}
-        </View>
+        {/* Only positive claims here. "No pack" was previously the fallback, which
+            turned an unknown into an assertion on every real trail — and an offline
+            pack is something you download in the wizard, not a property of the trail. */}
+        {permitLabel || trail.packMB ? (
+          <View style={styles.badges}>
+            {permitLabel ? (
+              <View style={[styles.chip, styles.chipIcon, { backgroundColor: tint(c.warning) }]}>
+                <Icon name="fileText" size={12} color={c.warning} />
+                <Text style={[styles.chipText, { color: c.warning }]}>{permitLabel}</Text>
+              </View>
+            ) : null}
+            {trail.packMB ? (
+              <View style={[styles.chip, styles.chipIcon, { backgroundColor: tint(c.success) }]}>
+                <Icon name="check" size={12} color={c.success} />
+                <Text style={[styles.chipText, { color: c.success }]}>{s.choosing.packReady} {trail.packMB}MB</Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
 
         <View style={styles.stats}>
           <View style={[styles.chip, { backgroundColor: tint(diff) }]}>
-            <Text style={[styles.chipText, { color: diff }]}>{trail.diff}</Text>
+            <Text style={[styles.chipText, { color: diff }]}>{diffLabel}</Text>
           </View>
           {trail.gainM ? (
             <>
@@ -150,10 +164,12 @@ export function TrailRow({ trail, onPress, compact, dense }: TrailRowProps) {
               <Text style={styles.statMono}>↑{trail.gainM.toLocaleString()}m</Text>
             </>
           ) : null}
-          <Text style={styles.dot}>·</Text>
-          <Text style={styles.statText}>{trail.len}</Text>
-          <Text style={styles.dot}>·</Text>
-          <Text style={styles.statText}>{trail.time}</Text>
+          {stats.map((v) => (
+            <Fragment key={v}>
+              <Text style={styles.dot}>·</Text>
+              <Text style={styles.statText}>{v}</Text>
+            </Fragment>
+          ))}
         </View>
       </View>
     </Pressable>

@@ -51,16 +51,24 @@ const facilityFile = require('../../../assets/data/TrailFacilityList.json') as {
 
 type Coord = [number, number];
 
-/** Parse `"x y[ z], x y[ z], …"` into `[lng, lat]` pairs (elevation dropped). */
+/**
+ * Parse `"x y[ z], x y[ z], …"` into `[lng, lat]` pairs (elevation dropped).
+ *
+ * Consecutive duplicates are collapsed. The feed contains repeated survey points, and
+ * rounding to ~0.1 m in scripts/prepare-trails.mjs creates a few more — each one a
+ * zero-length segment that MapLibre logs as "Invalid geometry in line layer" before
+ * discarding it.
+ */
 function parseCoordList(inner: string): Coord[] {
   const pts: Coord[] = [];
   for (const token of inner.split(',')) {
     const parts = token.trim().split(/\s+/);
     const lng = Number(parts[0]);
     const lat = Number(parts[1]);
-    if (Number.isFinite(lng) && Number.isFinite(lat)) {
-      pts.push([lng, lat]);
-    }
+    if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
+    const prev = pts[pts.length - 1];
+    if (prev && prev[0] === lng && prev[1] === lat) continue;
+    pts.push([lng, lat]);
   }
   return pts;
 }

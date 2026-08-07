@@ -41,7 +41,6 @@ import { type } from '@/theme/typography';
  * you might read to a rescue dispatcher must never be a placeholder in disguise.
  */
 const NO_FIX = { lat: 24.0612, lon: 121.2698 };
-const MOCK_PRESSURE = { hPa: 1008, falling: true };
 
 /** Amount a single "extend" adds, in hours. */
 const EXTEND_HOURS = 2;
@@ -56,7 +55,7 @@ export function ActiveTripDashboard() {
   // running cannot move a live deadline.
   const { activeTrip, checkIn, extendDeadline, finishTrip } = useTrip();
   const [mapOpen, setMapOpen] = useState(false);
-  const { position, accuracyMeters, permission } = useUserLocation();
+  const { position, accuracyMeters, altitudeMeters, permission, failure } = useUserLocation();
 
   // One tick a second keeps the countdown honest without a timer per element.
   const [now, setNow] = useState(() => Date.now());
@@ -103,6 +102,8 @@ export function ActiveTripDashboard() {
 
   // position is [lng, lat] — MapLibre/GeoJSON order, not lat/lng.
   const hasFix = position != null;
+  // A fix that is not merely late but blocked: worth colouring, not just wording.
+  const fixBlocked = permission?.granted === false || failure !== null;
   const lat = hasFix ? position[1] : NO_FIX.lat;
   const lon = hasFix ? position[0] : NO_FIX.lon;
   const coords = `${lat.toFixed(4)}° N  ${lon.toFixed(4)}° E`;
@@ -135,8 +136,13 @@ export function ActiveTripDashboard() {
         <View style={styles.header}>
           <View style={styles.headerText}>
             <Text style={styles.trailName} numberOfLines={1}>{tripName || trail.name}</Text>
+            {/* Whichever of these we know. The trail name joins in only when the
+                title is showing a trip name instead, and an unlocated trail (the
+                feed locates 83 of 202) drops the place rather than leaving a gap. */}
             <Text style={styles.trailSub} numberOfLines={1}>
-              {trail.loc}{trail.kind ? ` · ${s.choosing.kind[trail.kind]}` : ''}
+              {[tripName ? trail.name : null, trail.loc, trail.kind ? s.choosing.kind[trail.kind] : null]
+                .filter(Boolean)
+                .join(' · ')}
             </Text>
           </View>
           <View style={styles.offline}>
@@ -158,7 +164,7 @@ export function ActiveTripDashboard() {
 
         {/* The map sits directly under the clock: on the trail "where am I on the
             route" is the question asked right after "how long have I got". */}
-        <RoutePreview onExpand={() => setMapOpen(true)} />
+        <RoutePreview trailId={trail.trailId} onExpand={() => setMapOpen(true)} />
 
         <Pressable
           onPress={onCheckIn}
@@ -180,10 +186,16 @@ export function ActiveTripDashboard() {
         <View style={styles.card}>
           <View style={styles.cardHead}>
             <Text style={styles.overline}>{s.active.position}</Text>
-            <Text style={styles.age}>
+            {/* "searching…" is only honest while something is actually searching.
+                With permission held but location switched off device-wide, nothing
+                will ever arrive, and saying so is what lets someone go and fix it. */}
+            <Text style={[styles.age, !hasFix && fixBlocked && styles.ageBlocked]}>
               {hasFix
                 ? accuracyMeters != null ? `±${Math.round(accuracyMeters)}m` : s.active.live
-                : permission?.granted === false ? s.active.noPermission : s.active.searching}
+                : permission?.granted === false ? s.active.noPermission
+                : failure === 'servicesOff' ? s.active.locationOff
+                : failure === 'unavailable' ? s.active.gpsUnavailable
+                : s.active.searching}
             </Text>
           </View>
           <Text
@@ -196,15 +208,26 @@ export function ActiveTripDashboard() {
             <Text style={styles.copyText}>{s.active.copy}</Text>
           </Pressable>
 
-          <View style={styles.statRow}>
-            {trail.peakM ? <Stat value={`${trail.peakM.toLocaleString()}m`} label={s.active.elevation} /> : null}
-            {trail.gainM ? <Stat value={`↑${trail.gainM.toLocaleString()}m`} label={s.active.climbed} /> : null}
-            <Stat
-              value={`${MOCK_PRESSURE.hPa}${MOCK_PRESSURE.falling ? '↓' : ''}`}
-              label={s.active.pressure}
-              tone={MOCK_PRESSURE.falling ? c.warning : undefined}
-            />
-          </View>
+          {/* Everything in this row is measured, and the row disappears when nothing
+              is. It used to show the *trail's* high point under the label "elevation"
+              on a card headed "your position" — a number that is not where you are —
+              beside an invented barometer reading. Neither survives on the screen
+              someone reads out to a rescue dispatcher. */}
+          {hasFix ? (
+            <View style={styles.statRow}>
+              {altitudeMeters != null ? (
+                <Stat value={`${Math.round(altitudeMeters).toLocaleString()}m`} label={s.active.elevation} />
+              ) : null}
+              {accuracyMeters != null ? (
+                <Stat
+                  value={`±${Math.round(accuracyMeters)}m`}
+                  label={s.active.accuracy}
+                  // Past ~50m the coordinate is a neighbourhood, not a location.
+                  tone={accuracyMeters > 50 ? c.warning : undefined}
+                />
+              ) : null}
+            </View>
+          ) : null}
         </View>
 
         <Pressable onPress={() => toast(s.active.sosToast)} accessibilityRole="button" style={styles.sos}>
@@ -223,12 +246,19 @@ export function ActiveTripDashboard() {
           style={styles.endTrip}
         />
 
+        {/* This used to read "Synced … · contact notified". Nothing is synced and no
+            contact is notified — there is no backend yet — and of every placeholder in
+            the app that is the one a person could actually rely on, on the assumption
+            that someone at home already knows where they are. It states what did
+            happen until Supabase makes the other sentence true. */}
         <Text style={styles.footer}>
-          {s.active.synced} {lastCheckIn ? formatAgo(now - lastCheckIn) : '—'} · {s.active.notified}
+          {lastCheckIn
+            ? `${s.active.lastCheckIn} ${formatAgo(now - lastCheckIn)} · ${s.active.localOnly}`
+            : s.active.localOnly}
         </Text>
       </ScrollView>
 
-      <FullscreenMap visible={mapOpen} onClose={() => setMapOpen(false)} />
+      <FullscreenMap visible={mapOpen} onClose={() => setMapOpen(false)} trailId={trail.trailId} />
     </View>
   );
 }
@@ -307,6 +337,7 @@ const useStyles = makeStyles((c) => ({
   card: { backgroundColor: c.card, borderWidth: 1, borderColor: c.line, borderRadius: radius.lg, padding: 14, gap: 10 },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   age: { ...type.mono, fontSize: 12, color: c.tmut },
+  ageBlocked: { color: c.warning },
   // Large, tabular, high contrast: this gets read aloud to a rescue dispatcher.
   coords: { ...type.monoLarge, color: c.tprim },
   /** Dimmed while there is no fix, so a placeholder never reads as a reading. */

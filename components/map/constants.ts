@@ -23,6 +23,18 @@ export const DEFAULT_ZOOM = 12.5;
  */
 export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 
+/**
+ * Dark counterpart, used when the app is in its dark theme.
+ *
+ * Both styles read the same `openmaptiles` vector source
+ * (`https://tiles.openfreemap.org/planet`) and differ only in client-side paint, so
+ * following the theme costs nothing offline: a region downloaded in one renders in
+ * the other from the same cached tiles. That matters here more than it looks —
+ * a full-brightness white map is the one thing on this app you do not want in your
+ * hand at 04:00 on a ridge.
+ */
+export const MAP_STYLE_URL_DARK = 'https://tiles.openfreemap.org/styles/dark';
+
 /** Attribution text we must keep visible on the map (OSM requirement). */
 export const OSM_ATTRIBUTION = '© OpenStreetMap contributors';
 

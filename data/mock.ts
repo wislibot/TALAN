@@ -53,6 +53,11 @@ export interface Trail {
   rating: string;
   revs: string;
   diff: Difficulty;
+  /**
+   * `diff` was computed from length and high point rather than read from a source.
+   * Screens that show it must say so — see `estimateDifficulty` in data/trails.ts.
+   */
+  diffEstimated?: boolean;
   len: string;
   time: string;
   grad: [string, string];

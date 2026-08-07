@@ -48,7 +48,7 @@ export default function DownloadStepScreen() {
   const styles = useStyles();
   const s = useStrings();
   const toast = useToast();
-  const { downloads, setDownload, setAllDownloads } = useTrip();
+  const { trail, downloads, setDownload, setAllDownloads } = useTrip();
 
   const [state, setState] = useState<DlState>('idle');
   const [pct, setPct] = useState(0);
@@ -95,7 +95,7 @@ export default function DownloadStepScreen() {
       ctaLabel={s.common.continue}
       onContinue={() => router.push('/trip/confirm')}
       ctaDisabled={continueDisabled}>
-      <RoutePreview>
+      <RoutePreview trailId={trail?.trailId}>
         {markers(colors).map((m) => (
           <View key={m.icon} style={[styles.marker, { backgroundColor: m.color, left: m.left, top: m.top }]}>
             <Icon name={m.icon} size={14} color={colors.bg} strokeWidth={2.4} />
