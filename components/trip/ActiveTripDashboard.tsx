@@ -26,6 +26,7 @@ import { Icon } from '@/components/Icon';
 import { parseDate } from '@/components/trip/DatePickerSheet';
 import { FullscreenMap } from '@/components/trip/FullscreenMap';
 import { HoldButton } from '@/components/trip/HoldButton';
+import { useUserLocation } from '@/components/map';
 import { RoutePreview } from '@/components/trip/RoutePreview';
 import { useToast } from '@/components/ui/Toast';
 import { useStrings } from '@/i18n';
@@ -35,10 +36,11 @@ import { radius, tint } from '@/theme/tokens';
 import { type } from '@/theme/typography';
 
 /**
- * Placeholder position. There is no location permission or backend in this pass, so
- * this stands in for a GPS fix the same way data/mock.ts stands in for an API.
+ * Shown only when there is no real fix — permission denied, or none yet. It is
+ * labelled as unavailable rather than dressed up as a reading, because a coordinate
+ * you might read to a rescue dispatcher must never be a placeholder in disguise.
  */
-const MOCK_POSITION = { lat: 24.0612, lon: 121.2698, ageMinutes: 18 };
+const NO_FIX = { lat: 24.0612, lon: 121.2698 };
 const MOCK_PRESSURE = { hPa: 1008, falling: true };
 
 /** Amount a single "extend" adds, in hours. */
@@ -54,6 +56,7 @@ export function ActiveTripDashboard() {
   // running cannot move a live deadline.
   const { activeTrip, checkIn, extendDeadline, finishTrip } = useTrip();
   const [mapOpen, setMapOpen] = useState(false);
+  const { position, accuracyMeters, permission } = useUserLocation();
 
   // One tick a second keeps the countdown honest without a timer per element.
   const [now, setNow] = useState(() => Date.now());
@@ -98,8 +101,19 @@ export function ActiveTripDashboard() {
     if (endedId) router.replace({ pathname: '/trip/complete', params: { id: endedId } });
   };
 
-  const coords = `${MOCK_POSITION.lat.toFixed(4)}° N  ${MOCK_POSITION.lon.toFixed(4)}° E`;
+  // position is [lng, lat] — MapLibre/GeoJSON order, not lat/lng.
+  const hasFix = position != null;
+  const lat = hasFix ? position[1] : NO_FIX.lat;
+  const lon = hasFix ? position[0] : NO_FIX.lon;
+  const coords = `${lat.toFixed(4)}° N  ${lon.toFixed(4)}° E`;
+
   const onCopy = async () => {
+    // Never put an unconfirmed coordinate on the clipboard: the whole point of the
+    // copy button is handing a position to someone who will act on it.
+    if (!hasFix) {
+      toast(s.active.noFix);
+      return;
+    }
     await Clipboard.setStringAsync(coords);
     toast(s.active.copied);
   };
@@ -166,9 +180,17 @@ export function ActiveTripDashboard() {
         <View style={styles.card}>
           <View style={styles.cardHead}>
             <Text style={styles.overline}>{s.active.position}</Text>
-            <Text style={styles.age}>{MOCK_POSITION.ageMinutes}m</Text>
+            <Text style={styles.age}>
+              {hasFix
+                ? accuracyMeters != null ? `±${Math.round(accuracyMeters)}m` : s.active.live
+                : permission?.granted === false ? s.active.noPermission : s.active.searching}
+            </Text>
           </View>
-          <Text style={styles.coords} accessibilityLabel={coords}>{coords}</Text>
+          <Text
+            style={[styles.coords, !hasFix && styles.coordsStale]}
+            accessibilityLabel={hasFix ? coords : s.active.noFix}>
+            {coords}
+          </Text>
           <Pressable onPress={onCopy} accessibilityRole="button" style={styles.copyBtn}>
             <Icon name="copy" size={16} color={c.tprim} />
             <Text style={styles.copyText}>{s.active.copy}</Text>
@@ -287,6 +309,8 @@ const useStyles = makeStyles((c) => ({
   age: { ...type.mono, fontSize: 12, color: c.tmut },
   // Large, tabular, high contrast: this gets read aloud to a rescue dispatcher.
   coords: { ...type.monoLarge, color: c.tprim },
+  /** Dimmed while there is no fix, so a placeholder never reads as a reading. */
+  coordsStale: { color: c.tmut },
   copyBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
     height: 44, borderRadius: radius.sm, backgroundColor: c.raised, borderWidth: 1, borderColor: c.line,

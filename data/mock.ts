@@ -46,6 +46,8 @@ export type TrailKind = 'hike' | 'traverse' | 'river';
 export type PermitKind = 'none' | 'park' | 'mountain';
 
 export interface Trail {
+  /** Forestry Agency TrailID when this came from the real feed; absent for mock rows. */
+  trailId?: string;
   name: string;
   loc: string;
   rating: string;
@@ -64,6 +66,8 @@ export interface Trail {
   packMB?: number;
   /** normalised elevation profile (0..1), sampled start -> end, for the sparkline */
   profile?: number[];
+  /** The feed's own description, shown on the trip detail screen. */
+  description?: string;
 }
 
 export interface Partner {

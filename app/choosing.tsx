@@ -5,7 +5,7 @@
  */
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -27,7 +27,8 @@ import { SearchOverlay } from '@/components/choosing/SearchOverlay';
 import { SortSheet } from '@/components/choosing/SortSheet';
 import { TrailRow } from '@/components/choosing/TrailRow';
 import { useToast } from '@/components/ui/Toast';
-import { SORTS, TRAILS, type Trail } from '@/data/mock';
+import { SORTS, type Trail } from '@/data/mock';
+import { searchTrails } from '@/data/trails';
 import { useStrings } from '@/i18n';
 import { makeStyles, useColors } from '@/state/ThemeContext';
 import { useTrip } from '@/state/TripContext';
@@ -66,6 +67,10 @@ export default function ChoosingScreen() {
   const [sortOpen, setSortOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [activeChips, setActiveChips] = useState<string[]>([]);
+
+  // 202 real trails from the Forestry Agency feed; the query narrows them, and the
+  // list is capped so the sheet never tries to mount every row at once.
+  const visibleTrails = useMemo(() => searchTrails(query, 60), [query]);
 
   const sheetH = height * SHEET_RATIO;
   const snapFor = useCallback(
@@ -161,7 +166,7 @@ export default function ChoosingScreen() {
           </GestureDetector>
 
           {isPeek ? (
-            <Text style={styles.summary}>{s.choosing.summary}</Text>
+            <Text style={styles.summary}>{s.choosing.summaryCount.replace('{n}', String(visibleTrails.length))}</Text>
           ) : (
             <>
               <View style={styles.sheetHead}>
@@ -229,8 +234,8 @@ export default function ChoosingScreen() {
               </View>
 
               <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
-                {TRAILS.map((t) => (
-                  <TrailRow key={t.name} trail={t} onPress={openTrail} dense={density === 'list'} />
+                {visibleTrails.map((t) => (
+                  <TrailRow key={t.trailId ?? t.name} trail={t} onPress={openTrail} dense={density === 'list'} />
                 ))}
                 <View style={{ height: insets.bottom + 24 }} />
               </ScrollView>

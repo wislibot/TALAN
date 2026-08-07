@@ -108,6 +108,10 @@ export const en = {
     position: 'Your position',
     copy: 'Copy coordinates',
     copied: 'Coordinates copied',
+    noFix: 'No GPS fix yet',
+    noPermission: 'no permission',
+    searching: 'searching…',
+    live: 'live',
     elevation: 'elevation',
     climbed: 'climbed',
     pressure: 'hPa',
@@ -130,6 +134,8 @@ export const en = {
     searchPlaceholder: 'Search trails, rivers, or trips',
     weather: '☀️ 24°',
     summary: '142 trails nearby',
+    /** Real count from the Forestry Agency feed, narrowed by the search box. */
+    summaryCount: '{n} trails',
     filterChips: [
       'Difficulty', 'Length', 'Elevation gain', 'Highest point', 'Distance away',
       'Kid friendly', 'Dog friendly', 'Accessibility', 'Activity', 'Features',
@@ -364,6 +370,10 @@ export const zh: Strings = {
     position: '你的位置',
     copy: '複製座標',
     copied: '已複製座標',
+    noFix: '尚未取得 GPS 定位',
+    noPermission: '未授權',
+    searching: '定位中…',
+    live: '即時',
     elevation: '海拔',
     climbed: '總爬升',
     pressure: '百帕',
@@ -386,6 +396,7 @@ export const zh: Strings = {
     searchPlaceholder: '搜尋步道、溪流或行程',
     weather: '☀️ 24°',
     summary: '附近有 142 條步道',
+    summaryCount: '{n} 條步道',
     filterChips: [
       '難度', '長度', '爬升高度', '最高點', '距離',
       '適合兒童', '可帶寵物', '無障礙', '活動類型', '特色',
