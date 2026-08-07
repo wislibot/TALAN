@@ -10,6 +10,7 @@ export default function TabLayout() {
       tabBar={(props) => <TalanTabBar {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}>
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
+      <Tabs.Screen name="trips" options={{ title: 'Trips' }} />
       <Tabs.Screen name="camera" options={{ title: 'Camera' }} />
       <Tabs.Screen name="learn" options={{ title: 'Learn' }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile' }} />

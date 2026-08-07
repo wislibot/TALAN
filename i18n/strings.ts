@@ -18,6 +18,7 @@ export const en = {
   },
   nav: {
     home: 'Home',
+    trips: 'Trips',
     camera: 'Camera',
     learn: 'Learn',
     profile: 'Profile',
@@ -36,6 +37,13 @@ export const en = {
     checkIns: 'check-ins',
     headsUp: 'Heads-up:',
     useful: 'found useful',
+  },
+  trips: {
+    title: 'Trips',
+    sub: 'What you have planned, and where you have been',
+    emptyTitle: 'No trips planned',
+    emptyBody: 'Plan one and Talan will watch the clock while you are out.',
+    plan: 'Plan a trip',
   },
   active: {
     title: 'Active trip',
@@ -218,6 +226,7 @@ export const zh: Strings = {
   },
   nav: {
     home: '首頁',
+    trips: '行程',
     camera: '相機',
     learn: '學習',
     profile: '個人',
@@ -236,6 +245,13 @@ export const zh: Strings = {
     checkIns: '回報次數',
     headsUp: '注意：',
     useful: '人覺得有用',
+  },
+  trips: {
+    title: '行程',
+    sub: '你規劃的行程與去過的地方',
+    emptyTitle: '尚無行程',
+    emptyBody: '規劃一趟行程，踏嵐會在你上山時幫你看著時間。',
+    plan: '規劃行程',
   },
   active: {
     title: '進行中的行程',

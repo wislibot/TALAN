@@ -17,6 +17,7 @@ import { fonts } from '@/theme/typography';
 
 const TAB_ICONS: Record<string, IconName> = {
   index: 'home',
+  trips: 'clipboard',
   camera: 'camera',
   learn: 'book',
   profile: 'user',
@@ -37,6 +38,7 @@ export function TalanTabBar({ state, navigation }: BottomTabBarProps) {
 
   const labels: Record<string, string> = {
     index: s.nav.home,
+    trips: s.nav.trips,
     camera: s.nav.camera,
     learn: s.nav.learn,
     profile: s.nav.profile,
@@ -61,7 +63,9 @@ export function TalanTabBar({ state, navigation }: BottomTabBarProps) {
               accessibilityLabel={labels[route.name]}
               style={styles.item}>
               <Icon name={TAB_ICONS[route.name] ?? 'home'} size={22} color={color} />
-              <Text style={[styles.label, { color, fontFamily: focused ? fonts.semibold : fonts.medium }]}>
+              <Text
+                numberOfLines={1}
+                style={[styles.label, { color, fontFamily: focused ? fonts.semibold : fonts.medium }]}>
                 {labels[route.name]}
               </Text>
             </Pressable>
@@ -81,13 +85,15 @@ const useStyles = makeStyles((c) => ({
   },
   pill: {
     width: '100%',
-    maxWidth: 340,
+    // Sized for five items: 340 with 22pt padding left ~59pt each, which clipped the
+    // longer labels. Items also flex evenly now rather than relying on space-between,
+    // so a long label shrinks its own column instead of shoving its neighbours.
+    maxWidth: 380,
     height: 64,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 22,
-    marginHorizontal: 20,
+    paddingHorizontal: 10,
+    marginHorizontal: 16,
     backgroundColor: c.raised,
     borderWidth: 1,
     borderColor: c.line,
@@ -99,9 +105,11 @@ const useStyles = makeStyles((c) => ({
     elevation: 16,
   },
   item: {
+    flex: 1,
     alignItems: 'center',
     gap: 4,
     paddingVertical: 6,
+    paddingHorizontal: 2,
   },
   label: {
     fontSize: 11,

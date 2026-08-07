@@ -75,7 +75,9 @@ export default function ConfirmStepScreen() {
       onContinue={() => {
         // Starting the trip arms the dead-man's switch and records the first check-in.
         startTrip();
-        router.replace('/trip/active');
+        // Into the Trips tab, not a standalone screen: the running trip needs the tab
+        // bar with it, or the user lands on the trail with no way to reach the map.
+        router.replace('/trips');
       }}
       ctaContent={
         <>

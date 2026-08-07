@@ -1,26 +1,30 @@
 /**
- * Active trip — the screen the whole product exists for.
+ * ActiveTripDashboard — the screen the whole product exists for.
  *
- * This route previously held a "Camping 101" completion gate: it blocked starting a
- * trip behind a course, offered a 2.5s press-and-hold to assert you already knew the
- * material, and then sent you back to the tab bar. That punished experienced hikers,
- * pressured beginners, and left the check-in loop — the reason anyone installs a
- * dead-man's-switch app — with no screen at all. The course now lives in the Learn
- * tab, where it is chosen rather than tolled.
+ * What it owes the user, in priority order: how long until my contact is alerted, one
+ * unmissable way to reset that clock, where I am — both on a map and as numbers I can
+ * read aloud — and a way to call for help.
  *
- * What this screen owes the user, in priority order: how long until my contact is
- * alerted, one unmissable way to reset that clock, where I am in numbers I can read
- * aloud, and a way to call for help.
+ * It lives in components/ rather than as its own route because it is rendered *inside*
+ * the Trips tab. As a standalone Stack screen it had no tab bar and no back stack, so
+ * starting a trip stranded the user on one screen with no way back to the rest of the
+ * app — exactly when they most need the map.
+ *
+ * (This replaced a "Camping 101" completion gate that blocked starting a trip behind a
+ * course, with a 2.5s press-and-hold to assert you already knew the material. That
+ * punished experienced hikers, pressured beginners, and left the check-in loop with no
+ * screen at all. The course now lives in the Learn tab, where it is chosen.)
  */
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
 import { parseDate } from '@/components/trip/DatePickerSheet';
+import { FullscreenMap } from '@/components/trip/FullscreenMap';
+import { RoutePreview } from '@/components/trip/RoutePreview';
 import { useToast } from '@/components/ui/Toast';
 import { useStrings } from '@/i18n';
 import { makeStyles, useColors } from '@/state/ThemeContext';
@@ -38,13 +42,14 @@ const MOCK_PRESSURE = { hPa: 1008, falling: true };
 /** Amount a single "extend" adds, in hours. */
 const EXTEND_HOURS = 2;
 
-export default function TripActiveScreen() {
+export function ActiveTripDashboard() {
   const insets = useSafeAreaInsets();
   const s = useStrings();
   const c = useColors();
   const styles = useStyles();
   const toast = useToast();
   const { trail, tripName, returnDate, extraHours, lastCheckIn, checkIn, extendDeadline } = useTrip();
+  const [mapOpen, setMapOpen] = useState(false);
 
   // One tick a second keeps the countdown honest without a timer per element.
   const [now, setNow] = useState(() => Date.now());
@@ -88,23 +93,18 @@ export default function TripActiveScreen() {
     toast(s.active.copied);
   };
 
-  if (!trail) {
-    return (
-      <View style={[styles.screen, styles.empty, { paddingTop: insets.top + 80 }]}>
-        <Icon name="compass" size={40} color={c.tmut} />
-        <Text style={styles.emptyTitle}>{s.active.empty}</Text>
-        <Text style={styles.emptyBody}>{s.active.emptyBody}</Text>
-        <Pressable onPress={() => router.replace('/choosing')} accessibilityRole="button" style={styles.primary}>
-          <Text style={styles.primaryText}>{s.active.plan}</Text>
-        </Pressable>
-      </View>
-    );
-  }
+  // The Trips tab owns the no-trip case; this component only renders a live trip.
+  if (!trail) return null;
 
   return (
     <View style={styles.screen}>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }]}
+        contentContainerStyle={[
+          styles.content,
+          // Clears the floating tab bar (64pt tall, sitting insets.bottom + 6 from
+          // the edge) so the SOS row is never trapped underneath it.
+          { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 96 },
+        ]}
         showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <View style={styles.headerText}>
@@ -129,6 +129,10 @@ export default function TripActiveScreen() {
             {overdue ? s.active.overdueBody : `${s.active.until} ${returnDate || '—'}`}
           </Text>
         </View>
+
+        {/* The map sits directly under the clock: on the trail "where am I on the
+            route" is the question asked right after "how long have I got". */}
+        <RoutePreview onExpand={() => setMapOpen(true)} />
 
         <Pressable
           onPress={onCheckIn}
@@ -180,6 +184,8 @@ export default function TripActiveScreen() {
           {s.active.synced} {lastCheckIn ? formatAgo(now - lastCheckIn) : '—'} · {s.active.notified}
         </Text>
       </ScrollView>
+
+      <FullscreenMap visible={mapOpen} onClose={() => setMapOpen(false)} />
     </View>
   );
 }
