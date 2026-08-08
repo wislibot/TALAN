@@ -84,15 +84,6 @@ export interface Partner {
   color: string;
 }
 
-export interface DownloadItem {
-  id: string;
-  label: string;
-  sub: string;
-  sizeMB: number;
-  enabled: boolean;
-  icon: 'map' | 'leaf' | 'cloud';
-}
-
 export interface Place {
   name: string;
   sub: string;
@@ -154,12 +145,6 @@ export const PARTNERS: Partner[] = [
   { id: 'mei', name: 'Mei-Ling', uname: 'meiling', level: 'Intermediate', initials: 'ML', color: '#E0A64B' },
   { id: 'dawa', name: 'Dawa', uname: 'dawa_h', level: 'Advanced', initials: 'DA', color: '#2FA0C4' },
   { id: 'yuki', name: 'Yuki', uname: 'yuki_t', level: 'Beginner', initials: 'YT', color: '#8B6FE0' },
-];
-
-export const DOWNLOAD_ITEMS: DownloadItem[] = [
-  { id: 'map', label: 'Offline map tiles', sub: 'Topo + your route — works with no signal', sizeMB: 48, enabled: true, icon: 'map' },
-  { id: 'nature', label: 'Nature knowledge pack', sub: 'Taiwan flora — identify offline (v3)', sizeMB: 24, enabled: true, icon: 'leaf' },
-  { id: 'weather', label: 'Weather snapshot', sub: 'Pre-trip forecast + CWA mountain warnings', sizeMB: 3, enabled: true, icon: 'cloud' },
 ];
 
 export const PLACES: Place[] = [

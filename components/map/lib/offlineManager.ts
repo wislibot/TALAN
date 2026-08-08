@@ -20,6 +20,22 @@ const ABSENT: OfflineRegionStatus = {
   tileCount: 0,
 };
 
+/**
+ * Ceiling on tiles in a single pack. MapLibre's own default is 6,000, which a
+ * dense detail box trips easily.
+ *
+ * This is not a size the app should ever actually approach. At the ~30 KB/tile
+ * measured in `regionSize.ts` it works out to roughly 1.4 GB, and it exists as a
+ * backstop against a runaway bounding box rather than as a budget — for scale,
+ * the whole of Taiwan at z10–14 is ~31,000 tiles (~900 MB), and a single trail
+ * with a kilometre of padding is between 9 and 130.
+ *
+ * Anything approaching this number means the region is wrong, not that the user
+ * wants a gigabyte. `estimateRegion()` is what should stop them first, with a
+ * number they can see, rather than letting the native layer refuse silently.
+ */
+export const TILE_COUNT_LIMIT = 50000;
+
 /** Human-readable byte size, e.g. `0 B`, `512 KB`, `12.3 MB`. */
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) {
@@ -47,6 +63,23 @@ async function findPack(region: OfflineRegionDef): Promise<OfflinePack | undefin
   return packs.find((pack) => pack.metadata?.regionId === region.id);
 }
 
+/**
+ * Does the device already hold any offline pack?
+ *
+ * Used to decide whether a size estimate should include the shared fonts and
+ * sprites. They are fetched once and reused, so the first download is ~17 MB and
+ * the next one is a rounding error — quoting the full figure every time would
+ * scare people off downloads that are effectively free.
+ */
+export async function hasAnyPack(): Promise<boolean> {
+  try {
+    return (await OfflineManager.getPacks()).length > 0;
+  } catch {
+    // Unknown. Assume not, so the estimate errs high rather than low.
+    return false;
+  }
+}
+
 /** Current on-device status for a region, or an `absent` snapshot. */
 export async function getRegionStatus(region: OfflineRegionDef): Promise<OfflineRegionStatus> {
   const pack = await findPack(region);
@@ -66,8 +99,7 @@ export async function downloadRegion(
   onProgress: (status: OfflineRegionStatus) => void,
 ): Promise<void> {
   await deleteRegion(region);
-  // Generous ceiling so a dense detail box never trips the default tile cap.
-  OfflineManager.setTileCountLimit(50000);
+  OfflineManager.setTileCountLimit(TILE_COUNT_LIMIT);
 
   await new Promise<void>((resolve, reject) => {
     OfflineManager.createPack(

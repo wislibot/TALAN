@@ -235,24 +235,32 @@ export const en = {
   },
   download: {
     sectionHead: 'Download for offline · before you lose signal',
-    downloadAll: 'Download all',
-    cancelAll: 'Cancel all',
-    total: 'Total to download',
+    areaLabel: 'Map area',
+    /** Exact — tile coverage of a box is arithmetic, not estimation. */
+    tiles: 'tiles',
+    /** Approximate, and labelled so. Real tile size varies ~3x with terrain. */
+    estimate: 'about {n}',
+    onDevice: 'On device',
+    zoomRange: 'Detail',
+    downloadCta: 'Download this area',
     downloading: 'Downloading…',
-    downloaded: 'Downloaded',
-    allSelected: 'All items selected',
-    allCleared: 'All downloads cleared',
-    readyToast: "Offline maps ready — you're set to go dark",
-    items: {
-      map: { label: 'Offline map tiles', sub: 'Topo + your route — works with no signal' },
-      nature: { label: 'Nature knowledge pack', sub: 'Taiwan flora — identify offline (v3)' },
-      weather: { label: 'Weather snapshot', sub: 'Pre-trip forecast + CWA mountain warnings' },
-    },
-    conn: {
-      online: { label: 'Online', msg: 'On Wi-Fi — good time to download' },
-      cellular: { label: 'Cellular', msg: 'On mobile data — this may use your quota' },
-      offline: { label: 'Offline', msg: 'No connection — reconnect to download' },
-    },
+    ready: 'Offline ready',
+    failed: 'Download failed',
+    retry: 'Try again',
+    remove: 'Delete offline map',
+    removed: 'Offline map deleted',
+    readyToast: 'Offline map ready — this area works with no signal',
+    /** The honest division of labour: geometry is local, the basemap is not. */
+    explainer:
+      'Your route is stored on this phone either way. The background map is not — download it here, or the map is blank when the signal goes.',
+    /** Most of a first download is map fonts, which every later area reuses. */
+    firstDownloadNote:
+      'Most of this first download is map fonts and styling — about {n}. Every area you download after this one reuses them, so the next is only the map tiles.',
+    tilesOnlyNote: 'Fonts and styling are already on this phone, so this is map tiles only.',
+    tooBig:
+      'This area is too large to download in one go. Pick a smaller area, or download it in sections.',
+    noRoute: 'This trail has no downloadable map area yet.',
+    skip: 'You can continue without downloading, but do it before you lose signal.',
   },
   confirm: {
     title: 'Confirm & share.',
@@ -505,24 +513,26 @@ export const zh: Strings = {
   },
   download: {
     sectionHead: '離線下載 · 趁還有訊號時先準備',
-    downloadAll: '全部下載',
-    cancelAll: '全部取消',
-    total: '總下載量',
+    areaLabel: '地圖範圍',
+    tiles: '圖磚',
+    estimate: '約 {n}',
+    onDevice: '已存於裝置',
+    zoomRange: '詳細度',
+    downloadCta: '下載此範圍',
     downloading: '下載中…',
-    downloaded: '已下載',
-    allSelected: '已選取所有項目',
-    allCleared: '已清除所有下載',
-    readyToast: '離線地圖已就緒 — 可以安心進入無訊號區',
-    items: {
-      map: { label: '離線地圖圖磚', sub: '地形圖＋你的路線 — 無訊號也能用' },
-      nature: { label: '自然知識包', sub: '台灣植物 — 離線辨識（v3）' },
-      weather: { label: '天氣快照', sub: '行前預報＋中央氣象署山區警特報' },
-    },
-    conn: {
-      online: { label: '已連線', msg: '目前為 Wi-Fi — 適合下載' },
-      cellular: { label: '行動網路', msg: '目前使用行動數據 — 可能消耗流量' },
-      offline: { label: '離線', msg: '沒有連線 — 請重新連線後再下載' },
-    },
+    ready: '離線就緒',
+    failed: '下載失敗',
+    retry: '重試',
+    remove: '刪除離線地圖',
+    removed: '已刪除離線地圖',
+    readyToast: '離線地圖已就緒 — 此範圍無訊號也能用',
+    explainer: '你的路線本來就存在手機裡；背景地圖不是。請在這裡先下載，否則沒訊號時地圖會是空白的。',
+    firstDownloadNote:
+      '第一次下載的容量大多是地圖字型與樣式（約 {n}）。之後下載其他範圍都會重複使用，只需要下載圖磚。',
+    tilesOnlyNote: '字型與樣式已存在手機中，這次只需下載圖磚。',
+    tooBig: '此範圍太大，無法一次下載。請縮小範圍，或分段下載。',
+    noRoute: '此步道尚無可下載的地圖範圍。',
+    skip: '你可以先跳過，但請務必在失去訊號前完成下載。',
   },
   confirm: {
     title: '確認並分享。',

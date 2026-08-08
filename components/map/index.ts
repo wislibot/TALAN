@@ -38,7 +38,10 @@ export {
   type UserLocationOptions,
   type UserLocationState,
 } from './hooks/useUserLocation';
-export { formatBytes } from './lib/offlineManager';
+export { formatBytes, hasAnyPack, TILE_COUNT_LIMIT } from './lib/offlineManager';
+export { estimateRegion, type EstimateOptions, type RegionEstimate } from './lib/regionSize';
 export { parseGpx, formatDistance, type RouteMeta } from './route/gpx';
 export { useRoute, useRouteList, type RouteSource, type RouteState } from './route/useRoute';
-export { TRAIL_INDEX, getTrailTrack, getTrailFacilities } from './route/trails';
+/** `trailRegion` derives the downloadable area around a trail — the trip wizard's
+ *  Download step needs it to offer a real offline pack rather than a simulation. */
+export { TRAIL_INDEX, getTrailTrack, getTrailFacilities, trailRegion } from './route/trails';

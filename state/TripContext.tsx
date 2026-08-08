@@ -1,18 +1,25 @@
 /**
  * Trip state — both the wizard's working draft and the trips that have been saved.
  *
- * The draft fields (trail, dates, contact, downloads…) are what Route → Contact →
- * Download → Confirm write to. `startTrip()` commits that draft into `trips` as a
- * running trip; from then on the active-trip screen reads the *saved* copy, so editing
- * a new plan later cannot disturb a trip that is already underway.
+ * The draft fields (trail, dates, contact…) are what Route → Contact → Download →
+ * Confirm write to. `startTrip()` commits that draft into `trips` as a running trip;
+ * from then on the active-trip screen reads the *saved* copy, so editing a new plan
+ * later cannot disturb a trip that is already underway.
  *
- * Mock/local only — no backend, and nothing survives a reload.
+ * Trips persist locally via expo-sqlite/kv-store and mirror to Supabase when it is
+ * configured — see `state/useTripSync.ts`. Local storage stays the source of truth.
+ *
+ * There used to be a `downloads` map here (offline pack id -> enabled) driving three
+ * toggles on the Download step. Only one of the three ever corresponded to anything
+ * real, and even that one downloaded nothing; the step now talks to MapLibre's actual
+ * offline packs and keeps no draft state of its own, because a pack either exists on
+ * the device or it does not.
  */
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Storage from 'expo-sqlite/kv-store';
 
 import { formatDate } from '@/components/trip/DatePickerSheet';
-import { DOWNLOAD_ITEMS, SAVED, TRAILS, type Trail } from '@/data/mock';
+import { SAVED, TRAILS, type Trail } from '@/data/mock';
 import { trailByFeedId } from '@/data/trails';
 import { useTripSync } from '@/state/useTripSync';
 
@@ -93,8 +100,6 @@ export interface TripState {
   alerts: AlertPrefs;
   partnerIds: string[];
   graceHours: number;
-  /** download item id -> enabled */
-  downloads: Record<string, boolean>;
   /** every committed trip, newest first */
   trips: SavedTrip[];
 }
@@ -104,8 +109,6 @@ export interface TripActions {
   patch: (p: Partial<TripState>) => void;
   setAlert: (key: keyof AlertPrefs, value: boolean) => void;
   togglePartner: (id: string) => void;
-  setDownload: (id: string, enabled: boolean) => void;
-  setAllDownloads: (enabled: boolean) => void;
   /** Commit the draft and arm the dead-man's switch. */
   startTrip: () => void;
   /** Arm the switch on a trip that was planned earlier. */
@@ -126,9 +129,6 @@ interface TripValue extends TripState, TripActions {
   /** The one running trip, or null. At most one trip is ever active. */
   activeTrip: SavedTrip | null;
 }
-
-const defaultDownloads = (): Record<string, boolean> =>
-  Object.fromEntries(DOWNLOAD_ITEMS.map((it) => [it.id, it.enabled]));
 
 let seq = 0;
 const nextId = (): string => `trip-${Date.now().toString(36)}-${seq++}`;
@@ -247,7 +247,6 @@ const initialState = (): TripState => ({
   alerts: { line: false, email: false, weatherAck: true },
   partnerIds: [],
   graceHours: 3,
-  downloads: defaultDownloads(),
   trips: loadTrips(),
 });
 
@@ -287,9 +286,6 @@ export function TripProvider({ children }: { children: ReactNode }) {
             ? s.partnerIds.filter((p) => p !== id)
             : [...s.partnerIds, id],
         })),
-      setDownload: (id, enabled) => setState((s) => ({ ...s, downloads: { ...s.downloads, [id]: enabled } })),
-      setAllDownloads: (enabled) =>
-        setState((s) => ({ ...s, downloads: Object.fromEntries(Object.keys(s.downloads).map((k) => [k, enabled])) })),
 
       startTrip: () =>
         setState((s) => {
