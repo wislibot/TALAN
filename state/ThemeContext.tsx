@@ -7,8 +7,8 @@
  * already "automatic" in app.json, so the OS setting drives the default and the user
  * can override it.
  *
- * NOTE: the override is session-scoped. Persisting it needs a storage dependency
- * (AsyncStorage or similar) that this project does not currently have.
+ * The override persists — see state/preferences.ts. It is read synchronously so the
+ * first frame is already correct rather than corrected a moment later.
  */
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, type ImageStyle, type TextStyle, type ViewStyle } from 'react-native';
@@ -16,6 +16,7 @@ import { StyleSheet, type ImageStyle, type TextStyle, type ViewStyle } from 'rea
 // Not react-native's hook directly: the .web variant defers to 'light' until hydration,
 // which is required because app.json renders web with output: 'static'.
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { readPreference, THEME_KEY, writePreference } from '@/state/preferences';
 import { palettes, type SchemeName, type ThemeColors } from '@/theme/tokens';
 
 /** What the user picked. 'system' follows the OS. */
@@ -31,15 +32,27 @@ interface ThemeValue {
 
 const ThemeContext = createContext<ThemeValue | null>(null);
 
+const PREFERENCES: readonly ThemePreference[] = ['system', 'light', 'dark'];
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
-  const [preference, setPreference] = useState<ThemePreference>('system');
+  // Read back synchronously so the first frame is already in the chosen theme.
+  // Anything async here shows the wrong palette and then corrects it, which on a
+  // phone opened in the dark is a flash of white at the worst possible moment.
+  const [preference, setPreferenceState] = useState<ThemePreference>(() =>
+    readPreference(THEME_KEY, PREFERENCES, 'system')
+  );
+
+  const setPreference = useCallback((next: ThemePreference) => {
+    setPreferenceState(next);
+    writePreference(THEME_KEY, next);
+  }, []);
 
   const scheme: SchemeName = preference === 'system' ? (system ?? 'light') : preference;
 
   const value = useMemo<ThemeValue>(
     () => ({ colors: palettes[scheme], scheme, preference, setPreference }),
-    [scheme, preference]
+    [scheme, preference, setPreference]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
@@ -75,11 +88,8 @@ export function makeStyles<T extends AnyStyles>(factory: (colors: ThemeColors) =
   };
 }
 
-/** Convenience for the settings row that cycles Daylight / Night / System. */
-export function useThemeCycle(): () => void {
-  const { preference, setPreference } = useTheme();
-  return useCallback(() => {
-    const order: ThemePreference[] = ['system', 'light', 'dark'];
-    setPreference(order[(order.indexOf(preference) + 1) % order.length]);
-  }, [preference, setPreference]);
-}
+// A `useThemeCycle()` helper used to live here, for a settings row that stepped
+// through Auto → Light → Dark on each tap. Nothing ever called it, and the control
+// that now exists in the Profile tab is three radio pills instead: a cycle button
+// hides which of the three you are currently on, and "what is this set to" is
+// exactly the question someone is asking when they go looking for it.

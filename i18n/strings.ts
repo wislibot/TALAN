@@ -131,6 +131,13 @@ export const en = {
     profileTitle: 'Profile',
     profileBody: 'Your activity and saved routes will live here.',
     comingSoon: 'Coming soon',
+    appearance: 'Appearance',
+    /** Follows the phone's own dark-mode setting. */
+    themeSystem: 'Auto',
+    themeLight: 'Light',
+    themeDark: 'Dark',
+    themeHint: 'Light reads better in sun. Dark is easier on your eyes at camp.',
+    language: 'Language',
   },
   choosing: {
     searchPlaceholder: 'Search trails, rivers, or trips',
@@ -401,6 +408,12 @@ export const zh: Strings = {
     profileTitle: '個人',
     profileBody: '你的活動紀錄與收藏路線會顯示在這裡。',
     comingSoon: '即將推出',
+    appearance: '外觀',
+    themeSystem: '自動',
+    themeLight: '日間',
+    themeDark: '夜間',
+    themeHint: '日間模式在陽光下較清楚，夜間模式在營地較不刺眼。',
+    language: '語言',
   },
   choosing: {
     searchPlaceholder: '搜尋步道、溪流或行程',

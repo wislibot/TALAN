@@ -1,0 +1,38 @@
+/**
+ * Small settings that must survive a relaunch — theme and language.
+ *
+ * Reads are synchronous on purpose. These values decide what the very first frame
+ * looks like and what language it is in, and an async read means rendering the
+ * wrong one and then correcting it: a white flash before the night theme, or
+ * English before 繁體中文. On a screen someone opens in the dark, at altitude, that
+ * flash is the worst possible moment for it.
+ *
+ * `expo-sqlite/kv-store` is the same store the trips use, and its `getItemSync` is
+ * what makes that possible.
+ */
+import Storage from 'expo-sqlite/kv-store';
+
+/**
+ * Read a persisted preference, falling back when it is absent or no longer valid.
+ *
+ * `allowed` is checked rather than trusted: a stored value can outlive the version
+ * that wrote it, and a theme of "sepia" left over from some future build must not
+ * be able to render the app in a palette that does not exist.
+ */
+export function readPreference<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
+  try {
+    const raw = Storage.getItemSync(key);
+    return raw !== null && (allowed as readonly string[]).includes(raw) ? (raw as T) : fallback;
+  } catch {
+    // An unreadable store must never stop the app booting.
+    return fallback;
+  }
+}
+
+/** Write a preference. Failures are silent — losing one is not worth an error. */
+export function writePreference(key: string, value: string): void {
+  Storage.setItem(key, value).catch(() => {});
+}
+
+export const THEME_KEY = 'talan.theme.v1';
+export const LANG_KEY = 'talan.lang.v1';
