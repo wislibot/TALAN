@@ -35,8 +35,41 @@ export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
  */
 export const MAP_STYLE_URL_DARK = 'https://tiles.openfreemap.org/styles/dark';
 
+/**
+ * Elevation tiles, for hillshading.
+ *
+ * AWS's Open Data programme hosts Mapzen/Terrarium-encoded terrain tiles as a
+ * plain static bucket: no API key, no registration, and — the part that decides
+ * it for this app — no prohibition on caching. Satellite imagery would have been
+ * the obvious way to make the map look less empty, but Mapbox caps offline
+ * caching at 30 days and Bing forbids it outright, which is incompatible with an
+ * app whose whole promise is working with no signal.
+ *
+ * Terrain is also the more useful answer. Under tree canopy a satellite photo is
+ * a green rectangle; a hillshade tells you where the ridge is, which way the
+ * ground falls, and how steep the next kilometre gets.
+ *
+ * Measured over Hehuanshan, August 2026: HTTP 200 at every zoom z10–z14,
+ * averaging 77 KB/tile. That is ~2.5x a vector tile, but tiles were only 0.3 MB
+ * of a 17.3 MB pack, so terrain is close to free next to the fonts.
+ */
+export const TERRAIN_DEM_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+
+/**
+ * Terrarium encoding, not Mapbox's. The two pack elevation into RGB differently
+ * and declaring the wrong one produces a plausible-looking but wrong surface —
+ * hills in the wrong places rather than an obvious error.
+ */
+export const TERRAIN_DEM_ENCODING = 'terrarium' as const;
+
+/** Highest zoom the elevation tiles are published at. */
+export const TERRAIN_DEM_MAX_ZOOM = 14;
+
 /** Attribution text we must keep visible on the map (OSM requirement). */
 export const OSM_ATTRIBUTION = '© OpenStreetMap contributors';
+
+/** Credit for the elevation data behind the hillshade. */
+export const TERRAIN_ATTRIBUTION = '地形 © Mapzen / AWS Terrain Tiles';
 
 /**
  * Credit for the bundled trail data (Forestry Agency open data via data.gov.tw).

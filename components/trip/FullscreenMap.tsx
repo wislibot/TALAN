@@ -23,6 +23,7 @@ import {
   Attribution,
   FacilityMarkers,
   RouteLayer,
+  TerrainLayer,
   getTrailFacilities,
   getTrailTrack,
   useUserLocation,
@@ -30,7 +31,7 @@ import {
 } from '@/components/map';
 import { useMapStyle } from '@/hooks/use-map-style';
 import { useStrings } from '@/i18n';
-import { makeStyles, useColors } from '@/state/ThemeContext';
+import { makeStyles, useColors, useTheme } from '@/state/ThemeContext';
 import { radius, tint } from '@/theme/tokens';
 import { fonts } from '@/theme/typography';
 
@@ -84,6 +85,7 @@ function RealMap({ trailId }: { trailId: string }) {
   // opens off a planning card, and the prompt has no visible reason at that moment.
   const { permission } = useUserLocation({ request: false });
   const mapStyle = useMapStyle();
+  const { scheme } = useTheme();
 
   if (!track) return <DrawnMap />;
 
@@ -108,6 +110,8 @@ function RealMap({ trailId }: { trailId: string }) {
         }}
         maxZoom={16}
       />
+      {/* Relief first, so it sits under the route and the markers. */}
+      <TerrainLayer dark={scheme === 'dark'} />
       <RouteLayer track={track} />
       <FacilityMarkers facilities={facilities} />
       {permission?.granted ? <UserLocation animated /> : null}

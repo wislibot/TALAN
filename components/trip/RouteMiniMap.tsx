@@ -17,8 +17,9 @@ import { Camera, Map as MapLibreMap } from '@maplibre/maplibre-react-native';
 import { useMemo } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { RouteLayer, getTrailTrack, type BoundingBox } from '@/components/map';
+import { RouteLayer, TerrainLayer, getTrailTrack, type BoundingBox } from '@/components/map';
 import { useMapStyle } from '@/hooks/use-map-style';
+import { useTheme } from '@/state/ThemeContext';
 
 /**
  * Smallest bounding-box span we will hand the camera, in degrees (~55 m).
@@ -44,6 +45,7 @@ export function RouteMiniMap({ trailId, style }: RouteMiniMapProps) {
   // Geometry is parsed per trail on demand, so memoise across re-renders of the card.
   const track = useMemo(() => getTrailTrack(trailId), [trailId]);
   const mapStyle = useMapStyle();
+  const { scheme } = useTheme();
 
   if (!track) return null;
 
@@ -74,6 +76,8 @@ export function RouteMiniMap({ trailId, style }: RouteMiniMapProps) {
           // you where the trail actually is.
           maxZoom={15}
         />
+        {/* Relief first, so it sits under the route rather than over it. */}
+        <TerrainLayer dark={scheme === 'dark'} />
         <RouteLayer track={track} />
       </MapLibreMap>
     </View>

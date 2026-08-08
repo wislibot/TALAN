@@ -1,0 +1,97 @@
+/**
+ * Hillshading — the layer that turns a flat green rectangle into terrain.
+ *
+ * The basemap style is a *street* map. In a forest it draws a landcover polygon
+ * and stops, which is why a trail at altitude renders as a solid green field with
+ * a line across it. Nothing is broken; the style simply has nothing to say about
+ * ground that has no roads on it. For a hiking app that is the wrong half of the
+ * world to be good at.
+ *
+ * This adds relief from a digital elevation model: where the ridge is, which way
+ * the ground falls, how steep the next kilometre gets. It goes *under* the route
+ * line and the labels, so it changes the ground without competing with either.
+ *
+ * OFFLINE — READ THIS BEFORE RELYING ON IT:
+ *
+ * These tiles are **not** included in downloaded offline packs yet. `createPack`
+ * takes a style *URL* and fetches whatever sources that style declares; this
+ * source is added at runtime as a child of the map, so the downloader never sees
+ * it. Offline, the hillshade simply does not draw and the map falls back to the
+ * flat colours it has today — the route line and the basemap are unaffected,
+ * because those come from the style and are in the pack.
+ *
+ * Fixing it means serving our own style JSON containing this source and pointing
+ * both the map and `createPack` at that URL. Until then this is an online
+ * enhancement, and the app should not imply otherwise.
+ */
+import { Layer, RasterDEMSource } from '@maplibre/maplibre-react-native';
+
+import {
+  TERRAIN_DEM_ENCODING,
+  TERRAIN_DEM_MAX_ZOOM,
+  TERRAIN_DEM_TILES,
+} from '../constants';
+
+/**
+ * `hillshade` is missing from the `Layer` component's TypeScript union, which
+ * lists background/circle/fill/fill-extrusion/heatmap/line/raster/symbol. The
+ * *native* layer accepts it — `LayerNativeComponent` enumerates "hillshade" and
+ * "color-relief", and `HillshadeLayerStyle` is defined in the style types. So
+ * this is a gap in the JS wrapper's typings, not a missing capability, and the
+ * cast is narrowed to exactly that gap rather than applied to the whole element.
+ */
+const HillshadeLayer = Layer as unknown as React.ComponentType<{
+  /** Forwarded to the native layer as `layerType`. Without it nothing is built. */
+  type: 'hillshade';
+  id: string;
+  paint: Record<string, unknown>;
+  /**
+   * Insert below this style layer. The prop really is `beforeId` — the `Layer`
+   * implementation destructures exactly `beforeId`/`afterId`/`layerIndex` and
+   * forwards them; anything else it does not recognise falls into `...rest` and
+   * is silently ignored, which is a quiet way to render nothing at all.
+   */
+  beforeId?: string;
+}>;
+
+interface TerrainLayerProps {
+  /**
+   * Which style layer to sit underneath. Relief belongs below labels and below
+   * the route; above them it would be shading over the things being read.
+   */
+  beforeId?: string;
+  /** Dark themes need a lighter touch — see the paint values below. */
+  dark?: boolean;
+}
+
+export function TerrainLayer({ beforeId, dark = false }: TerrainLayerProps) {
+  return (
+    // The layer is a *child* of the source rather than naming it through a prop.
+    // That is how the rest of this module wires layers up (see RouteLayer), and
+    // it is what actually associates the two.
+    <RasterDEMSource
+      id="talan-terrain-dem"
+      tiles={[TERRAIN_DEM_TILES]}
+      encoding={TERRAIN_DEM_ENCODING}
+      tileSize={256}
+      maxzoom={TERRAIN_DEM_MAX_ZOOM}>
+      <HillshadeLayer
+        type="hillshade"
+        id="talan-hillshade"
+        beforeId={beforeId}
+        paint={{
+          // Restrained on purpose. Hillshade is context, not the subject — turned
+          // up it reads as a texture and starts competing with the route line,
+          // which is the one thing on this map that must never be ambiguous.
+          'hillshade-exaggeration': dark ? 0.45 : 0.55,
+          // Light from the north-west. It is the cartographic convention, and it
+          // matters: lit from the other side the brain reads ridges as gullies.
+          'hillshade-illumination-direction': 315,
+          'hillshade-shadow-color': dark ? '#000000' : '#3A4A42',
+          'hillshade-highlight-color': dark ? '#4A5A52' : '#FFFFFF',
+          'hillshade-accent-color': dark ? '#12160F' : '#5A6B60',
+        }}
+      />
+    </RasterDEMSource>
+  );
+}

@@ -7,6 +7,8 @@ export { MapScreen } from './components/MapScreen';
 /** Exposed so the trip screens can draw a route inside their own small map card. */
 export { RouteLayer } from './components/RouteLayer';
 export { FacilityMarkers } from './components/FacilityMarkers';
+/** Hillshading from a DEM — see the file header for its offline caveat. */
+export { TerrainLayer } from './components/TerrainLayer';
 export { Attribution } from './components/Attribution';
 
 export {
@@ -16,6 +18,7 @@ export {
   MAP_STYLE_URL,
   MAP_STYLE_URL_DARK,
   OSM_ATTRIBUTION,
+  TERRAIN_ATTRIBUTION,
   TRAIL_ATTRIBUTION,
 } from './constants';
 
