@@ -38,7 +38,13 @@ export {
   type UserLocationOptions,
   type UserLocationState,
 } from './hooks/useUserLocation';
-export { formatBytes, hasAnyPack, TILE_COUNT_LIMIT } from './lib/offlineManager';
+export {
+  clearAmbientCache,
+  formatBytes,
+  hasAnyPack,
+  setAmbientCacheLimit,
+  TILE_COUNT_LIMIT,
+} from './lib/offlineManager';
 export { estimateRegion, type EstimateOptions, type RegionEstimate } from './lib/regionSize';
 export { parseGpx, formatDistance, type RouteMeta } from './route/gpx';
 export { useRoute, useRouteList, type RouteSource, type RouteState } from './route/useRoute';
