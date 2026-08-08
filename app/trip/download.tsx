@@ -24,7 +24,6 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import {
-  clearAmbientCache,
   estimateRegion,
   formatBytes,
   getTrailTrack,
@@ -119,13 +118,6 @@ function DownloadableArea({
 
   const onRemove = async () => {
     await remove();
-    // Deleting the pack alone leaves the map working, because MapLibre also
-    // holds an ambient cache of every tile ever rendered and does not clear it
-    // with the pack. Without this the button does not do what it says, and an
-    // offline check afterwards proves nothing. Clearing it globally is fine —
-    // ambient contents are disposable by definition, and downloaded packs are
-    // stored separately and survive.
-    await clearAmbientCache().catch(() => {});
     toast(s.download.removed);
   };
 
