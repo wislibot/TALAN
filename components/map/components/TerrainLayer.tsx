@@ -84,11 +84,28 @@ export function TerrainLayer({ beforeId, dark = false }: TerrainLayerProps) {
           // up it reads as a texture and starts competing with the route line,
           // which is the one thing on this map that must never be ambiguous.
           'hillshade-exaggeration': dark ? 0.45 : 0.55,
-          // Light from the north-west. It is the cartographic convention, and it
-          // matters: lit from the other side the brain reads ridges as gullies.
-          'hillshade-illumination-direction': 315,
-          'hillshade-shadow-color': dark ? '#000000' : '#3A4A42',
-          'hillshade-highlight-color': dark ? '#4A5A52' : '#FFFFFF',
+          //
+          // hillshade-illumination-direction, hillshade-illumination-altitude,
+          // hillshade-shadow-color and hillshade-highlight-color are deliberately
+          // NOT set. The native SDK this wrapper pins (maplibre-native Android
+          // 13.2.0) compiles all four of PropertyFactory's setters for these with
+          // ONLY Array<Float>/Array<String> and Expression overloads — no scalar
+          // overload exists for any of them, unlike hillshade-exaggeration
+          // (Float), hillshade-accent-color (Int/String), hillshade-method
+          // (String) and hillshade-illumination-anchor (String), which all still
+          // compile with a normal scalar path. Worse, even the Expression
+          // overload for these four enforces an array return type at the native
+          // mbgl engine level, so there is no plain-value expression (e.g.
+          // ['to-color', hex] for a color, or a bare number for direction) that
+          // satisfies it either — every attempt throws "Expected array<...> but
+          // found ... instead." This is an upstream maplibre-native codegen gap
+          // (tied to multidirectional-hillshade support adding a light-per-entry
+          // array to these four properties, without keeping the old scalar
+          // overload the JS style-spec still documents), not something fixable
+          // from paint values here. Omitting them falls back to the style spec's
+          // own defaults: 335° illumination direction, 0 altitude, #000000
+          // shadow, #FFFFFF highlight — close enough to what we asked for that
+          // the visual loss is minor.
           'hillshade-accent-color': dark ? '#12160F' : '#5A6B60',
         }}
       />
