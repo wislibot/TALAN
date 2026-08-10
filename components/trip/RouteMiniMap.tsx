@@ -54,7 +54,7 @@ export function RouteMiniMap({ trailId, style }: RouteMiniMapProps) {
   const track = useMemo(() => getTrailTrack(trailId), [trailId]);
   const mapStyle = useMapStyle();
   const { scheme, terrain } = useTheme();
-  const { failed, mapEvents } = useMapReady();
+  const { failed, attempt, mapEvents } = useMapReady();
 
   if (!track) return null;
 
@@ -72,6 +72,7 @@ export function RouteMiniMap({ trailId, style }: RouteMiniMapProps) {
   return (
     <View style={[StyleSheet.absoluteFill, style]} pointerEvents="none">
       <MapLibreMap
+        key={attempt}
         style={StyleSheet.absoluteFill}
         mapStyle={mapStyle}
         {...mapEvents}

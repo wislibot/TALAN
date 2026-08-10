@@ -9,24 +9,30 @@
  * empty view: no basemap, and no route either, even though the route geometry is
  * bundled with the app and needs no network at all.
  *
- * Two triggers for failure, deliberately:
+ * Success is `onDidFinishLoadingStyle` and nothing else. That is not a hedge, it
+ * is the *same* condition the native queue is gated on, so it answers exactly the
+ * question being asked: did the children get attached?
  *
- *   • `onDidFailLoadingMap`, which is the documented signal.
- *   • A timeout, because I have not confirmed on a device that the failure callback
- *     fires for a style *fetch* error specifically. If it does, the timeout never
- *     matters. If it does not, the timeout is the only thing standing between a
- *     hiker and a blank card.
+ * An earlier version of this hook also accepted `onDidFinishLoadingMap` and
+ * `onDidFinishRenderingMap` as success, on the theory that more signals meant less
+ * chance of a false failure. That was wrong and it silently disabled this entire
+ * mechanism. `onDidFinishRenderingMap` fires when a *frame* finishes rendering
+ * (MLRNMapView.kt:734, from MapView.OnDidFinishRenderingMapListener) — and a blank
+ * map still renders frames, immediately and forever. So the one event guaranteed to
+ * fire in the broken case was being treated as proof that nothing was broken.
  *
- * And **three** signals for success, which is the more important asymmetry. The
- * timeout's failure mode is replacing a perfectly good map with a sketch, so it
- * must be hard to trip by accident: any of `onDidFinishLoadingStyle`,
- * `onDidFinishLoadingMap` or `onDidFinishRenderingMap` cancels it. Missing one
- * callback then costs nothing, where relying on a single one would turn a wrong
- * guess about which fires into a visible regression on every working map.
+ * Failure has two triggers:
  *
- * The timeout is generous for the same reason. A slow first load on a trailhead's
- * one bar of signal must not be mistaken for failure — showing the fallback and
- * then swapping to a real map a moment later is worse than simply waiting.
+ *   • `onDidFailLoadingMap`, the documented signal.
+ *   • A timeout, because the failure callback firing for a style *fetch* error
+ *     specifically is not something I have confirmed on a device. If it does fire,
+ *     the timeout never matters. If it does not, the timeout is the only thing
+ *     standing between a hiker and a blank card.
+ *
+ * The timeout is generous: a slow first load on a trailhead's one bar of signal
+ * must not be mistaken for failure. It is also recoverable in both directions — a
+ * style that arrives late clears `failed`, and `retry()` remounts the map for the
+ * case where MapLibre has stopped trying on its own.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -37,21 +43,24 @@ export interface MapReadyState {
   loaded: boolean;
   /** True when the style failed, or took long enough that it may as well have. */
   failed: boolean;
-  /**
-   * Spread onto `<Map {...mapEvents}>`. Wires all three success callbacks plus the
-   * failure one, so no single missing event can strand the map on the fallback.
-   */
+  /** Spread onto `<Map {...mapEvents}>`. */
   mapEvents: {
     onDidFinishLoadingStyle: () => void;
-    onDidFinishLoadingMap: () => void;
-    onDidFinishRenderingMap: () => void;
     onDidFailLoadingMap: () => void;
   };
+  /**
+   * Remount key for `<Map>`. MapLibre does not reliably re-request a style it has
+   * already given up on, so recovery means building a new map rather than waiting.
+   */
+  attempt: number;
+  /** Start over: clears `failed`, bumps `attempt`, restarts the timeout. */
+  retry: () => void;
 }
 
 export function useMapReady(): MapReadyState {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clear = () => {
@@ -61,17 +70,18 @@ export function useMapReady(): MapReadyState {
     }
   };
 
+  // Re-armed per attempt, so a retry gets a fresh window rather than inheriting
+  // the expired one.
   useEffect(() => {
-    timer.current = setTimeout(() => setFailed((f) => f || true), STYLE_TIMEOUT_MS);
+    timer.current = setTimeout(() => setFailed(true), STYLE_TIMEOUT_MS);
     return clear;
-  }, []);
+  }, [attempt]);
 
-  const succeed = useCallback(() => {
+  const onDidFinishLoadingStyle = useCallback(() => {
     clear();
     setLoaded(true);
-    // A style that arrives late still counts. Recovering is always allowed, so a
-    // map that loads after the timeout replaces the sketch rather than being stuck
-    // behind it.
+    // A style that arrives late still counts, so a map that loads after the
+    // timeout replaces the sketch rather than being stuck behind it.
     setFailed(false);
   }, []);
 
@@ -80,14 +90,18 @@ export function useMapReady(): MapReadyState {
     setFailed(true);
   }, []);
 
+  const retry = useCallback(() => {
+    clear();
+    setLoaded(false);
+    setFailed(false);
+    setAttempt((n) => n + 1);
+  }, []);
+
   return {
     loaded,
     failed,
-    mapEvents: {
-      onDidFinishLoadingStyle: succeed,
-      onDidFinishLoadingMap: succeed,
-      onDidFinishRenderingMap: succeed,
-      onDidFailLoadingMap,
-    },
+    attempt,
+    retry,
+    mapEvents: { onDidFinishLoadingStyle, onDidFailLoadingMap },
   };
 }

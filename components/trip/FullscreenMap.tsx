@@ -89,13 +89,13 @@ function RealMap({ trailId }: { trailId: string }) {
   const { permission } = useUserLocation({ request: false });
   const mapStyle = useMapStyle();
   const { scheme, terrain } = useTheme();
-  const { failed, mapEvents } = useMapReady();
+  const { failed, attempt, retry, mapEvents } = useMapReady();
 
   if (!track) return <DrawnMap />;
 
   // The style could not be fetched, so MapLibre never attached a single child —
   // basemap, route, camera and all. Draw the real coordinates instead.
-  if (failed) return <OfflineRoute track={track} />;
+  if (failed) return <OfflineRoute track={track} onRetry={retry} />;
 
   // Frame the trail *and* its facilities — some sit off the trail's own box, and a
   // trailhead toilet or parking area you cannot see is no use for planning.
@@ -109,6 +109,9 @@ function RealMap({ trailId }: { trailId: string }) {
 
   return (
     <MapLibreMap
+      // Remount on retry. A new native map is what re-requests the style; reusing
+      // the old one just waits on a request MapLibre has already abandoned.
+      key={attempt}
       style={StyleSheet.absoluteFill}
       mapStyle={mapStyle}
       {...mapEvents}
@@ -141,14 +144,20 @@ function RealMap({ trailId }: { trailId: string }) {
  * actual coordinates. Someone opening this with no signal wants to see *their*
  * route — a decorative stand-in at that moment would be worse than nothing.
  */
-function OfflineRoute({ track }: { track: RouteTrack }) {
+function OfflineRoute({ track, onRetry }: { track: RouteTrack; onRetry: () => void }) {
   const styles = useStyles();
   const s = useStrings();
   return (
     <View style={StyleSheet.absoluteFill}>
       <RouteSketch track={track} />
-      <View style={styles.offlineNote} pointerEvents="none">
+      <View style={styles.offlineNote}>
         <Text style={styles.offlineText}>{s.trip.mapUnavailable}</Text>
+        {/* Not decoration. MapLibre does not reliably re-request a style it has
+            already failed, so signal coming back is not enough on its own —
+            without this the only way out is relaunching the app. */}
+        <Pressable onPress={onRetry} style={styles.retry} accessibilityRole="button">
+          <Text style={styles.retryText}>{s.trip.mapRetry}</Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -188,9 +197,15 @@ const useStyles = makeStyles((c) => ({
   credit: { position: 'absolute', left: 16, zIndex: 3 },
 
   offlineNote: {
-    position: 'absolute', left: 20, right: 20, bottom: 40, zIndex: 3,
-    paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.md,
+    position: 'absolute', left: 20, right: 20, bottom: 40, zIndex: 3, gap: 10,
+    paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.md,
     backgroundColor: tint(c.card, 0.92), borderWidth: 1, borderColor: c.line,
   },
   offlineText: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: c.tsec, textAlign: 'center' },
+  retry: {
+    alignSelf: 'center', height: 44, paddingHorizontal: 22, borderRadius: 22,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: tint(c.acc, 0.16), borderWidth: 1, borderColor: c.acc,
+  },
+  retryText: { fontFamily: fonts.semibold, fontSize: 14, color: c.acc },
 }));

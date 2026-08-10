@@ -142,6 +142,11 @@ export const en = {
     terrainOff: 'Off',
     terrainHint:
       'Shows the shape of the ground on maps. Turn it off if the shading is hard to look at.',
+    storage: 'Map storage',
+    clearCache: 'Clear cached map tiles',
+    clearCacheHint:
+      'Frees space used by map areas you have only looked at. Downloaded offline maps are kept.',
+    cacheCleared: 'Cached map tiles cleared',
     language: 'Language',
   },
   choosing: {
@@ -182,6 +187,7 @@ export const en = {
     /** Shown when the basemap cannot load. The route itself is still drawn. */
     mapUnavailable:
       'This is your route. The background map is not downloaded for this area, so it cannot be shown without a connection.',
+    mapRetry: 'Try loading the map again',
     elevation: 'Elevation',
     trailFacts: 'Trail',
     gain: 'Gain',
@@ -433,6 +439,10 @@ export const zh: Strings = {
     terrainOn: '開啟',
     terrainOff: '關閉',
     terrainHint: '在地圖上顯示地形起伏。如果看起來不舒服，可以關閉。',
+    storage: '地圖儲存空間',
+    clearCache: '清除地圖暫存',
+    clearCacheHint: '釋放僅瀏覽過的地圖範圍所佔用的空間。已下載的離線地圖會保留。',
+    cacheCleared: '已清除地圖暫存',
     language: '語言',
   },
   choosing: {
@@ -466,6 +476,7 @@ export const zh: Strings = {
     end: '終點',
     routePreviewTitle: '路線預覽',
     mapUnavailable: '這是你的路線。此範圍的背景地圖尚未下載，沒有網路時無法顯示。',
+    mapRetry: '重新載入地圖',
     elevation: '海拔',
     trailFacts: '步道資料',
     gain: '總爬升',

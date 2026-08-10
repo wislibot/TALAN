@@ -11,10 +11,13 @@
  * Both preferences persist and are read back synchronously, so the app opens in
  * the chosen theme and language rather than correcting itself a frame later.
  */
+import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
+import { clearAmbientCache } from '@/components/map';
+import { useToast } from '@/components/ui/Toast';
 import { useLanguage, useStrings } from '@/i18n';
 import type { Language } from '@/i18n/strings';
 import { makeStyles, useColors, useTheme, type ThemePreference } from '@/state/ThemeContext';
@@ -31,8 +34,19 @@ export default function ProfileScreen() {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const s = useStrings();
+  const toast = useToast();
   const { lang, setLang } = useLanguage();
   const { preference, setPreference, terrain, setTerrain } = useTheme();
+  const [clearing, setClearing] = useState(false);
+
+  const onClearCache = async () => {
+    setClearing(true);
+    // Swallowed on purpose: a cache that would not clear is not something the
+    // user can act on, and the space either came back or it did not.
+    await clearAmbientCache().catch(() => {});
+    setClearing(false);
+    toast(s.stub.cacheCleared);
+  };
 
   const themes: { id: ThemePreference; label: string }[] = [
     { id: 'system', label: s.stub.themeSystem },
@@ -105,6 +119,23 @@ export default function ProfileScreen() {
         <Text style={styles.hint}>{s.stub.terrainHint}</Text>
       </View>
 
+      {/* Global, and labelled as global. This action used to be attached to a
+          single trip's "delete offline map" button, where it quietly wiped the
+          cached style, fonts and tiles for every other trail as well — one
+          deletion, and nothing rendered anywhere. A whole-app operation needs a
+          whole-app label. */}
+      <View style={styles.section}>
+        <Text style={styles.sectionLabel}>{s.stub.storage}</Text>
+        <Pressable
+          onPress={onClearCache}
+          disabled={clearing}
+          accessibilityRole="button"
+          style={[styles.pill, clearing && styles.pillDisabled]}>
+          <Text style={styles.pillText}>{s.stub.clearCache}</Text>
+        </Pressable>
+        <Text style={styles.hint}>{s.stub.clearCacheHint}</Text>
+      </View>
+
       <View style={styles.section}>
         <Text style={styles.sectionLabel}>{s.stub.language}</Text>
         <View style={styles.pillRow} accessibilityRole="radiogroup" accessibilityLabel={s.stub.language}>
@@ -159,6 +190,7 @@ const useStyles = makeStyles((c) => ({
   },
   pillGrow: { flex: 1 },
   pillActive: { backgroundColor: tint(c.acc, 0.16), borderColor: c.acc },
+  pillDisabled: { opacity: 0.5 },
   pillText: { fontFamily: fonts.semibold, fontSize: 14, color: c.tsec },
   pillTextActive: { color: c.acc },
 }));

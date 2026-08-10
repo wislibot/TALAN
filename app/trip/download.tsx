@@ -24,7 +24,6 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import {
-  clearAmbientCache,
   estimateRegion,
   formatBytes,
   getTrailTrack,
@@ -119,15 +118,22 @@ function DownloadableArea({
 
   const onRemove = async () => {
     await remove();
-    // Deleting the pack alone leaves the map working, because MapLibre also
-    // holds an ambient cache of every tile ever rendered and does not clear it
-    // with the pack. Without this the button does not do what it says, and an
-    // offline check afterwards proves nothing. Clearing it globally is fine —
-    // ambient contents are disposable by definition, and downloaded packs are
-    // stored separately and survive.
-    await clearAmbientCache().catch(() => {});
     toast(s.download.removed);
   };
+  // This used to also call `clearAmbientCache()`, on the reasoning that deleting
+  // the pack alone leaves the map working — MapLibre's ambient cache holds every
+  // tile ever rendered and does not go with the pack, so the button appeared not
+  // to do what it said.
+  //
+  // That was the wrong fix, and field testing showed why: the ambient cache is
+  // **global**. A button scoped to one trip was wiping the style, the fonts, the
+  // sprites and every cached tile for every other trail in the app. The reported
+  // symptom was exactly that — one deletion, and nothing rendered anywhere.
+  //
+  // The button's job is to free the space this trip reserved, and `remove()` does
+  // that. Ambient contents are a bounded, self-evicting convenience that the app
+  // makes no promises about; they are not this screen's to delete. The global
+  // action lives in Profile now, under a label that says it is global.
 
   return (
     <StepLayout
