@@ -24,12 +24,40 @@ import Svg, { Circle, Polyline } from 'react-native-svg';
 import type { RouteTrack } from '@/components/map';
 import { useColors } from '@/state/ThemeContext';
 
-/**
- * Keeps the line clear of the card's rounded corners and its overlay chrome.
- */
+/** Fallback inset when a caller does not describe its own chrome. */
 const PAD = 18;
 
-/** Web Mercator y, so north–south is not stretched relative to east–west. */
+/**
+ * Room to leave on each edge, in points.
+ *
+ * Not cosmetic. Unlike the real map — which caps its zoom and so leaves a trail
+ * sitting small and central — the sketch scales to fill, which puts the start and
+ * end dots hard against the edges. On the preview card that dropped the end dot
+ * behind the expand button, and the endpoints are the part of a route someone
+ * offline most needs to see. Each surface knows where its own controls are, so
+ * each one says.
+ */
+export interface SketchInsets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/**
+ * Web Mercator, so north–south is not stretched relative to east–west.
+ *
+ * Both axes have to come out of the *same* projection, which is the part an
+ * earlier version got wrong: it took y from here but used raw degrees for x.
+ * Those differ by 180/π ≈ 57, so the single shared scale below was matching a
+ * radian-based height against a degree-based width and flattening every route
+ * into a horizontal line. It looked plausible for a ridge walk and absurd for a
+ * loop, and it was caught only by drawing a trail whose real shape was known.
+ */
+function mercatorX(lng: number): number {
+  return (lng * Math.PI) / 180;
+}
+
 function mercatorY(lat: number): number {
   const clamped = Math.max(-85.0511, Math.min(85.0511, lat));
   const r = (clamped * Math.PI) / 180;
@@ -43,7 +71,13 @@ function coordsOf(geom: RouteTrack['geojson']['geometry']): [number, number][] {
     : (geom.coordinates.flat() as [number, number][]);
 }
 
-export function RouteSketch({ track }: { track: RouteTrack }) {
+export function RouteSketch({
+  track,
+  insets = { top: PAD, right: PAD, bottom: PAD, left: PAD },
+}: {
+  track: RouteTrack;
+  insets?: SketchInsets;
+}) {
   const c = useColors();
   // Measured rather than fixed. A hard-coded viewBox aspect would letterbox: the
   // same component fills a 172pt card and a full portrait screen, and on the
@@ -63,22 +97,29 @@ export function RouteSketch({ track }: { track: RouteTrack }) {
     if (coords.length < 2) return null;
 
     const [west, south, east, north] = track.bounds;
+    const xLeft = mercatorX(west);
     const yTop = mercatorY(north);
-    const yBottom = mercatorY(south);
 
     // Guard against a degenerate box — a trail whose points all round to one
     // coordinate would otherwise divide by zero and render nothing.
-    const spanX = Math.max(east - west, 1e-9);
-    const spanY = Math.max(yTop - yBottom, 1e-9);
+    const spanX = Math.max(mercatorX(east) - xLeft, 1e-12);
+    const spanY = Math.max(yTop - mercatorY(south), 1e-12);
+
+    // The box left over once each edge's chrome is accounted for. Floored so a
+    // small card with large insets still yields something drawable.
+    const boxW = Math.max(VIEW_W - insets.left - insets.right, 1);
+    const boxH = Math.max(VIEW_H - insets.top - insets.bottom, 1);
 
     // One scale for both axes, so the route keeps its real shape rather than
     // being stretched to fill the card. A distorted route is a misleading one.
-    const scale = Math.min((VIEW_W - PAD * 2) / spanX, (VIEW_H - PAD * 2) / spanY);
-    const offsetX = (VIEW_W - spanX * scale) / 2;
-    const offsetY = (VIEW_H - spanY * scale) / 2;
+    const scale = Math.min(boxW / spanX, boxH / spanY);
+    // Centred within the usable box, not within the whole view, so the drawing
+    // sits away from the controls rather than merely being smaller.
+    const offsetX = insets.left + (boxW - spanX * scale) / 2;
+    const offsetY = insets.top + (boxH - spanY * scale) / 2;
 
     const points = coords.map(([lng, lat]) => {
-      const x = offsetX + (lng - west) * scale;
+      const x = offsetX + (mercatorX(lng) - xLeft) * scale;
       const y = offsetY + (yTop - mercatorY(lat)) * scale;
       return [x, y] as const;
     });
@@ -89,7 +130,9 @@ export function RouteSketch({ track }: { track: RouteTrack }) {
       end: points[points.length - 1],
       viewBox: `0 0 ${VIEW_W} ${VIEW_H}`,
     };
-  }, [track, size]);
+    // The four numbers rather than the object: callers pass an inline literal, so
+    // depending on its identity would recompute on every render.
+  }, [track, size, insets.top, insets.right, insets.bottom, insets.left]);
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={onLayout}>

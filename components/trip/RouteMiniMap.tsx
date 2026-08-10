@@ -64,7 +64,9 @@ export function RouteMiniMap({ trailId, style }: RouteMiniMapProps) {
   if (failed) {
     return (
       <View style={[StyleSheet.absoluteFill, style]} pointerEvents="none">
-        <RouteSketch track={track} />
+        {/* Right and bottom clear the expand button; bottom also clears the
+            attribution pill. Without them the end dot lands underneath. */}
+        <RouteSketch track={track} insets={{ top: 16, right: 62, bottom: 46, left: 16 }} />
       </View>
     );
   }

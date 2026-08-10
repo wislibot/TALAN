@@ -149,7 +149,9 @@ function OfflineRoute({ track, onRetry }: { track: RouteTrack; onRetry: () => vo
   const s = useStrings();
   return (
     <View style={StyleSheet.absoluteFill}>
-      <RouteSketch track={track} />
+      {/* Top clears the title and close button, bottom clears the note and its
+          retry button. */}
+      <RouteSketch track={track} insets={{ top: 130, right: 32, bottom: 220, left: 32 }} />
       <View style={styles.offlineNote}>
         <Text style={styles.offlineText}>{s.trip.mapUnavailable}</Text>
         {/* Not decoration. MapLibre does not reliably re-request a style it has
