@@ -17,16 +17,16 @@
  * drained only on success. A style that cannot be fetched means nothing is ever
  * added, so the route vanishes along with the basemap despite being local data.
  */
-import { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 
 import type { RouteTrack } from '@/components/map';
 import { useColors } from '@/state/ThemeContext';
 
-const VIEW_W = 320;
-const VIEW_H = 172;
-/** Keeps the line clear of the card's rounded corners and its overlay chrome. */
+/**
+ * Keeps the line clear of the card's rounded corners and its overlay chrome.
+ */
 const PAD = 18;
 
 /** Web Mercator y, so north–south is not stretched relative to east–west. */
@@ -45,8 +45,20 @@ function coordsOf(geom: RouteTrack['geojson']['geometry']): [number, number][] {
 
 export function RouteSketch({ track }: { track: RouteTrack }) {
   const c = useColors();
+  // Measured rather than fixed. A hard-coded viewBox aspect would letterbox: the
+  // same component fills a 172pt card and a full portrait screen, and on the
+  // fullscreen surface — the one where the sketch is *all* you have — a landscape
+  // viewBox would squeeze the route into a band across the middle.
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    if (width > 0 && height > 0) setSize({ w: width, h: height });
+  };
 
   const shape = useMemo(() => {
+    if (!size) return null;
+    const { w: VIEW_W, h: VIEW_H } = size;
+
     const coords = coordsOf(track.geojson.geometry);
     if (coords.length < 2) return null;
 
@@ -75,34 +87,36 @@ export function RouteSketch({ track }: { track: RouteTrack }) {
       points: points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '),
       start: points[0],
       end: points[points.length - 1],
+      viewBox: `0 0 ${VIEW_W} ${VIEW_H}`,
     };
-  }, [track]);
-
-  if (!shape) return null;
+  }, [track, size]);
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Svg style={StyleSheet.absoluteFill} viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} preserveAspectRatio="xMidYMid meet">
-        {/* Cased like the real map layer, so the line reads the same way here. */}
-        <Polyline
-          points={shape.points}
-          fill="none"
-          stroke={c.bg}
-          strokeWidth={6}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <Polyline
-          points={shape.points}
-          fill="none"
-          stroke={c.acc}
-          strokeWidth={3}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <Circle cx={shape.start[0]} cy={shape.start[1]} r={5} fill={c.success} stroke={c.bg} strokeWidth={2} />
-        <Circle cx={shape.end[0]} cy={shape.end[1]} r={5} fill={c.danger} stroke={c.bg} strokeWidth={2} />
-      </Svg>
+    <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={onLayout}>
+      {/* Nothing to draw until the first layout pass has given us a real box. */}
+      {shape ? (
+        <Svg style={StyleSheet.absoluteFill} viewBox={shape.viewBox}>
+          {/* Cased like the real map layer, so the line reads the same way here. */}
+          <Polyline
+            points={shape.points}
+            fill="none"
+            stroke={c.bg}
+            strokeWidth={6}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <Polyline
+            points={shape.points}
+            fill="none"
+            stroke={c.acc}
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <Circle cx={shape.start[0]} cy={shape.start[1]} r={5} fill={c.success} stroke={c.bg} strokeWidth={2} />
+          <Circle cx={shape.end[0]} cy={shape.end[1]} r={5} fill={c.danger} stroke={c.bg} strokeWidth={2} />
+        </Svg>
+      ) : null}
     </View>
   );
 }
