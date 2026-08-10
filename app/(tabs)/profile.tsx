@@ -32,7 +32,7 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const s = useStrings();
   const { lang, setLang } = useLanguage();
-  const { preference, setPreference } = useTheme();
+  const { preference, setPreference, terrain, setTerrain } = useTheme();
 
   const themes: { id: ThemePreference; label: string }[] = [
     { id: 'system', label: s.stub.themeSystem },
@@ -77,6 +77,32 @@ export default function ProfileScreen() {
           })}
         </View>
         <Text style={styles.hint}>{s.stub.themeHint}</Text>
+      </View>
+
+      {/* Terrain is a comfort setting, not a preference about detail. Relief is a
+          high-contrast texture across the whole screen, and some people find that
+          genuinely unpleasant to look at — so it gets a switch rather than a value
+          chosen for everyone. */}
+      <View style={styles.section}>
+        <Text style={styles.sectionLabel}>{s.stub.terrain}</Text>
+        <View style={styles.pillRow} accessibilityRole="radiogroup" accessibilityLabel={s.stub.terrain}>
+          {(['on', 'off'] as const).map((t) => {
+            const active = terrain === t;
+            return (
+              <Pressable
+                key={t}
+                onPress={() => setTerrain(t)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
+                style={[styles.pill, styles.pillGrow, active && styles.pillActive]}>
+                <Text style={[styles.pillText, active && styles.pillTextActive]}>
+                  {t === 'on' ? s.stub.terrainOn : s.stub.terrainOff}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={styles.hint}>{s.stub.terrainHint}</Text>
       </View>
 
       <View style={styles.section}>

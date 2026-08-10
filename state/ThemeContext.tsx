@@ -16,7 +16,7 @@ import { StyleSheet, type ImageStyle, type TextStyle, type ViewStyle } from 'rea
 // Not react-native's hook directly: the .web variant defers to 'light' until hydration,
 // which is required because app.json renders web with output: 'static'.
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { readPreference, THEME_KEY, writePreference } from '@/state/preferences';
+import { readPreference, TERRAIN_KEY, THEME_KEY, writePreference } from '@/state/preferences';
 import { palettes, type SchemeName, type ThemeColors } from '@/theme/tokens';
 
 /** What the user picked. 'system' follows the OS. */
@@ -28,11 +28,25 @@ interface ThemeValue {
   scheme: SchemeName;
   preference: ThemePreference;
   setPreference: (p: ThemePreference) => void;
+  /**
+   * Whether maps draw hillshading.
+   *
+   * Appearance state rather than map state, which is why it lives here: a tester
+   * found the relief physically uncomfortable, and that varies genuinely between
+   * people. The right answer to "this makes me dizzy" is a switch they control,
+   * not a value chosen on their behalf.
+   */
+  terrain: TerrainSetting;
+  setTerrain: (t: TerrainSetting) => void;
 }
+
+/** Hillshading on or off. Default on — relief earns its place on a hiking map. */
+export type TerrainSetting = 'on' | 'off';
 
 const ThemeContext = createContext<ThemeValue | null>(null);
 
 const PREFERENCES: readonly ThemePreference[] = ['system', 'light', 'dark'];
+const TERRAIN_VALUES: readonly TerrainSetting[] = ['on', 'off'];
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
@@ -48,11 +62,22 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     writePreference(THEME_KEY, next);
   }, []);
 
+  // Also synchronous. Drawing relief for even one frame at somebody who turned it
+  // off because it made them unwell is the failure this avoids.
+  const [terrain, setTerrainState] = useState<TerrainSetting>(() =>
+    readPreference(TERRAIN_KEY, TERRAIN_VALUES, 'on')
+  );
+
+  const setTerrain = useCallback((next: TerrainSetting) => {
+    setTerrainState(next);
+    writePreference(TERRAIN_KEY, next);
+  }, []);
+
   const scheme: SchemeName = preference === 'system' ? (system ?? 'light') : preference;
 
   const value = useMemo<ThemeValue>(
-    () => ({ colors: palettes[scheme], scheme, preference, setPreference }),
-    [scheme, preference, setPreference]
+    () => ({ colors: palettes[scheme], scheme, preference, setPreference, terrain, setTerrain }),
+    [scheme, preference, setPreference, terrain, setTerrain]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

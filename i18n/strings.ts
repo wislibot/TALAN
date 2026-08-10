@@ -137,6 +137,11 @@ export const en = {
     themeLight: 'Light',
     themeDark: 'Dark',
     themeHint: 'Light reads better in sun. Dark is easier on your eyes at camp.',
+    terrain: 'Terrain shading',
+    terrainOn: 'On',
+    terrainOff: 'Off',
+    terrainHint:
+      'Shows the shape of the ground on maps. Turn it off if the shading is hard to look at.',
     language: 'Language',
   },
   choosing: {
@@ -174,6 +179,9 @@ export const en = {
     start: 'Start',
     end: 'End',
     routePreviewTitle: 'Route preview',
+    /** Shown when the basemap cannot load. The route itself is still drawn. */
+    mapUnavailable:
+      'This is your route. The background map is not downloaded for this area, so it cannot be shown without a connection.',
     elevation: 'Elevation',
     trailFacts: 'Trail',
     gain: 'Gain',
@@ -421,6 +429,10 @@ export const zh: Strings = {
     themeLight: '日間',
     themeDark: '夜間',
     themeHint: '日間模式在陽光下較清楚，夜間模式在營地較不刺眼。',
+    terrain: '地形陰影',
+    terrainOn: '開啟',
+    terrainOff: '關閉',
+    terrainHint: '在地圖上顯示地形起伏。如果看起來不舒服，可以關閉。',
     language: '語言',
   },
   choosing: {
@@ -453,6 +465,7 @@ export const zh: Strings = {
     start: '起點',
     end: '終點',
     routePreviewTitle: '路線預覽',
+    mapUnavailable: '這是你的路線。此範圍的背景地圖尚未下載，沒有網路時無法顯示。',
     elevation: '海拔',
     trailFacts: '步道資料',
     gain: '總爬升',

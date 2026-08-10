@@ -36,3 +36,11 @@ export function writePreference(key: string, value: string): void {
 
 export const THEME_KEY = 'talan.theme.v1';
 export const LANG_KEY = 'talan.lang.v1';
+/**
+ * Whether to draw hillshading on the maps.
+ *
+ * A setting rather than a constant because a tester found the relief physically
+ * uncomfortable to look at, and that varies genuinely between people — the right
+ * answer to "this makes me dizzy" is a switch, not a number chosen on their behalf.
+ */
+export const TERRAIN_KEY = 'talan.terrain.v1';

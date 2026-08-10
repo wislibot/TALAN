@@ -28,7 +28,10 @@ import {
   getTrailTrack,
   useUserLocation,
   type BoundingBox,
+  type RouteTrack,
 } from '@/components/map';
+import { RouteSketch } from '@/components/trip/RouteSketch';
+import { useMapReady } from '@/hooks/use-map-ready';
 import { useMapStyle } from '@/hooks/use-map-style';
 import { useStrings } from '@/i18n';
 import { makeStyles, useColors, useTheme } from '@/state/ThemeContext';
@@ -85,9 +88,14 @@ function RealMap({ trailId }: { trailId: string }) {
   // opens off a planning card, and the prompt has no visible reason at that moment.
   const { permission } = useUserLocation({ request: false });
   const mapStyle = useMapStyle();
-  const { scheme } = useTheme();
+  const { scheme, terrain } = useTheme();
+  const { failed, mapEvents } = useMapReady();
 
   if (!track) return <DrawnMap />;
+
+  // The style could not be fetched, so MapLibre never attached a single child —
+  // basemap, route, camera and all. Draw the real coordinates instead.
+  if (failed) return <OfflineRoute track={track} />;
 
   // Frame the trail *and* its facilities — some sit off the trail's own box, and a
   // trailhead toilet or parking area you cannot see is no use for planning.
@@ -100,7 +108,12 @@ function RealMap({ trailId }: { trailId: string }) {
   }
 
   return (
-    <MapLibreMap style={StyleSheet.absoluteFill} mapStyle={mapStyle} attribution={false} logo={false}>
+    <MapLibreMap
+      style={StyleSheet.absoluteFill}
+      mapStyle={mapStyle}
+      {...mapEvents}
+      attribution={false}
+      logo={false}>
       {/* Declarative, not a `fitBounds` call in an effect — the effect runs before
           the native map surface exists and the camera never receives it. */}
       <Camera
@@ -110,12 +123,34 @@ function RealMap({ trailId }: { trailId: string }) {
         }}
         maxZoom={16}
       />
-      {/* Relief first, so it sits under the route and the markers. */}
-      <TerrainLayer dark={scheme === 'dark'} />
+      {/* Relief first, so it sits under the route and the markers.
+          Off entirely when the user has turned terrain off in Profile. */}
+      {terrain === 'on' ? <TerrainLayer dark={scheme === 'dark'} /> : null}
       <RouteLayer track={track} />
       <FacilityMarkers facilities={facilities} />
       {permission?.granted ? <UserLocation animated /> : null}
     </MapLibreMap>
+  );
+}
+
+/**
+ * The real route, with a line saying why there is no map under it.
+ *
+ * Distinct from `DrawnMap` below, and the difference matters: that one is an
+ * invented squiggle for trails with no geometry at all, while this is the trail's
+ * actual coordinates. Someone opening this with no signal wants to see *their*
+ * route — a decorative stand-in at that moment would be worse than nothing.
+ */
+function OfflineRoute({ track }: { track: RouteTrack }) {
+  const styles = useStyles();
+  const s = useStrings();
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <RouteSketch track={track} />
+      <View style={styles.offlineNote} pointerEvents="none">
+        <Text style={styles.offlineText}>{s.trip.mapUnavailable}</Text>
+      </View>
+    </View>
   );
 }
 
@@ -151,4 +186,11 @@ const useStyles = makeStyles((c) => ({
     alignItems: 'center', justifyContent: 'center',
   },
   credit: { position: 'absolute', left: 16, zIndex: 3 },
+
+  offlineNote: {
+    position: 'absolute', left: 20, right: 20, bottom: 40, zIndex: 3,
+    paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.md,
+    backgroundColor: tint(c.card, 0.92), borderWidth: 1, borderColor: c.line,
+  },
+  offlineText: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: c.tsec, textAlign: 'center' },
 }));

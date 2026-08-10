@@ -9,15 +9,23 @@
  * pan-driven sheet, and a map that swallows drags there would trap the scroll. Tapping
  * the card opens the fullscreen map, which is where panning belongs.
  *
- * OFFLINE: tiles come from openfreemap over the network. Without signal and without a
- * downloaded region the basemap is blank — the route line still draws, because that is
- * local geometry. Downloading regions is the offline panel's job.
+ * OFFLINE: the style and tiles come from openfreemap over the network. With no signal
+ * and no downloaded region the style itself cannot be fetched — and because MapLibre
+ * queues every child until the style loads, that takes the route line down with it even
+ * though the geometry is bundled locally. `RouteSketch` is the answer: when the style
+ * fails, the real coordinates are drawn directly instead.
+ *
+ * (An earlier version of this comment claimed the route "still draws, because that is
+ * local geometry". It does not, and did not — that was never tested, and field testing
+ * on a phone found the card completely blank.)
  */
 import { Camera, Map as MapLibreMap } from '@maplibre/maplibre-react-native';
 import { useMemo } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { RouteLayer, TerrainLayer, getTrailTrack, type BoundingBox } from '@/components/map';
+import { RouteSketch } from '@/components/trip/RouteSketch';
+import { useMapReady } from '@/hooks/use-map-ready';
 import { useMapStyle } from '@/hooks/use-map-style';
 import { useTheme } from '@/state/ThemeContext';
 
@@ -45,15 +53,21 @@ export function RouteMiniMap({ trailId, style }: RouteMiniMapProps) {
   // Geometry is parsed per trail on demand, so memoise across re-renders of the card.
   const track = useMemo(() => getTrailTrack(trailId), [trailId]);
   const mapStyle = useMapStyle();
-  const { scheme } = useTheme();
+  const { scheme, terrain } = useTheme();
+  const { failed, mapEvents } = useMapReady();
 
   if (!track) return null;
+
+  // No style means no layers at all, so there is nothing to lay this over — the
+  // sketch replaces the map rather than sitting on top of it.
+  if (failed) return <RouteSketch track={track} />;
 
   return (
     <View style={[StyleSheet.absoluteFill, style]} pointerEvents="none">
       <MapLibreMap
         style={StyleSheet.absoluteFill}
         mapStyle={mapStyle}
+        {...mapEvents}
         // Talan renders its own credit in the card corner; the built-in badge would
         // sit under the overlay chrome.
         attribution={false}
@@ -76,8 +90,9 @@ export function RouteMiniMap({ trailId, style }: RouteMiniMapProps) {
           // you where the trail actually is.
           maxZoom={15}
         />
-        {/* Relief first, so it sits under the route rather than over it. */}
-        <TerrainLayer dark={scheme === 'dark'} />
+        {/* Relief first, so it sits under the route rather than over it.
+            Off entirely when the user has turned terrain off in Profile. */}
+        {terrain === 'on' ? <TerrainLayer dark={scheme === 'dark'} /> : null}
         <RouteLayer track={track} />
       </MapLibreMap>
     </View>

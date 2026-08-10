@@ -62,8 +62,23 @@ export const TERRAIN_DEM_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/
  */
 export const TERRAIN_DEM_ENCODING = 'terrarium' as const;
 
-/** Highest zoom the elevation tiles are published at. */
-export const TERRAIN_DEM_MAX_ZOOM = 14;
+/**
+ * Highest elevation zoom to fetch — deliberately **below** what the source offers.
+ *
+ * This looks like a mistake and is the single most effective fix for harsh relief.
+ * Hillshading derives from the slope in each pixel's immediate neighbourhood, so at
+ * full resolution small terrain details dominate the image and it reads as noise
+ * rather than landform. A tester described it as causing dizziness, which is the
+ * expected result of a high-contrast, high-frequency texture covering the screen.
+ *
+ * The standard cartographic remedy is to generalise the terrain data before shading
+ * it. Capping the source here does exactly that for free: MapLibre overzooms a
+ * coarser elevation tile, so the shading is smoothed rather than pixel-sharp. It
+ * also cuts DEM bytes, since z11 covers 16x the ground area of z14 per tile.
+ *
+ * The tiles themselves go higher — this is our choice, not the source's limit.
+ */
+export const TERRAIN_DEM_MAX_ZOOM = 11;
 
 /** Attribution text we must keep visible on the map (OSM requirement). */
 export const OSM_ATTRIBUTION = '© OpenStreetMap contributors';

@@ -80,10 +80,20 @@ export function TerrainLayer({ beforeId, dark = false }: TerrainLayerProps) {
         id="talan-hillshade"
         beforeId={beforeId}
         paint={{
-          // Restrained on purpose. Hillshade is context, not the subject — turned
-          // up it reads as a texture and starts competing with the route line,
-          // which is the one thing on this map that must never be ambiguous.
-          'hillshade-exaggeration': dark ? 0.45 : 0.55,
+          // Well under the spec default of 0.43, and lowered again after a tester
+          // reported the relief as uncomfortable to look at.
+          //
+          // Two things had made it harsh. This was set *above* the default at
+          // 0.55/0.45; and the crash fix below had to drop the shadow and highlight
+          // colours, which fell back to spec defaults of #000000 on #FFFFFF — the
+          // maximum-contrast pairing available. Until the style is bundled and those
+          // colours can be set again, exaggeration is the only lever for contrast,
+          // so it carries the correction on its own.
+          //
+          // Hillshade is context, not subject. If it ever competes with the route
+          // line for attention it is wrong, because the route is the one thing on
+          // this map that must never be ambiguous.
+          'hillshade-exaggeration': dark ? 0.22 : 0.28,
           //
           // hillshade-illumination-direction, hillshade-illumination-altitude,
           // hillshade-shadow-color and hillshade-highlight-color are deliberately
