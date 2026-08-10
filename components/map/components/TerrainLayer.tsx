@@ -114,8 +114,15 @@ export function TerrainLayer({ beforeId, dark = false }: TerrainLayerProps) {
           // overload the JS style-spec still documents), not something fixable
           // from paint values here. Omitting them falls back to the style spec's
           // own defaults: 335° illumination direction, 0 altitude, #000000
-          // shadow, #FFFFFF highlight — close enough to what we asked for that
-          // the visual loss is minor.
+          // shadow, #FFFFFF highlight.
+          //
+          // That fallback is NOT harmless — an earlier version of this comment
+          // called the loss minor, and testing on a phone disproved it. Black
+          // against white is the harshest pairing the property allows, and it is
+          // the main reason the relief read as uncomfortable. Bundling the style
+          // (where MapLibre parses these itself and never crosses this bridge) is
+          // what gets the colours back; until then the exaggeration above is
+          // compensating for them.
           'hillshade-accent-color': dark ? '#12160F' : '#5A6B60',
         }}
       />
