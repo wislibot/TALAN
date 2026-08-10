@@ -59,8 +59,15 @@ export function RouteMiniMap({ trailId, style }: RouteMiniMapProps) {
   if (!track) return null;
 
   // No style means no layers at all, so there is nothing to lay this over — the
-  // sketch replaces the map rather than sitting on top of it.
-  if (failed) return <RouteSketch track={track} />;
+  // sketch replaces the map rather than sitting on top of it. Same wrapper either
+  // way, so the caller's layout applies to both.
+  if (failed) {
+    return (
+      <View style={[StyleSheet.absoluteFill, style]} pointerEvents="none">
+        <RouteSketch track={track} />
+      </View>
+    );
+  }
 
   return (
     <View style={[StyleSheet.absoluteFill, style]} pointerEvents="none">
