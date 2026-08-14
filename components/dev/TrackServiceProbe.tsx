@@ -5,10 +5,15 @@
  * foreground-service notification in the shade, and does stopping it remove one?
  * If that does not work, nothing built on top of it can.
  *
- * `__DEV__`-only and self-contained, so deleting this file and its one usage in
- * Profile removes the whole thing. Copy is hardcoded English rather than going
- * through i18n on purpose: no user ever sees it, and a translation key for a probe
- * would outlive the probe.
+ * Self-contained, so deleting this file and its one usage in Profile removes the
+ * whole thing. Copy is hardcoded English rather than going through i18n on purpose:
+ * no user ever sees it, and a translation key for a probe would outlive the probe.
+ *
+ * Visible in dev, or in a build made explicitly for the checkpoint. The flag exists
+ * because CHECKPOINT 0 has to be verified on a real phone and `__DEV__` is false in
+ * a release APK — without it the probe silently renders nothing in the one build
+ * that needs it. EXPO_PUBLIC_* is inlined at bundle time, so an ordinary release
+ * that does not set it cannot show this.
  *
  * Delete once CHECKPOINT 2 passes — `useTrackRecorder` supersedes it.
  */
@@ -79,7 +84,7 @@ export function TrackServiceProbe() {
     await refresh();
   };
 
-  if (!__DEV__) return null;
+  if (!__DEV__ && process.env.EXPO_PUBLIC_TRACK_PROBE !== '1') return null;
 
   return (
     <View style={styles.wrap}>
