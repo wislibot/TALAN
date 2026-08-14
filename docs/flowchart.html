@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talan — track recording flowchart</title>
+<style>
+  :root{
+    --bg:#0e1110; --card:#171b19; --raised:#1e2321; --line:#2b322f; --line2:#3d4744;
+    --tprim:#eef2f0; --tsec:#a9b4af; --tmut:#7c8883;
+    --acc:#5fd39a; --warn:#e8b04b; --bad:#e8746a; --info:#6fb2e8;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:28px 20px 70px;background:var(--bg);color:var(--tprim);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,"PingFang TC","Noto Sans TC",sans-serif;
+    line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1140px;margin:0 auto}
+  header.top{border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:18px}
+  h1{font-size:23px;margin:0 0 6px;letter-spacing:-.2px}
+  .sub{color:var(--tsec);font-size:14px;margin:0;max-width:76ch}
+  h2{font-size:14px;margin:30px 0 2px;font-family:var(--mono);letter-spacing:.6px;
+     text-transform:uppercase;color:var(--tmut);font-weight:600}
+  .legend{display:flex;flex-wrap:wrap;gap:9px;margin-top:15px}
+  .lg{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;color:var(--tsec);
+      background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 11px}
+  .lg i{width:16px;height:11px;display:inline-block;flex:0 0 auto}
+  .lg i.t{border:1.4px solid var(--acc);border-radius:6px;background:var(--raised)}
+  .lg i.p{border:1.4px solid var(--line2);border-radius:2px;background:var(--card)}
+  .lg i.d{border:1.4px solid var(--info);background:var(--raised);transform:rotate(45deg) scale(.8)}
+  .lg i.s{border:1.4px dashed var(--line2);border-radius:2px}
+  svg{display:block;width:100%;height:auto;margin-top:8px}
+
+  .term{fill:var(--raised);stroke:var(--acc);stroke-width:1.5}
+  .proc{fill:var(--card);stroke:var(--line2);stroke-width:1.3}
+  .dec {fill:var(--raised);stroke:var(--info);stroke-width:1.4}
+  .side{fill:none;stroke:var(--line2);stroke-width:1.2;stroke-dasharray:4 3}
+  .conn{fill:rgba(95,211,154,.14);stroke:var(--acc);stroke-width:1.5}
+  .ln  {stroke:var(--line2);stroke-width:1.4;fill:none}
+  .ln.back{stroke:var(--warn);stroke-dasharray:5 4}
+  .ln.rej {stroke:var(--warn)}
+  text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif}
+  .tx  {fill:var(--tprim);font-size:12.5px;font-weight:600}
+  .tx2 {fill:var(--tsec);font-size:11px}
+  .txs {fill:var(--tsec);font-size:11.5px}
+  .txc {fill:var(--acc);font-size:14px;font-weight:700}
+  .el  {fill:var(--tmut);font-size:10.5px;font-family:var(--mono)}
+  .el.y{fill:var(--acc)} .el.n{fill:var(--bad)}
+  .mono{font-family:var(--mono);font-size:11.5px;fill:var(--tprim)}
+
+  .note{margin-top:20px;padding:12px 14px;border-radius:10px;font-size:12.4px;color:var(--tsec);
+    background:rgba(232,176,75,.07);border:1px solid rgba(232,176,75,.24)}
+  .note b{color:#f0c97a;font-weight:620}
+  footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:var(--tmut);font-size:11.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>Track recording — flowchart</h1>
+  <p class="sub">Cold open to saved track, as a decision flow. Column A ends at connector <b style="color:var(--acc)">A</b> and continues at the top of column B.</p>
+  <div class="legend">
+    <span class="lg"><i class="t"></i>terminal</span>
+    <span class="lg"><i class="p"></i>process</span>
+    <span class="lg"><i class="d"></i>decision</span>
+    <span class="lg"><i class="s"></i>branch outcome</span>
+    <span class="lg"><span style="color:var(--warn);font-family:var(--mono);font-size:10px">╌╌</span>loop / rejoin</span>
+  </div>
+</header>
+
+<h2>Main flow</h2>
+<svg viewBox="0 0 1100 900" role="img" aria-label="Track recording flowchart">
+  <defs>
+    <marker id="ah" markerWidth="9" markerHeight="9" refX="7.5" refY="3.2" orient="auto">
+      <path d="M0,0 L7.5,3.2 L0,6.4 z" fill="#3d4744"/>
+    </marker>
+    <marker id="ahw" markerWidth="9" markerHeight="9" refX="7.5" refY="3.2" orient="auto">
+      <path d="M0,0 L7.5,3.2 L0,6.4 z" fill="#e8b04b"/>
+    </marker>
+  </defs>
+
+  <!-- ══════════ COLUMN A ══════════ -->
+
+  <!-- E1 start -->
+  <rect class="term" x="205" y="30" width="250" height="44" rx="21"/>
+  <text class="tx" x="330" y="52" text-anchor="middle" dominant-baseline="middle">START · open Freeroam</text>
+  <line class="ln" x1="330" y1="74" x2="330" y2="94" marker-end="url(#ah)"/>
+
+  <!-- E2 render map -->
+  <rect class="proc" x="205" y="98" width="250" height="54" rx="7"/>
+  <text class="tx"  x="330" y="117" text-anchor="middle" dominant-baseline="middle">Render map from tile cache</text>
+  <text class="tx2" x="330" y="135" text-anchor="middle" dominant-baseline="middle">no network · no permission · no GPS</text>
+  <line class="ln" x1="330" y1="152" x2="330" y2="172" marker-end="url(#ah)"/>
+
+  <!-- E3 fg permission -->
+  <polygon class="dec" points="330,176 445,215 330,254 215,215"/>
+  <text class="tx"  x="330" y="207" text-anchor="middle" dominant-baseline="middle">Foreground</text>
+  <text class="tx"  x="330" y="224" text-anchor="middle" dominant-baseline="middle">permission?</text>
+  <line class="ln" x1="215" y1="215" x2="192" y2="215" marker-end="url(#ah)"/>
+  <text class="el n" x="203" y="207" text-anchor="middle">no</text>
+  <text class="el y" x="343" y="268">yes</text>
+  <rect class="side" x="13" y="190" width="175" height="52" rx="7"/>
+  <text class="txs" x="100" y="207" text-anchor="middle" dominant-baseline="middle">Banner · map usable</text>
+  <text class="tx2" x="100" y="225" text-anchor="middle" dominant-baseline="middle">tap to retry ⟲ · Settings</text>
+  <line class="ln" x1="330" y1="254" x2="330" y2="274" marker-end="url(#ah)"/>
+
+  <!-- E4 coarse fix -->
+  <rect class="proc" x="205" y="278" width="250" height="54" rx="7"/>
+  <text class="mono" x="330" y="297" text-anchor="middle" dominant-baseline="middle">getLastKnownPositionAsync()</text>
+  <text class="tx2" x="330" y="315" text-anchor="middle" dominant-baseline="middle">→ coarse puck immediately</text>
+  <line class="ln" x1="330" y1="332" x2="330" y2="352" marker-end="url(#ah)"/>
+
+  <!-- E5 watch -->
+  <rect class="proc" x="205" y="356" width="250" height="54" rx="7"/>
+  <text class="mono" x="330" y="375" text-anchor="middle" dominant-baseline="middle">watchPositionAsync(High)</text>
+  <text class="tx2" x="330" y="393" text-anchor="middle" dominant-baseline="middle">→ puck + accuracy halo</text>
+  <line class="ln" x1="330" y1="410" x2="330" y2="430" marker-end="url(#ah)"/>
+
+  <!-- E6 tap record -->
+  <polygon class="dec" points="330,434 445,473 330,512 215,473"/>
+  <text class="tx" x="330" y="473" text-anchor="middle" dominant-baseline="middle">Tap ● Record?</text>
+  <line class="ln" x1="215" y1="473" x2="192" y2="473" marker-end="url(#ah)"/>
+  <text class="el n" x="203" y="465" text-anchor="middle">no</text>
+  <text class="el y" x="343" y="526">yes</text>
+  <rect class="side" x="13" y="449" width="175" height="48" rx="7"/>
+  <text class="txs" x="100" y="466" text-anchor="middle" dominant-baseline="middle">Idle — map + puck</text>
+  <text class="tx2" x="100" y="483" text-anchor="middle" dominant-baseline="middle">nothing written ⟲</text>
+  <line class="ln" x1="330" y1="512" x2="330" y2="532" marker-end="url(#ah)"/>
+
+  <!-- E7 bg permission -->
+  <polygon class="dec" points="330,536 445,575 330,614 215,575"/>
+  <text class="tx" x="330" y="567" text-anchor="middle" dominant-baseline="middle">Background</text>
+  <text class="tx" x="330" y="584" text-anchor="middle" dominant-baseline="middle">permission?</text>
+  <line class="ln" x1="215" y1="575" x2="192" y2="575" marker-end="url(#ah)"/>
+  <text class="el n" x="203" y="567" text-anchor="middle">no</text>
+  <text class="el y" x="343" y="628">yes</text>
+  <rect class="side" x="13" y="545" width="175" height="60" rx="7"/>
+  <text class="txs" x="100" y="563" text-anchor="middle" dominant-baseline="middle">SCREEN_ON_ONLY</text>
+  <text class="tx2" x="100" y="580" text-anchor="middle" dominant-baseline="middle">record anyway — warn</text>
+  <text class="tx2" x="100" y="595" text-anchor="middle" dominant-baseline="middle">locking loses the track</text>
+  <!-- rejoin -->
+  <path class="ln rej" d="M100,605 L100,665 L201,665" marker-end="url(#ahw)"/>
+  <line class="ln" x1="330" y1="614" x2="330" y2="634" marker-end="url(#ah)"/>
+
+  <!-- E8 insert session -->
+  <rect class="proc" x="205" y="638" width="250" height="54" rx="7"/>
+  <text class="mono" x="330" y="657" text-anchor="middle" dominant-baseline="middle">INSERT track_sessions</text>
+  <text class="tx2" x="330" y="675" text-anchor="middle" dominant-baseline="middle">status = 'recording'</text>
+  <line class="ln" x1="330" y1="692" x2="330" y2="712" marker-end="url(#ah)"/>
+
+  <!-- E9 start service -->
+  <rect class="proc" x="205" y="716" width="250" height="58" rx="7"/>
+  <text class="tx"  x="330" y="736" text-anchor="middle" dominant-baseline="middle">Start foreground service</text>
+  <text class="tx2" x="330" y="755" text-anchor="middle" dominant-baseline="middle">STOP the foreground watch — hand over GPS</text>
+  <line class="ln" x1="330" y1="774" x2="330" y2="796" marker-end="url(#ah)"/>
+
+  <!-- connector A out -->
+  <circle class="conn" cx="330" cy="818" r="20"/>
+  <text class="txc" x="330" y="819" text-anchor="middle" dominant-baseline="middle">A</text>
+
+  <!-- ══════════ COLUMN B ══════════ -->
+
+  <circle class="conn" cx="850" cy="52" r="20"/>
+  <text class="txc" x="850" y="53" text-anchor="middle" dominant-baseline="middle">A</text>
+  <line class="ln" x1="850" y1="72" x2="850" y2="92" marker-end="url(#ah)"/>
+
+  <!-- F2 batch? -->
+  <polygon class="dec" points="850,96 965,135 850,174 735,135"/>
+  <text class="tx" x="850" y="127" text-anchor="middle" dominant-baseline="middle">Location batch</text>
+  <text class="tx" x="850" y="144" text-anchor="middle" dominant-baseline="middle">received?</text>
+  <line class="ln" x1="735" y1="135" x2="692" y2="135" marker-end="url(#ah)"/>
+  <text class="el n" x="713" y="127" text-anchor="middle">no</text>
+  <text class="el y" x="863" y="188">yes</text>
+  <rect class="side" x="513" y="111" width="175" height="48" rx="7"/>
+  <text class="txs" x="600" y="128" text-anchor="middle" dominant-baseline="middle">Wait — service idle</text>
+  <text class="tx2" x="600" y="145" text-anchor="middle" dominant-baseline="middle">no cost, no wakeup ⟲</text>
+  <line class="ln" x1="850" y1="174" x2="850" y2="194" marker-end="url(#ah)"/>
+
+  <!-- F3 for each -->
+  <rect class="proc" x="725" y="198" width="250" height="54" rx="7"/>
+  <text class="tx"  x="850" y="217" text-anchor="middle" dominant-baseline="middle">for each point in</text>
+  <text class="mono" x="850" y="236" text-anchor="middle" dominant-baseline="middle">data.locations[ ]</text>
+  <line class="ln" x1="850" y1="252" x2="850" y2="272" marker-end="url(#ah)"/>
+
+  <!-- F4 moved? -->
+  <polygon class="dec" points="850,276 965,315 850,354 735,315"/>
+  <text class="tx" x="850" y="315" text-anchor="middle" dominant-baseline="middle">Moved &gt; 4 m?</text>
+  <line class="ln" x1="735" y1="315" x2="692" y2="315" marker-end="url(#ah)"/>
+  <text class="el n" x="713" y="307" text-anchor="middle">no</text>
+  <text class="el y" x="863" y="368">yes</text>
+  <rect class="side" x="513" y="291" width="175" height="48" rx="7"/>
+  <text class="txs" x="600" y="308" text-anchor="middle" dominant-baseline="middle">Drop — jitter</text>
+  <text class="tx2" x="600" y="325" text-anchor="middle" dominant-baseline="middle">never persisted ⟲</text>
+  <line class="ln" x1="850" y1="354" x2="850" y2="374" marker-end="url(#ah)"/>
+
+  <!-- F5 accuracy? -->
+  <polygon class="dec" points="850,378 965,417 850,456 735,417"/>
+  <text class="tx" x="850" y="417" text-anchor="middle" dominant-baseline="middle">Accuracy ≤ 50 m?</text>
+  <line class="ln" x1="735" y1="417" x2="692" y2="417" marker-end="url(#ah)"/>
+  <text class="el n" x="713" y="409" text-anchor="middle">no</text>
+  <text class="el y" x="863" y="470">yes</text>
+  <rect class="side" x="513" y="390" width="175" height="54" rx="7"/>
+  <text class="txs" x="600" y="408" text-anchor="middle" dominant-baseline="middle">Flag degraded</text>
+  <text class="tx2" x="600" y="426" text-anchor="middle" dominant-baseline="middle">keep it · exclude from distance</text>
+  <path class="ln rej" d="M600,444 L600,472 L843,472" marker-end="url(#ahw)"/>
+  <line class="ln" x1="850" y1="456" x2="850" y2="486" marker-end="url(#ah)"/>
+
+  <!-- F6 insert point -->
+  <rect class="proc" x="725" y="490" width="250" height="58" rx="7"/>
+  <text class="mono" x="850" y="510" text-anchor="middle" dominant-baseline="middle">INSERT track_points</text>
+  <text class="tx2" x="850" y="530" text-anchor="middle" dominant-baseline="middle">UPDATE running totals on session row</text>
+  <line class="ln" x1="850" y1="548" x2="850" y2="568" marker-end="url(#ah)"/>
+
+  <!-- F7 finish? -->
+  <polygon class="dec" points="850,572 965,611 850,650 735,611"/>
+  <text class="tx" x="850" y="611" text-anchor="middle" dominant-baseline="middle">Finish held?</text>
+  <text class="el y" x="863" y="664">yes</text>
+  <text class="el n" x="990" y="603">no</text>
+  <path class="ln back" d="M965,611 L1025,611 L1025,135 L972,135" marker-end="url(#ahw)"/>
+  <line class="ln" x1="850" y1="650" x2="850" y2="670" marker-end="url(#ah)"/>
+
+  <!-- F8 stop -->
+  <rect class="proc" x="725" y="674" width="250" height="58" rx="7"/>
+  <text class="tx"  x="850" y="694" text-anchor="middle" dominant-baseline="middle">Stop service</text>
+  <text class="tx2" x="850" y="713" text-anchor="middle" dominant-baseline="middle">restart foreground watch for the puck</text>
+  <line class="ln" x1="850" y1="732" x2="850" y2="752" marker-end="url(#ah)"/>
+
+  <!-- F9 save -->
+  <rect class="proc" x="725" y="756" width="250" height="54" rx="7"/>
+  <text class="mono" x="850" y="775" text-anchor="middle" dominant-baseline="middle">UPDATE status='saved'</text>
+  <text class="tx2" x="850" y="793" text-anchor="middle" dominant-baseline="middle">stats already on the row — nothing to compute</text>
+  <line class="ln" x1="850" y1="810" x2="850" y2="830" marker-end="url(#ah)"/>
+
+  <!-- F10 end -->
+  <rect class="term" x="725" y="834" width="250" height="44" rx="21"/>
+  <text class="tx" x="850" y="856" text-anchor="middle" dominant-baseline="middle">END · Summary screen</text>
+</svg>
+
+<h2>Recovery — separate entry point</h2>
+<svg viewBox="0 0 1100 210" role="img" aria-label="Recovery flowchart">
+  <!-- start -->
+  <rect class="term" x="10" y="46" width="150" height="44" rx="21"/>
+  <text class="tx" x="85" y="68" text-anchor="middle" dominant-baseline="middle">APP LAUNCH</text>
+  <line class="ln" x1="160" y1="68" x2="188" y2="68" marker-end="url(#ah)"/>
+
+  <!-- open session? -->
+  <polygon class="dec" points="300,30 405,68 300,106 195,68"/>
+  <text class="tx" x="300" y="60" text-anchor="middle" dominant-baseline="middle">Open session</text>
+  <text class="tx" x="300" y="77" text-anchor="middle" dominant-baseline="middle">in the DB?</text>
+  <text class="el n" x="311" y="124">no</text>
+  <text class="el y" x="422" y="60">yes</text>
+  <line class="ln" x1="300" y1="106" x2="300" y2="136" marker-end="url(#ah)"/>
+  <rect class="term" x="215" y="140" width="170" height="42" rx="21"/>
+  <text class="tx" x="300" y="161" text-anchor="middle" dominant-baseline="middle">Normal start</text>
+  <line class="ln" x1="405" y1="68" x2="443" y2="68" marker-end="url(#ah)"/>
+
+  <!-- service alive -->
+  <rect class="proc" x="447" y="41" width="216" height="54" rx="7"/>
+  <text class="mono" x="555" y="60" text-anchor="middle" dominant-baseline="middle">hasStartedLocation</text>
+  <text class="mono" x="555" y="78" text-anchor="middle" dominant-baseline="middle">UpdatesAsync()</text>
+  <line class="ln" x1="663" y1="68" x2="700" y2="68" marker-end="url(#ah)"/>
+
+  <!-- recover sheet -->
+  <rect class="proc" x="704" y="41" width="230" height="54" rx="7"/>
+  <text class="tx"  x="819" y="59" text-anchor="middle" dominant-baseline="middle">Recover sheet</text>
+  <text class="tx2" x="819" y="78" text-anchor="middle" dominant-baseline="middle">“3 h ago, 8.2 km logged”</text>
+
+  <!-- fan out -->
+  <path class="ln" d="M819,95 L819,112 M700,112 L1035,112 M700,112 L700,128 M867,112 L867,128 M1035,112 L1035,128"/>
+  <line class="ln" x1="700" y1="112" x2="700" y2="132" marker-end="url(#ah)"/>
+  <line class="ln" x1="867" y1="112" x2="867" y2="132" marker-end="url(#ah)"/>
+  <line class="ln" x1="1035" y1="112" x2="1035" y2="132" marker-end="url(#ah)"/>
+
+  <rect class="term" x="633" y="136" width="134" height="40" rx="20"/>
+  <text class="txs" x="700" y="157" text-anchor="middle" dominant-baseline="middle">Resume</text>
+  <rect class="term" x="800" y="136" width="134" height="40" rx="20"/>
+  <text class="txs" x="867" y="157" text-anchor="middle" dominant-baseline="middle">Save what's here</text>
+  <rect class="term" x="968" y="136" width="124" height="40" rx="20"/>
+  <text class="txs" x="1030" y="157" text-anchor="middle" dominant-baseline="middle">Discard</text>
+</svg>
+
+<div class="note"><b>The loop that matters</b> is the amber one on the right of column B: every batch runs the whole gate → classify → persist path, then checks for finish and goes back. That loop runs a few thousand times per hike. Everything inside it must be O(1) per point — which is why aggregation happens there, incrementally, and never at the end.</div>
+
+<footer>Talan · fourth view of the same system. <code style="font-family:var(--mono)">docs/pipeline.html</code> — what happens to the data. <code style="font-family:var(--mono)">docs/system-flow.html</code> — who calls whom. <code style="font-family:var(--mono)">docs/freeroam-flow.html</code> — the UI state machine. This one — the decision path.</footer>
+
+</div>
+</body>
+</html>

@@ -307,6 +307,31 @@ export const en = {
     note: 'Placeholder — the full lessons land in a future update.',
     lessonToast: 'Lesson coming soon',
   },
+
+  record: {
+    /**
+     * Android foreground-service notification. It stays in the shade for the whole
+     * recording, so it states what is happening and claims nothing else.
+     */
+    notificationTitle: 'Recording your track',
+    notificationBody: 'Talan is following your route. Tap to open.',
+
+    /**
+     * Shown before the system "Always allow" dialog, never instead of it. A
+     * reflexive no here costs a sheet dismissal; a reflexive no to the system dialog
+     * costs the permission, and on iOS that is only reversible in Settings.
+     */
+    whyTitle: 'Keep recording with the screen off',
+    whyBody:
+      'To follow your route while your phone is in your pocket, Talan needs location access all the time. Your track stays on this device.',
+    whyContinue: 'Continue',
+    whyNotNow: 'Not now',
+
+    /** Background was declined. We still record, and we say plainly what breaks. */
+    screenOnTitle: 'Screen-on recording only',
+    screenOnBody:
+      'Without background access, locking your phone stops the recording and the rest of the track is lost.',
+  },
 };
 
 export type Strings = typeof en;
@@ -588,6 +613,20 @@ export const zh: Strings = {
     sectionHead: '出發前必看',
     note: '這是預留位置 — 完整課程將於後續版本推出。',
     lessonToast: '課程即將推出',
+  },
+
+  record: {
+    notificationTitle: '正在記錄軌跡',
+    notificationBody: 'Talan 正在記錄你的路線，點擊開啟。',
+
+    whyTitle: '螢幕關閉時繼續記錄',
+    whyBody:
+      '手機放在口袋時要持續記錄路線，Talan 需要「一律允許」的位置權限。你的軌跡只會留在這台裝置上。',
+    whyContinue: '繼續',
+    whyNotNow: '暫時不要',
+
+    screenOnTitle: '僅在螢幕開啟時記錄',
+    screenOnBody: '沒有背景位置權限，鎖定螢幕就會停止記錄，之後的軌跡都會遺失。',
   },
 };
 

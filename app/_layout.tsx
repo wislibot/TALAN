@@ -15,6 +15,11 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import 'react-native-reanimated';
 
+// Side-effect import: registers the background location task at module scope.
+// It must be evaluated before the OS can deliver a batch, and a component is too
+// late — see lib/tracking/task.ts.
+import '@/lib/tracking/task';
+
 import { ToastProvider } from '@/components/ui/Toast';
 import { LanguageProvider } from '@/i18n';
 import { ChromeProvider } from '@/state/ChromeContext';

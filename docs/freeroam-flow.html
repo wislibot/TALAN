@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talan — Freeroam: localization → track recording</title>
+<style>
+  :root{
+    --bg:#0e1110; --card:#171b19; --raised:#1e2321; --line:#2b322f;
+    --tprim:#eef2f0; --tsec:#a9b4af; --tmut:#7c8883;
+    --acc:#5fd39a; --accInk:#06231a;
+    --warn:#e8b04b; --bad:#e8746a; --info:#6fb2e8; --done:#5fd39a;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:28px 20px 72px; background:var(--bg); color:var(--tprim);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,"PingFang TC","Noto Sans TC",sans-serif;
+    line-height:1.5; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px;margin:0 auto}
+
+  header.top{margin-bottom:34px;border-bottom:1px solid var(--line);padding-bottom:20px}
+  h1{font-size:23px;margin:0 0 6px;letter-spacing:-.2px}
+  .sub{color:var(--tsec);font-size:14px;margin:0;max-width:70ch}
+  .legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .lg{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--tsec);
+      background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+  .sw{width:9px;height:9px;border-radius:2px;flex:0 0 auto}
+
+  .phase{margin:0 0 12px}
+  .phase-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;
+    margin:34px 0 16px;padding-bottom:9px;border-bottom:1px dashed var(--line)}
+  .phase-n{font-family:var(--mono);font-size:12px;color:var(--acc);letter-spacing:.5px}
+  .phase-t{font-size:16px;font-weight:650;margin:0}
+  .chip{font-size:10.5px;font-family:var(--mono);letter-spacing:.4px;text-transform:uppercase;
+    padding:2.5px 8px;border-radius:999px;border:1px solid var(--line);color:var(--tmut);background:var(--raised)}
+  .chip.built{color:var(--done);border-color:rgba(95,211,154,.35);background:rgba(95,211,154,.10)}
+  .chip.new{color:var(--warn);border-color:rgba(232,176,75,.35);background:rgba(232,176,75,.10)}
+
+  /* spine / branch grid */
+  .row{display:grid;grid-template-columns:minmax(0,1fr) 30px minmax(0,.92fr);align-items:stretch;gap:0}
+  .spine{grid-column:1;display:flex;flex-direction:column;gap:0}
+  .link{grid-column:2;position:relative}
+  .link::before{content:"";position:absolute;left:0;top:50%;width:100%;height:1px;
+    background:linear-gradient(90deg,var(--line),var(--line));}
+  .link::after{content:"";position:absolute;right:1px;top:50%;transform:translateY(-50%);
+    width:0;height:0;border-left:5px solid var(--line);border-top:4px solid transparent;border-bottom:4px solid transparent}
+  .branch{grid-column:3;display:flex;flex-direction:column;justify-content:center;gap:7px;padding:6px 0}
+
+  .node{
+    background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 13px;
+  }
+  .node .n-t{font-size:13.5px;font-weight:620;margin:0;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .node .n-d{font-size:12.2px;color:var(--tsec);margin:5px 0 0}
+  .node code, code.i{font-family:var(--mono);font-size:11.4px;background:var(--raised);
+    border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:var(--tprim);white-space:nowrap}
+  .node .n-d code{font-size:11px}
+
+  .state{border-left:3px solid var(--acc)}
+  .decision{border-left:3px solid var(--info);background:var(--raised)}
+  .decision .n-t::before{content:"?";font-family:var(--mono);color:var(--info);font-weight:700;
+    border:1px solid rgba(111,178,232,.4);border-radius:4px;width:17px;height:17px;
+    display:inline-flex;align-items:center;justify-content:center;font-size:11px;flex:0 0 auto}
+  .fail{border-left:3px solid var(--bad)}
+  .fail .n-t{color:#f2a49c}
+  .warnb{border-left:3px solid var(--warn)}
+  .warnb .n-t{color:#f0c97a}
+  .ok{border-left:3px solid var(--done)}
+  .ok .n-t{color:var(--done)}
+
+  .arrow{display:flex;align-items:center;gap:8px;padding:5px 0 5px 15px;color:var(--tmut);font-size:11.5px}
+  .arrow::before{content:"";width:1px;height:15px;background:var(--line);flex:0 0 auto}
+  .arrow span{font-family:var(--mono);letter-spacing:.2px}
+
+  .tag{font-family:var(--mono);font-size:10px;letter-spacing:.4px;text-transform:uppercase;
+    padding:1.5px 6px;border-radius:4px;border:1px solid var(--line);color:var(--tmut);background:var(--raised);font-weight:500}
+  .tag.done{color:var(--done);border-color:rgba(95,211,154,.3)}
+  .tag.todo{color:var(--warn);border-color:rgba(232,176,75,.3)}
+
+  .loop{border:1px dashed var(--line);border-radius:12px;padding:14px;background:rgba(255,255,255,.012);margin-top:4px}
+  .loop-t{font-size:11px;font-family:var(--mono);letter-spacing:.6px;text-transform:uppercase;color:var(--tmut);margin:0 0 11px}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(228px,1fr));gap:9px}
+
+  .note{margin-top:12px;padding:11px 13px;border-radius:9px;font-size:12.3px;color:var(--tsec);
+    background:rgba(111,178,232,.07);border:1px solid rgba(111,178,232,.22)}
+  .note b{color:var(--tprim);font-weight:620}
+  .note.hot{background:rgba(232,116,106,.07);border-color:rgba(232,116,106,.24)}
+  .note.hot b{color:#f2a49c}
+
+  footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:var(--tmut);font-size:11.6px}
+
+  @media(max-width:720px){
+    .row{grid-template-columns:1fr}
+    .link{display:none}
+    .branch{grid-column:1;padding:0 0 6px 16px;border-left:1px dashed var(--line);margin-left:14px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>Freeroam — user localization → track recording</h1>
+  <p class="sub">The full state machine for the Freeroam tab, from cold open to a saved track. Free roam is simply the case where <code class="i">referenceTrackId === null</code> — following a predefined trail runs the identical machine with a reference line drawn underneath.</p>
+  <div class="legend">
+    <span class="lg"><span class="sw" style="background:var(--acc)"></span>state</span>
+    <span class="lg"><span class="sw" style="background:var(--info)"></span>decision</span>
+    <span class="lg"><span class="sw" style="background:var(--bad)"></span>failure / dead end</span>
+    <span class="lg"><span class="sw" style="background:var(--warn)"></span>degraded — usable, but say so</span>
+    <span class="lg"><span class="sw" style="background:var(--done)"></span>terminal</span>
+  </div>
+</header>
+
+<!-- ══════════ PHASE 0 ══════════ -->
+<section class="phase">
+  <div class="phase-head">
+    <span class="phase-n">PHASE 0</span>
+    <h2 class="phase-t">Localize</h2>
+    <span class="chip built">~80% already in useUserLocation</span>
+  </div>
+
+  <div class="row">
+    <div class="spine">
+      <div class="node state">
+        <p class="n-t">MAP_READY <span class="tag done">built</span></p>
+        <p class="n-d">Map renders from the MapLibre ambient cache. <b style="color:var(--tprim)">Never gate the map on a permission</b> — a hiker with location denied still needs to see where the trail goes.</p>
+      </div>
+      <div class="arrow"><span>on mount</span></div>
+
+      <div class="node decision">
+        <p class="n-t">Foreground permission?</p>
+        <p class="n-d"><code>Location.useForegroundPermissions()</code></p>
+      </div>
+    </div>
+    <div class="link"></div>
+    <div class="branch">
+      <div class="node fail">
+        <p class="n-t">DENIED · can ask again</p>
+        <p class="n-d">Banner → tap re-prompts. Map stays fully usable.</p>
+      </div>
+      <div class="node fail">
+        <p class="n-t">BLOCKED · <code>!canAskAgain</code></p>
+        <p class="n-d">Banner → <code>Linking.openSettings()</code>. Currently the banner says "enable in Settings" but doesn't take them there. Add the deep link.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="spine">
+      <div class="arrow"><span>granted</span></div>
+      <div class="node decision">
+        <p class="n-t">Device location services on?</p>
+        <p class="n-d">Granted permission is not a fix — the watch still rejects.</p>
+      </div>
+    </div>
+    <div class="link"></div>
+    <div class="branch">
+      <div class="node fail">
+        <p class="n-t">SERVICES_OFF <span class="tag done">built</span></p>
+        <p class="n-d">Already discriminated in <code>useUserLocation</code> via the <code>SERVICES_OFF</code> regex. Distinct copy, distinct fix.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="spine">
+      <div class="arrow"><span>on</span></div>
+      <div class="node state">
+        <p class="n-t">ACQUIRING <span class="tag todo">add</span></p>
+        <p class="n-d">Call <code>getLastKnownPositionAsync()</code> <b style="color:var(--tprim)">first</b> for an instant coarse puck, then <code>watchPositionAsync</code>. A cold GNSS fix under canopy is 30–60s; showing nothing for a minute reads as broken.</p>
+      </div>
+      <div class="arrow"><span>first fix</span></div>
+
+      <div class="node state">
+        <p class="n-t">LOCATED <span class="tag done">built</span></p>
+        <p class="n-d">Puck + accuracy ring. <code>watchPositionAsync(High, 5m / 2s)</code>.</p>
+      </div>
+    </div>
+    <div class="link"></div>
+    <div class="branch">
+      <div class="node warnb">
+        <p class="n-t">Camera mode <span class="tag todo">add</span></p>
+        <p class="n-d">Cycle <code>free → follow → followHeading</code> on repeated taps of recenter — the Gaia pattern. Today <code>MapScreen</code> auto-centres <b style="color:var(--tprim)">once</b> and never follows.</p>
+      </div>
+      <div class="node warnb">
+        <p class="n-t">Accuracy &gt; 30 m</p>
+        <p class="n-d">Widen the ring, tint it. Don't hide bad accuracy behind a confident dot.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ PHASE 1 ══════════ -->
+<section class="phase">
+  <div class="phase-head">
+    <span class="phase-n">PHASE 1</span>
+    <h2 class="phase-t">Arm — the gates between LOCATED and RECORDING</h2>
+    <span class="chip new">all new</span>
+  </div>
+
+  <div class="note"><b>Ask for background location here, not at app open.</b> iOS "Always" requested cold, with no visible reason, is the denial that costs you — and it's the one that can't be un-denied without a trip to Settings. Ask at the moment the user has just pressed Record, when the reason is self-evident.</div>
+
+  <div class="row" style="margin-top:12px">
+    <div class="spine">
+      <div class="node state">
+        <p class="n-t">Tap ● Record</p>
+        <p class="n-d">No trail selected → free roam. Trail selected → same flow, reference line drawn under the live track.</p>
+      </div>
+      <div class="arrow"><span>run gates in order</span></div>
+
+      <div class="node decision">
+        <p class="n-t">Gate 1 — foreground granted?</p>
+      </div>
+      <div class="arrow"><span>yes</span></div>
+
+      <div class="node decision">
+        <p class="n-t">Gate 2 — background permission</p>
+        <p class="n-d"><code>requestBackgroundPermissionsAsync()</code>. Show your own rationale sheet <b style="color:var(--tprim)">before</b> the system dialog.</p>
+      </div>
+      <div class="arrow"><span>granted</span></div>
+
+      <div class="node decision">
+        <p class="n-t">Gate 3 — battery &amp; storage</p>
+        <p class="n-d">嘉明湖 / 奇萊主北 / 南湖 are 2–4 days off-grid. Continuous high-accuracy GNSS flattens a phone in 8–12 h.</p>
+      </div>
+      <div class="arrow"><span>ok</span></div>
+
+      <div class="node decision">
+        <p class="n-t">Gate 4 — Android OEM killer <span class="tag todo">TW-critical</span></p>
+        <p class="n-d">One-time explainer on Xiaomi / OPPO / vivo / HUAWEI, which kill background services aggressively regardless of permissions.</p>
+      </div>
+      <div class="arrow"><span>armed</span></div>
+
+      <div class="node ok">
+        <p class="n-t">START SESSION</p>
+        <p class="n-d">Insert session row <code>status='recording'</code> → start foreground service → <code>startLocationUpdatesAsync(TASK)</code>.</p>
+      </div>
+    </div>
+    <div class="link"></div>
+    <div class="branch">
+      <div class="node fail">
+        <p class="n-t">→ back to Phase 0 permission</p>
+      </div>
+      <div class="node warnb">
+        <p class="n-t">Background declined → SCREEN_ON_ONLY</p>
+        <p class="n-d">Still record, via the foreground watch, and <b style="color:var(--tprim)">say plainly</b> that locking the phone will lose the track. Never silently record a broken one.</p>
+      </div>
+      <div class="node warnb">
+        <p class="n-t">Battery &lt; 20% → offer LOW_POWER cadence</p>
+        <p class="n-d"><code>Accuracy.Balanced</code>, <code>deferredUpdatesInterval</code> 30 s / <code>deferredUpdatesDistance</code> 25 m. Coarser line, phone survives the descent.</p>
+      </div>
+      <div class="node warnb">
+        <p class="n-t">Low storage → warn</p>
+        <p class="n-d">~1 point/s ≈ 21.6k rows for a 6 h hike. Small, but say it before a multi-day.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ PHASE 2 ══════════ -->
+<section class="phase">
+  <div class="phase-head">
+    <span class="phase-n">PHASE 2</span>
+    <h2 class="phase-t">Record — the live loop</h2>
+    <span class="chip new">all new</span>
+  </div>
+
+  <div class="loop">
+    <p class="loop-t">Four states, freely interchanging</p>
+    <div class="grid2">
+      <div class="node ok">
+        <p class="n-t">RECORDING</p>
+        <p class="n-d">Every point <code>INSERT</code>ed into SQLite <b style="color:var(--tprim)">on arrival</b>. Map and stats visible <b style="color:var(--tprim)">at the same time</b> — Strava rebuilt Record in 2025 precisely because switching between them was the top complaint.</p>
+      </div>
+      <div class="node warnb">
+        <p class="n-t">DEGRADED</p>
+        <p class="n-d">accuracy &gt; 50 m, or no fix for 60 s. Draw the segment dashed and amber. <b style="color:var(--tprim)">This is the 溯溪 state</b> — a wet phone in a narrow gorge produces multipath garbage, and a solid line across a ridge is worse than an honest gap.</p>
+      </div>
+      <div class="node state">
+        <p class="n-t">PAUSED · manual</p>
+        <p class="n-d">Clock stops, service keeps running. Persistent notification stays — it is the only thing keeping Android from reclaiming you.</p>
+      </div>
+      <div class="node state">
+        <p class="n-t">PAUSED · auto</p>
+        <p class="n-d">Speed &lt; 0.5 m/s for 90 s. Make it a <b style="color:var(--tprim)">setting, default off</b> for hiking — a slow scramble is not a rest, and auto-pause is the single most-complained-about recording behaviour in Strava's own forums.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="note hot" style="margin-top:14px"><b>Do not persist the track through <code style="background:rgba(0,0,0,.25)">expo-sqlite/kv-store</code>.</b> <code style="background:rgba(0,0,0,.25)">TripContext</code> rewrites the whole trips array as one JSON blob on every change. That is fine for 200 check-ins and quadratic for a track — at 1 Hz you would re-serialize a growing array once a second, and by hour three the app is unusable. Track points need a real table and an <code style="background:rgba(0,0,0,.25)">INSERT</code> per point.</div>
+</section>
+
+<!-- ══════════ PHASE 3 ══════════ -->
+<section class="phase">
+  <div class="phase-head">
+    <span class="phase-n">PHASE 3</span>
+    <h2 class="phase-t">Finish</h2>
+    <span class="chip new">new</span>
+  </div>
+
+  <div class="row">
+    <div class="spine">
+      <div class="node state">
+        <p class="n-t">Hold to finish</p>
+        <p class="n-d">Reuse <code>components/trip/HoldButton.tsx</code> — already built for exactly this reason. A tap-to-stop next to a tap-to-pause loses tracks with cold hands.</p>
+      </div>
+      <div class="arrow"><span>held</span></div>
+      <div class="node state">
+        <p class="n-t">STOPPING</p>
+        <p class="n-d"><code>stopLocationUpdatesAsync</code> → drop the foreground service → flush → compute stats.</p>
+      </div>
+      <div class="arrow"><span></span></div>
+      <div class="node state">
+        <p class="n-t">SUMMARY</p>
+        <p class="n-d">Distance, moving/elapsed, ascent, max altitude, the drawn line. Name it. Default the name to the trail if one was loaded.</p>
+      </div>
+      <div class="arrow"><span>save</span></div>
+      <div class="node ok">
+        <p class="n-t">SAVED</p>
+        <p class="n-d">Session <code>status='saved'</code>. Appears in Profile. Syncs opportunistically — never block Save on a network call.</p>
+      </div>
+    </div>
+    <div class="link"></div>
+    <div class="branch">
+      <div class="node fail">
+        <p class="n-t">DISCARD → confirm</p>
+        <p class="n-d">Two-step, always. This is unrecoverable and someone will hit it at a trailhead in the rain.</p>
+      </div>
+      <div class="node warnb">
+        <p class="n-t">Ascent from GNSS altitude is noisy</p>
+        <p class="n-d">Tens of metres of error is normal — <code>useUserLocation</code> already documents this. Smooth before summing, or a flat walk reports 200 m of climb.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ RECOVERY ══════════ -->
+<section class="phase">
+  <div class="phase-head">
+    <span class="phase-n">CROSS-CUTTING</span>
+    <h2 class="phase-t">Recovery — the branch that decides whether people trust the app</h2>
+    <span class="chip new">new</span>
+  </div>
+
+  <div class="note hot">Expo's docs are explicit: <b>background location stops if the user terminates the app, and Android will not restart it.</b> Add OEM task-killers and a swipe-away from the recents list, and mid-recording death is not an edge case — it is a weekly event. The recovery prompt <i>is</i> the feature.</div>
+
+  <div class="row" style="margin-top:12px">
+    <div class="spine">
+      <div class="node state">
+        <p class="n-t">App launch</p>
+      </div>
+      <div class="arrow"><span>always check</span></div>
+      <div class="node decision">
+        <p class="n-t">Open session in SQLite?</p>
+        <p class="n-d"><code>SELECT … WHERE status='recording' LIMIT 1</code></p>
+      </div>
+      <div class="arrow"><span>yes</span></div>
+      <div class="node ok">
+        <p class="n-t">RECOVER prompt</p>
+        <p class="n-d">"A recording from 3 h ago wasn't finished — 8.2 km logged."</p>
+      </div>
+    </div>
+    <div class="link"></div>
+    <div class="branch">
+      <div class="node ok"><p class="n-t">Resume</p><p class="n-d">Re-arm the service, keep appending. Gap is visible in the line, not papered over.</p></div>
+      <div class="node ok"><p class="n-t">Save what we have</p><p class="n-d">Straight to SUMMARY.</p></div>
+      <div class="node fail"><p class="n-t">Discard</p><p class="n-d">Confirm first.</p></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  Talan · Expo SDK 54 · MapLibre. Phase 0 maps onto <code class="i">components/map/hooks/useUserLocation.ts</code>; Phases 1–3 are new.
+  Blockers before any of this runs: <code class="i">expo-task-manager</code> is absent from <code class="i">package.json</code>, and <code class="i">app.json</code> carries no <code class="i">expo-location</code> config plugin — both are native changes requiring a fresh <code class="i">prebuild</code>.
+</footer>
+
+</div>
+</body>
+</html>

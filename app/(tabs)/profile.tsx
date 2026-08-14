@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { TrackServiceProbe } from '@/components/dev/TrackServiceProbe';
 import { Icon } from '@/components/Icon';
 import { clearAmbientCache } from '@/components/map';
 import { useToast } from '@/components/ui/Toast';
@@ -135,6 +136,10 @@ export default function ProfileScreen() {
         </Pressable>
         <Text style={styles.hint}>{s.stub.clearCacheHint}</Text>
       </View>
+
+      {/* CHECKPOINT 0 only. __DEV__-gated inside the component; delete the file and
+          this block once the recorder supersedes it. */}
+      <TrackServiceProbe />
 
       <View style={styles.section}>
         <Text style={styles.sectionLabel}>{s.stub.language}</Text>

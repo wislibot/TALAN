@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talan — the track pipeline</title>
+<style>
+  :root{
+    --bg:#0e1110; --card:#171b19; --raised:#1e2321; --line:#2b322f; --line2:#39423e;
+    --tprim:#eef2f0; --tsec:#a9b4af; --tmut:#7c8883;
+    --acc:#5fd39a; --warn:#e8b04b; --bad:#e8746a; --info:#6fb2e8; --violet:#b39ae8;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:28px 20px 76px;background:var(--bg);color:var(--tprim);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,"PingFang TC","Noto Sans TC",sans-serif;
+    line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto}
+  code{font-family:var(--mono);font-size:11.2px;background:var(--raised);border:1px solid var(--line);
+    border-radius:4px;padding:1px 5px;color:var(--tprim)}
+
+  header.top{border-bottom:1px solid var(--line);padding-bottom:19px;margin-bottom:26px}
+  h1{font-size:23px;margin:0 0 6px;letter-spacing:-.2px}
+  .sub{color:var(--tsec);font-size:14px;margin:0;max-width:76ch}
+
+  .cols{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);gap:28px;align-items:start}
+
+  /* ── pipeline spine ── */
+  .src{background:var(--raised);border:1px dashed var(--line2);border-radius:10px;padding:11px 13px;text-align:center}
+  .src .t{font-size:12.6px;font-weight:620;margin:0;color:var(--tsec)}
+  .src .d{font-size:11.4px;color:var(--tmut);margin:3px 0 0}
+
+  .pipe{display:flex;align-items:center;gap:9px;padding:8px 0 8px 22px;position:relative}
+  .pipe::before{content:"";position:absolute;left:22px;top:0;bottom:0;width:1px;background:var(--line2)}
+  .pipe .chip{font-family:var(--mono);font-size:10.4px;color:var(--warn);background:rgba(232,176,75,.09);
+    border:1px solid rgba(232,176,75,.26);border-radius:999px;padding:3px 9px;margin-left:14px;white-space:nowrap}
+  .pipe .lbl{font-size:10.4px;color:var(--tmut);font-family:var(--mono);letter-spacing:.3px}
+
+  .stage{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:13px 14px;position:relative}
+  .stage .hd{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;margin:0 0 3px}
+  .stage .num{font-family:var(--mono);font-size:11px;color:var(--acc);font-weight:700}
+  .stage .nm{font-size:14px;font-weight:660;margin:0;letter-spacing:.2px}
+  .stage .who{font-family:var(--mono);font-size:9.6px;letter-spacing:.4px;text-transform:uppercase;
+    border:1px solid var(--line);border-radius:4px;padding:1.5px 6px;color:var(--tmut);background:var(--raised)}
+  .stage ul{margin:7px 0 0;padding-left:16px;font-size:12.3px;color:var(--tsec)}
+  .stage li{margin:3.5px 0}
+  .stage li b{color:var(--tprim);font-weight:600}
+  .stage.s1{border-left:3px solid var(--violet)}
+  .stage.s2{border-left:3px solid var(--bad)}
+  .stage.s3{border-left:3px solid var(--info)}
+  .stage.s4{border-left:3px solid var(--warn)}
+  .stage.s5{border-left:3px solid var(--acc)}
+  .stage.s6{border-left:3px solid var(--acc)}
+
+  .fork{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+
+  /* ── side rail ── */
+  .rail{position:sticky;top:20px;display:flex;flex-direction:column;gap:14px}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:14px}
+  .box h3{margin:0 0 9px;font-size:12.6px;font-family:var(--mono);letter-spacing:.5px;text-transform:uppercase;color:var(--tmut)}
+  .kv{display:flex;gap:9px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line)}
+  .kv:first-of-type{border-top:0;padding-top:0}
+  .kv .k{font-family:var(--mono);font-size:10.6px;padding:2px 7px;border-radius:4px;white-space:nowrap;flex:0 0 auto}
+  .kv .v{font-size:11.9px;color:var(--tsec);line-height:1.4}
+  .k.raw{color:var(--acc);background:rgba(95,211,154,.11);border:1px solid rgba(95,211,154,.28)}
+  .k.der{color:var(--warn);background:rgba(232,176,75,.10);border:1px solid rgba(232,176,75,.28)}
+  .rule{margin-top:11px;padding:9px 11px;border-radius:8px;font-size:11.9px;line-height:1.45;
+    background:rgba(95,211,154,.08);border:1px solid rgba(95,211,154,.26);color:var(--tsec)}
+  .rule b{color:var(--acc)}
+
+  .cmp .row{display:grid;grid-template-columns:auto 1fr;gap:9px;padding:7px 0;border-top:1px solid var(--line);font-size:11.9px}
+  .cmp .row:first-of-type{border-top:0;padding-top:0}
+  .cmp .tag{font-family:var(--mono);font-size:9.8px;padding:2px 6px;border-radius:4px;height:fit-content;white-space:nowrap}
+  .tag.st{color:var(--info);background:rgba(111,178,232,.1);border:1px solid rgba(111,178,232,.28)}
+  .tag.tl{color:var(--acc);background:rgba(95,211,154,.1);border:1px solid rgba(95,211,154,.28)}
+  .cmp .row span{color:var(--tsec)}
+  .cmp .row b{color:var(--tprim);font-weight:600}
+
+  .note{margin-top:22px;padding:12px 14px;border-radius:10px;font-size:12.4px;color:var(--tsec);
+    background:rgba(111,178,232,.07);border:1px solid rgba(111,178,232,.22)}
+  .note.hot{background:rgba(232,116,106,.07);border-color:rgba(232,116,106,.24)}
+  .note b{color:var(--tprim);font-weight:620}
+  .note.hot b{color:#f2a49c}
+
+  footer{margin-top:42px;padding-top:17px;border-top:1px solid var(--line);color:var(--tmut);font-size:11.5px}
+  @media(max-width:900px){.cols{grid-template-columns:1fr}.rail{position:static}.fork{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>The track pipeline</h1>
+  <p class="sub">One GPS fix, from the antenna to a drawn line. Six stages — the same six every tracker uses; what differs between apps is only <em>where</em> stages 2–5 run.</p>
+</header>
+
+<div class="cols">
+
+  <!-- ─────────── PIPELINE ─────────── -->
+  <div>
+    <div class="src">
+      <p class="t">GNSS + fused provider</p>
+      <p class="d">satellites · wifi · cell · accelerometer, blended by the OS</p>
+    </div>
+
+    <div class="pipe"><span class="lbl">emits</span><span class="chip">LocationObject</span></div>
+
+    <div class="stage s1">
+      <div class="hd"><span class="num">01</span><p class="nm">ACQUIRE</p><span class="who">native · background service</span></div>
+      <ul>
+        <li><code>startLocationUpdatesAsync(TRACK_TASK)</code> — a foreground service, not a subscription</li>
+        <li>Delivers <b>a batch, not a point</b> — foregrounded ≈ one per interval, backgrounded ≈ Android coalesces</li>
+        <li>Survives the UI being torn down; that is the entire reason it exists</li>
+      </ul>
+    </div>
+
+    <div class="pipe"><span class="lbl">out</span><span class="chip">LocationObject[]</span></div>
+
+    <div class="stage s2">
+      <div class="hd"><span class="num">02</span><p class="nm">GATE</p><span class="who">drop the impossible</span></div>
+      <ul>
+        <li><b>displacement &lt; 4 m</b> → drop. A phone on a table logs kilometres overnight</li>
+        <li><b>first ~15 s</b> → drop. Pre-settle fixes are the worst in the file, and land where the user is standing still</li>
+        <li><b>accuracy &gt; 50 m</b> → keep, flag <code>degraded</code></li>
+        <li><b>implied speed &gt; 8 m/s</b> → keep, flag. Multipath teleport, not a sprint</li>
+      </ul>
+    </div>
+
+    <div class="pipe"><span class="lbl">out</span><span class="chip">Point + quality flags</span></div>
+
+    <div class="stage s3">
+      <div class="hd"><span class="num">03</span><p class="nm">CLASSIFY</p><span class="who">label, don't split</span></div>
+      <ul>
+        <li><code>moving</code> — speed above threshold, sustained</li>
+        <li><code>valid</code> — accuracy inside tolerance</li>
+        <li><b>Strava's choice over GPX segments.</b> A boolean per point can be recomputed when the algorithm improves; a segment boundary baked in at record time is permanent</li>
+        <li>Gaps read out as a jump in <code>time</code> plus a run of <code>moving:false</code> — no interpolation across them</li>
+      </ul>
+    </div>
+
+    <div class="pipe"><span class="lbl">out</span><span class="chip">Point + booleans</span></div>
+
+    <div class="stage s4">
+      <div class="hd"><span class="num">04</span><p class="nm">PERSIST</p><span class="who">append-only</span></div>
+      <ul>
+        <li><code>INSERT</code> per point, <b>write-through</b> — the process can die at any moment</li>
+        <li>A point is an immutable measurement. <b>Never updated, never deleted, never smoothed in place</b></li>
+        <li>This is the handoff between the two JS contexts — the only state they share</li>
+      </ul>
+    </div>
+
+    <div class="pipe"><span class="lbl">out</span><span class="chip">rows in track_points</span></div>
+
+    <div class="stage s5">
+      <div class="hd"><span class="num">05</span><p class="nm">AGGREGATE</p><span class="who">incremental</span></div>
+      <ul>
+        <li><code>distance += haversine</code> — only when <code>moving &amp;&amp; valid</code></li>
+        <li><code>ascent += Δalt</code> — median-smoothed over 5, 3 m hysteresis. Vertical error is 2–3× horizontal, and a sum accumulates it instead of cancelling it</li>
+        <li><code>moving_ms += dt</code>, then <code>UPDATE</code> the session row</li>
+        <li>Incremental, not on-save — so a <b>killed session already has correct totals</b></li>
+      </ul>
+    </div>
+
+    <div class="pipe"><span class="lbl">out</span><span class="chip">1 session row · live totals</span></div>
+
+    <div class="fork">
+      <div class="stage s6">
+        <div class="hd"><span class="num">06a</span><p class="nm">PRESENT</p></div>
+        <ul>
+          <li>Decimate for the zoom (Douglas–Peucker)</li>
+          <li>Feed MapLibre a <code>ShapeSource</code></li>
+          <li>Stats read <b>one row</b>, never 20k points</li>
+        </ul>
+      </div>
+      <div class="stage s6">
+        <div class="hd"><span class="num">06b</span><p class="nm">EXPORT / SYNC</p></div>
+        <ul>
+          <li>GPX — rebuild <code>trkseg</code> from <code>moving</code> runs</li>
+          <li>Sync opportunistically, <b>never blocking Save</b></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─────────── RAIL ─────────── -->
+  <div class="rail">
+
+    <div class="box">
+      <h3>Raw vs derived</h3>
+      <div class="kv"><span class="k raw">raw</span><span class="v"><b style="color:var(--tprim)">lat · lng · alt · accuracy · time</b><br>Measurements. Immutable, kept forever, at full resolution.</span></div>
+      <div class="kv"><span class="k der">derived</span><span class="v"><b style="color:var(--tprim)">distance · ascent · moving · smoothed velocity · decimated line</b><br>Opinions about the measurements. Replaceable.</span></div>
+      <div class="rule"><b>Never overwrite raw with derived.</b> Stages 2, 3 and 5 all encode judgement calls — thresholds you will get wrong the first time. Keep the raw points and every one of those decisions stays reversible; smooth in place and the mistake is permanent.</div>
+    </div>
+
+    <div class="box cmp">
+      <h3>Where the stages run</h3>
+      <div class="row"><span class="tag st">Strava</span><span><b>01 on device.</b> 02–05 on the <b>server</b>, after an async file upload (FIT / TCX / GPX → validate → enqueue → poll). The device also runs a throwaway copy of 05 for the live screen, then discards it.</span></div>
+      <div class="row"><span class="tag tl">Talan</span><span><b>01–05 all on device.</b> Because the summary has to appear at a trailhead with no signal, three days from the last bar.</span></div>
+      <div class="rule" style="background:rgba(111,178,232,.08);border-color:rgba(111,178,232,.26)"><b style="color:var(--info)">The trade:</b> server-side buys re-derivable history — change the moving-time rule, reprocess every file, everyone's numbers update. Device-side buys working offline. You can only have the first if you keep raw points and a recompute path, which is exactly what the rail above is for.</div>
+    </div>
+
+    <div class="box">
+      <h3>Cost at each stage</h3>
+      <div class="kv"><span class="k der">01→03</span><span class="v">µs per point. Pure arithmetic.</span></div>
+      <div class="kv"><span class="k der">04</span><span class="v">One indexed INSERT. ~21.6k rows for a 6 h hike — trivial <b>if</b> it's a real table.</span></div>
+      <div class="kv"><span class="k der">05</span><span class="v">One UPDATE of one row. O(1) per point.</span></div>
+      <div class="kv"><span class="k der">06a</span><span class="v">The only stage that scales with track length. Decimate, or it lands on every frame.</span></div>
+    </div>
+
+  </div>
+</div>
+
+<div class="note hot"><b>The failure mode this shape prevents:</b> compute-on-read. Recomputing distance by scanning all points every render is fine at minute two and fatal at hour four — and it's the natural thing to write, because at minute two it's simpler. Stage 05 exists so that stage 06a never touches more than one row.</div>
+
+<div class="note"><b>Where it's usually got wrong:</b> treating stage 01's output as a single point (it's an array — code written for one silently drops most of the track); smoothing at stage 03 instead of flagging (destroys raw); recomputing at 06 instead of 05; and persisting through a key–value store that rewrites the whole blob per write, which is quadratic and only shows up on long hikes.</div>
+
+<footer>Talan · companion to <code>docs/system-flow.html</code> (who calls whom, when) and <code>FREEROAM_RECORDING_FLOW.md</code> (schema, thresholds, config). This one is what happens to the <em>data</em>.</footer>
+
+</div>
+</body>
+</html>
