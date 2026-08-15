@@ -1,9 +1,13 @@
 /**
  * Tuning for track recording. Every value here is from `BUILD_TRACK_RECORDING.md`
  * and is deliberate — do not adjust one without reading why it is what it is.
+ *
+ * Deliberately free of imports. The whole pure core (constants → stats → filter →
+ * fold) has to be runnable in plain Node so the arithmetic can be tested against
+ * 20,000 synthetic points on a laptop. Pulling `expo-location` in here for one enum
+ * would drag a native module into that test and make it undebuggable off-device,
+ * which is why `recordingOptions` lives in `options.ts` instead.
  */
-import * as Location from 'expo-location';
-
 /**
  * Task name registered with TaskManager. Versioned because a stale registration
  * survives an app update: if the payload shape ever changes, bump this rather than
@@ -29,32 +33,3 @@ export const ALT_SMOOTH_N = 5;
 export const ASCENT_HYST_M = 3;
 /** The UI polls SQLite at this rate while focused. */
 export const UI_POLL_MS = 1_000;
-
-/**
- * One recording profile, deliberately. Tiering by battery is out of scope for v1.
- *
- * `deferredUpdates*` is what lets the OS batch fixes and sleep between them, and is
- * the reason the task receives an ARRAY. It is also the single biggest lever on
- * battery over a multi-day trip.
- */
-export function recordingOptions(
-  notificationTitle: string,
-  notificationBody: string,
-): Location.LocationTaskOptions {
-  return {
-    accuracy: Location.Accuracy.High,
-    timeInterval: 3_000,
-    distanceInterval: 10,
-    deferredUpdatesInterval: 15_000,
-    deferredUpdatesDistance: 20,
-
-    // iOS
-    showsBackgroundLocationIndicator: true,
-    activityType: Location.ActivityType.Fitness,
-    // iOS's own auto-pause stops a slow ascent and never resumes it.
-    pausesUpdatesAutomatically: false,
-
-    // Android: the foreground service is what keeps this alive with the screen off.
-    foregroundService: { notificationTitle, notificationBody },
-  };
-}

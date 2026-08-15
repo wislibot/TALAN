@@ -1,0 +1,298 @@
+/**
+ * Track storage. Real tables, one row per point.
+ *
+ * NOT `expo-sqlite/kv-store`. `state/TripContext.tsx` re-serialises its whole array
+ * to a single JSON string on every change, which is right for a log capped at 200
+ * entries and quadratic for a track. At 1 Hz a six-hour hike is ~21,600 points, and
+ * rewriting a growing blob once per second makes the app unusable somewhere in hour
+ * three — on the descent, which is the worst moment it could pick.
+ *
+ * This module is imported from BOTH JS contexts: the React tree and the background
+ * task, which share no memory. Each gets its own connection to the same file, which
+ * is why WAL is not optional here — without it the UI's 1 Hz read and the task's
+ * write collide and one of them fails with `database is locked`.
+ */
+import * as SQLite from 'expo-sqlite';
+
+import { ALT_SMOOTH_N } from './constants';
+import type { RawFix } from './filter';
+import { foldBatch, type FoldState } from './fold';
+
+const DB_NAME = 'talan-tracks.db';
+
+export type SessionStatus = 'recording' | 'paused' | 'saved' | 'discarded';
+
+export interface TrackSession {
+  id: string;
+  started_at: number;
+  ended_at: number | null;
+  status: SessionStatus;
+  reference_track_id: string | null;
+  name: string | null;
+  point_count: number;
+  distance_m: number;
+  ascent_m: number;
+  moving_ms: number;
+  last_lat: number | null;
+  last_lng: number | null;
+  last_alt_m: number | null;
+  last_at: number | null;
+}
+
+export interface TrackPoint {
+  session_id: string;
+  seq: number;
+  at: number;
+  lat: number;
+  lng: number;
+  alt_m: number | null;
+  acc_m: number | null;
+  speed_ms: number | null;
+  moving: number;
+  valid: number;
+}
+
+let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+
+/**
+ * The connection for whichever context asked. Memoised per context, so the task and
+ * the UI each open once rather than per call.
+ */
+export function getDb(): Promise<SQLite.SQLiteDatabase> {
+  if (!dbPromise) {
+    dbPromise = (async () => {
+      const db = await SQLite.openDatabaseAsync(DB_NAME);
+      // WAL lets the UI read while the task writes. foreign_keys is off by default
+      // in SQLite, and without it the ON DELETE CASCADE below is decorative.
+      await db.execAsync('PRAGMA journal_mode = WAL;');
+      await db.execAsync('PRAGMA foreign_keys = ON;');
+      await migrate(db);
+      return db;
+    })();
+  }
+  return dbPromise;
+}
+
+async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
+  await db.execAsync(
+    [
+      `create table if not exists track_sessions (`,
+      `  id                 text primary key,`,
+      `  started_at         integer not null,`,
+      `  ended_at           integer,`,
+      `  status             text not null check (status in ('recording','paused','saved','discarded')),`,
+      `  reference_track_id text,`,
+      `  name               text,`,
+      `  point_count        integer not null default 0,`,
+      `  distance_m         real    not null default 0,`,
+      `  ascent_m           real    not null default 0,`,
+      `  moving_ms          integer not null default 0,`,
+      `  last_lat real, last_lng real, last_alt_m real, last_at integer`,
+      `);`,
+      `create table if not exists track_points (`,
+      `  session_id text    not null references track_sessions(id) on delete cascade,`,
+      `  seq        integer not null,`,
+      `  at         integer not null,`,
+      `  lat        real    not null,`,
+      `  lng        real    not null,`,
+      `  alt_m      real,`,
+      `  acc_m      real,`,
+      `  speed_ms   real,`,
+      `  moving     integer not null default 1,`,
+      `  valid      integer not null default 1,`,
+      `  primary key (session_id, seq)`,
+      `);`,
+      `create index if not exists track_points_session_idx on track_points (session_id, at);`,
+    ].join('\n'),
+  );
+}
+
+export async function createSession(
+  id: string,
+  startedAt: number,
+  referenceTrackId: string | null = null,
+): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    `insert into track_sessions (id, started_at, status, reference_track_id)
+     values (?, ?, 'recording', ?)`,
+    [id, startedAt, referenceTrackId],
+  );
+}
+
+/** The session a crash left behind. `status` surviving a launch IS the recovery signal. */
+export async function getOpenSession(): Promise<TrackSession | null> {
+  const db = await getDb();
+  return db.getFirstAsync<TrackSession>(
+    `select * from track_sessions
+      where status in ('recording','paused')
+      order by started_at desc
+      limit 1`,
+  );
+}
+
+export async function getSessionStats(sessionId: string): Promise<TrackSession | null> {
+  const db = await getDb();
+  return db.getFirstAsync<TrackSession>(`select * from track_sessions where id = ?`, [sessionId]);
+}
+
+/** Points after `afterSeq`, for feeding the live line without re-reading the track. */
+export async function getPointsSince(
+  sessionId: string,
+  afterSeq: number,
+): Promise<TrackPoint[]> {
+  const db = await getDb();
+  return db.getAllAsync<TrackPoint>(
+    `select * from track_points where session_id = ? and seq > ? order by seq`,
+    [sessionId, afterSeq],
+  );
+}
+
+export async function finishSession(
+  sessionId: string,
+  status: Extract<SessionStatus, 'saved' | 'discarded'>,
+  name: string | null = null,
+): Promise<void> {
+  const db = await getDb();
+  // Stats are already on the row — there is nothing to compute at the end, which is
+  // the whole point of accumulating incrementally.
+  await db.runAsync(
+    `update track_sessions set status = ?, ended_at = ?, name = coalesce(?, name) where id = ?`,
+    [status, Date.now(), name, sessionId],
+  );
+}
+
+export async function setSessionStatus(
+  sessionId: string,
+  status: SessionStatus,
+): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(`update track_sessions set status = ? where id = ?`, [status, sessionId]);
+}
+
+export interface AppendResult {
+  accepted: number;
+  dropped: number;
+  distanceAddedM: number;
+  ascentAddedM: number;
+}
+
+/**
+ * Write a batch of fixes and fold them into the session's running totals.
+ *
+ * Called from the background task with `data.locations`, which is an ARRAY — the OS
+ * coalesces fixes once `deferredUpdates*` is set, and code written for a single
+ * object silently drops most of a track while appearing to work.
+ *
+ * Cost per point is one INSERT. Everything else is per BATCH: one read of the
+ * session row, one bounded read of the altitude tail, one compiled statement, one
+ * UPDATE. Nothing here scans the points table, so hour six costs what minute one did.
+ */
+export async function appendPoints(sessionId: string, fixes: RawFix[]): Promise<AppendResult> {
+  const empty: AppendResult = { accepted: 0, dropped: 0, distanceAddedM: 0, ascentAddedM: 0 };
+  if (fixes.length === 0) return empty;
+
+  const db = await getDb();
+  const session = await db.getFirstAsync<TrackSession>(
+    `select * from track_sessions where id = ?`,
+    [sessionId],
+  );
+  if (!session) return empty;
+
+  // Highest seq so far. Served by the primary key index — a lookup, not a scan.
+  const seqRow = await db.getFirstAsync<{ max_seq: number | null }>(
+    `select max(seq) as max_seq from track_points where session_id = ?`,
+    [sessionId],
+  );
+  let seq = (seqRow?.max_seq ?? -1) + 1;
+
+  // The smoothing window has to survive across batches, and the schema deliberately
+  // keeps only the ascent REFERENCE on the session row. Re-read the tail of raw
+  // altitudes rather than adding a column: one bounded indexed read per batch.
+  const tail = await db.getAllAsync<{ alt_m: number | null }>(
+    `select alt_m from track_points
+      where session_id = ? and alt_m is not null
+      order by seq desc limit ?`,
+    [sessionId, ALT_SMOOTH_N - 1],
+  );
+  const altWindow = tail.map((r) => r.alt_m as number).reverse();
+
+  const state: FoldState = {
+    startedAt: session.started_at,
+    anchor:
+      session.last_lat !== null && session.last_lng !== null && session.last_at !== null
+        ? { at: session.last_at, lat: session.last_lat, lng: session.last_lng }
+        : null,
+    ascent: { refM: session.last_alt_m, ascentM: session.ascent_m },
+    altWindow,
+    distanceM: session.distance_m,
+    movingMs: session.moving_ms,
+    pointCount: session.point_count,
+    nextSeq: seq,
+  };
+
+  const { state: next, points: accepted, dropped } = foldBatch(state, fixes);
+
+  if (accepted.length === 0) return { ...empty, dropped };
+
+  // One transaction and one compiled statement for the whole batch. Without the
+  // transaction every INSERT is its own fsync, which is what actually makes bulk
+  // SQLite writes slow.
+  const stmt = await db.prepareAsync(
+    `insert into track_points
+       (session_id, seq, at, lat, lng, alt_m, acc_m, speed_ms, moving, valid)
+     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  try {
+    await db.withTransactionAsync(async () => {
+      for (const p of accepted) {
+        await stmt.executeAsync([
+          sessionId,
+          p.seq,
+          p.at,
+          p.lat,
+          p.lng,
+          p.alt_m,
+          p.acc_m,
+          p.speed_ms,
+          p.moving,
+          p.valid,
+        ]);
+      }
+      const last = accepted[accepted.length - 1];
+      await db.runAsync(
+        `update track_sessions
+            set point_count = ?, distance_m = ?, ascent_m = ?, moving_ms = ?,
+                last_lat = ?, last_lng = ?, last_alt_m = ?, last_at = ?
+          where id = ?`,
+        [
+          next.pointCount,
+          next.distanceM,
+          next.ascent.ascentM,
+          next.movingMs,
+          last.lat,
+          last.lng,
+          next.ascent.refM,
+          last.at,
+          sessionId,
+        ],
+      );
+    });
+  } finally {
+    await stmt.finalizeAsync();
+  }
+
+  return {
+    accepted: accepted.length,
+    dropped,
+    distanceAddedM: next.distanceM - session.distance_m,
+    ascentAddedM: next.ascent.ascentM - session.ascent_m,
+  };
+}
+
+/** Test seam: drops every table so a benchmark starts from nothing. */
+export async function resetAllTracks(): Promise<void> {
+  const db = await getDb();
+  await db.execAsync('drop table if exists track_points; drop table if exists track_sessions;');
+  await migrate(db);
+}

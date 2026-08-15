@@ -21,7 +21,9 @@ import * as Location from 'expo-location';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { recordingOptions, TRACK_TASK } from '@/lib/tracking/constants';
+import { runStorageBenchmark } from '@/lib/tracking/bench';
+import { TRACK_TASK } from '@/lib/tracking/constants';
+import { recordingOptions } from '@/lib/tracking/options';
 import {
   checkNotificationPermission,
   requestNotificationPermission,
@@ -35,6 +37,8 @@ export function TrackServiceProbe() {
   const [running, setRunning] = useState<boolean | null>(null);
   const [note, setNote] = useState('');
   const [notif, setNotif] = useState<string>('?');
+  const [bench, setBench] = useState<string[]>([]);
+  const [benching, setBenching] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -101,6 +105,26 @@ export function TrackServiceProbe() {
     await refresh();
   };
 
+  // CHECKPOINT 1 on-device half. Destructive — wipes every stored track first.
+  const runBench = async () => {
+    setBenching(true);
+    setBench(['running 20,000 points…']);
+    try {
+      const r = await runStorageBenchmark(20_000, 20, (done, of) =>
+        setBench([`${done} / ${of}…`]),
+      );
+      setBench([
+        ...r.marks.map((m) => `after ${m.at}: ${m.msPerThousand.toFixed(0)} ms/1k`),
+        `total ${(r.totalMs / 1000).toFixed(1)}s · ${r.accepted} kept · ${r.dropped} dropped`,
+        `${r.distanceKm.toFixed(1)} km · ${r.ascentM.toFixed(0)} m ascent`,
+        r.flat ? 'FLAT — cost does not grow' : 'DEGRADING — cost grows with table size',
+      ]);
+    } catch (e) {
+      setBench([`failed: ${String(e)}`]);
+    }
+    setBenching(false);
+  };
+
   if (!__DEV__ && process.env.EXPO_PUBLIC_TRACK_PROBE !== '1') return null;
 
   return (
@@ -118,6 +142,21 @@ export function TrackServiceProbe() {
         </Pressable>
       </View>
       {note ? <Text style={styles.note}>{note}</Text> : null}
+
+      <Pressable
+        onPress={runBench}
+        disabled={benching}
+        accessibilityRole="button"
+        style={[styles.btn, benching && styles.btnBusy]}>
+        <Text style={styles.btnText}>
+          {benching ? 'Benchmarking…' : 'Storage benchmark (wipes tracks)'}
+        </Text>
+      </Pressable>
+      {bench.map((line) => (
+        <Text key={line} style={styles.note}>
+          {line}
+        </Text>
+      ))}
     </View>
   );
 }
@@ -146,5 +185,6 @@ const useStyles = makeStyles((c) => ({
     backgroundColor: c.card,
   },
   btnText: { fontFamily: fonts.semibold, fontSize: 14, color: c.tprim },
+  btnBusy: { opacity: 0.5 },
   note: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: c.tmut },
 }));

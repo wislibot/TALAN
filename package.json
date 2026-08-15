@@ -13,7 +13,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "trails": "node ./scripts/prepare-trails.mjs"
+    "trails": "node ./scripts/prepare-trails.mjs",
+    "track:check": "npx --yes esbuild@0.25.0 scripts/track-check.ts --bundle --platform=node --format=esm --external:node:sqlite --outfile=build-output/track-check.mjs && node build-output/track-check.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/manrope": "^0.4.2",
