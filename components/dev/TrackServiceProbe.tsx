@@ -27,6 +27,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { runStorageBenchmark } from '@/lib/tracking/bench';
 import { TRACK_TASK } from '@/lib/tracking/constants';
+import { describeDiagnosis, diagnoseSession } from '@/lib/tracking/diagnose';
 import {
   createSession,
   finishSession,
@@ -50,6 +51,7 @@ export function TrackServiceProbe() {
   const [session, setSession] = useState<TrackSession | null>(null);
   const [note, setNote] = useState('');
   const [bench, setBench] = useState<string[]>([]);
+  const [diag, setDiag] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -136,6 +138,25 @@ export function TrackServiceProbe() {
     }
   };
 
+  // Turns "points landed" into evidence about continuity, batching and accuracy —
+  // the things the field-test matrix actually asks about.
+  const analyse = async () => {
+    setBusy(true);
+    try {
+      const target = (await getOpenSession()) ?? (await getLatestSession());
+      if (!target) {
+        setDiag(['no session to analyse']);
+        return;
+      }
+      const d = await diagnoseSession(target.id);
+      setDiag(d ? [target.id, ...describeDiagnosis(d)] : [`${target.id}: no points`]);
+    } catch (e) {
+      setDiag([`failed: ${String(e)}`]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   // CHECKPOINT 1, device half. Destructive — wipes every stored track first.
   const runBench = async () => {
     setBusy(true);
@@ -204,6 +225,19 @@ export function TrackServiceProbe() {
       </View>
 
       {note ? <Text style={styles.note}>{note}</Text> : null}
+
+      <Pressable
+        onPress={analyse}
+        disabled={busy}
+        accessibilityRole="button"
+        style={[styles.btn, busy && styles.btnBusy]}>
+        <Text style={styles.btnText}>Analyse last session</Text>
+      </Pressable>
+      {diag.map((line) => (
+        <Text key={line} style={styles.note}>
+          {line}
+        </Text>
+      ))}
 
       <Pressable
         onPress={runBench}
