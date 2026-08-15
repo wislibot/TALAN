@@ -131,6 +131,14 @@ export async function getOpenSession(): Promise<TrackSession | null> {
   );
 }
 
+/** Most recent session of any status — what the probe shows after a walk. */
+export async function getLatestSession(): Promise<TrackSession | null> {
+  const db = await getDb();
+  return db.getFirstAsync<TrackSession>(
+    `select * from track_sessions order by started_at desc limit 1`,
+  );
+}
+
 export async function getSessionStats(sessionId: string): Promise<TrackSession | null> {
   const db = await getDb();
   return db.getFirstAsync<TrackSession>(`select * from track_sessions where id = ?`, [sessionId]);
