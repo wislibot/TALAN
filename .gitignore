@@ -48,3 +48,6 @@ app-example
 # generated native folders
 /ios
 /android
+
+# Local build artefacts (APKs). Kept in-project rather than on the system drive.
+build-output/

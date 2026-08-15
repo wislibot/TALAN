@@ -22,6 +22,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { recordingOptions, TRACK_TASK } from '@/lib/tracking/constants';
+import {
+  checkNotificationPermission,
+  requestNotificationPermission,
+} from '@/lib/tracking/notifications';
 import { makeStyles } from '@/state/ThemeContext';
 import { radius, tint } from '@/theme/tokens';
 import { fonts } from '@/theme/typography';
@@ -30,9 +34,11 @@ export function TrackServiceProbe() {
   const styles = useStyles();
   const [running, setRunning] = useState<boolean | null>(null);
   const [note, setNote] = useState('');
+  const [notif, setNotif] = useState<string>('?');
 
   const refresh = useCallback(async () => {
     try {
+      setNotif(await checkNotificationPermission());
       setRunning(await Location.hasStartedLocationUpdatesAsync(TRACK_TASK));
     } catch (e) {
       setRunning(null);
@@ -57,6 +63,17 @@ export function TrackServiceProbe() {
     if (!bg.granted) {
       setNote(`background: ${bg.status} — the service will not survive a lock`);
     }
+
+    // Without this the service still starts and still tracks, but its notification
+    // is silently suppressed — the exact failure this probe exists to catch.
+    const notif = await requestNotificationPermission();
+    if (notif !== 'granted' && notif !== 'not-required') {
+      setNote(
+        `notifications: ${notif} — recording will run with no visible notification` +
+          (notif === 'blocked' ? '; enable it in system settings' : ''),
+      );
+    }
+
     try {
       await Location.startLocationUpdatesAsync(
         TRACK_TASK,
@@ -90,7 +107,7 @@ export function TrackServiceProbe() {
     <View style={styles.wrap}>
       <Text style={styles.head}>DEV · background location probe</Text>
       <Text style={styles.state}>
-        task {running === null ? 'unknown' : running ? 'RUNNING' : 'stopped'}
+        task {running === null ? 'unknown' : running ? 'RUNNING' : 'stopped'} · notifications {notif}
       </Text>
       <View style={styles.row}>
         <Pressable onPress={start} style={styles.btn} accessibilityRole="button">
