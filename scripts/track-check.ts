@@ -18,6 +18,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { ASCENT_HYST_M, MIN_MOVE_M, WARMUP_MS } from '../lib/tracking/constants';
 import type { RawFix } from '../lib/tracking/filter';
 import { foldBatch, type FoldState } from '../lib/tracking/fold';
+import { ADDED_COLUMNS, CREATE_SQL } from '../lib/tracking/schema';
 import { haversineM } from '../lib/tracking/stats';
 
 const START = 1_700_000_000_000;
@@ -245,28 +246,58 @@ console.log('\nFold cost — 20,000 points in realistic batches');
   );
 }
 
+// -------------------------------------------------------------- schema/migration
+console.log('\nSchema');
+{
+  // CREATE_SQL must be valid SQL. A syntax error here is a crash on first launch,
+  // and nothing else in this file would catch it.
+  const fresh = new DatabaseSync(':memory:');
+  fresh.exec(CREATE_SQL);
+  const cols = (fresh.prepare('pragma table_info(track_sessions)').all() as { name: string }[]).map(
+    (c) => c.name,
+  );
+  check(
+    'CREATE_SQL is valid and carries every added column',
+    ADDED_COLUMNS.every((a) => cols.includes(a.column)),
+    'track_sessions has ' + cols.length + ' columns incl. ' +
+      ADDED_COLUMNS.map((a) => a.column).join(', '),
+  );
+  fresh.close();
+
+  // The upgrade path. `create table if not exists` does nothing to a table that
+  // already exists, so a database already on a phone must gain the column by
+  // ALTER or every write to it throws — which is exactly what shipped once.
+  const old = new DatabaseSync(':memory:');
+  old.exec('create table track_sessions (id text primary key, started_at integer not null, status text not null, point_count integer not null default 0)');
+  let added = 0;
+  for (const a of ADDED_COLUMNS) {
+    const have = (old.prepare('pragma table_info(' + a.table + ')').all() as { name: string }[]).map(
+      (c) => c.name,
+    );
+    if (!have.includes(a.column)) {
+      old.exec(a.ddl);
+      added += 1;
+    }
+  }
+  const after = (old.prepare('pragma table_info(track_sessions)').all() as { name: string }[]).map(
+    (c) => c.name,
+  );
+  check(
+    'a database predating the column gains it by migration',
+    ADDED_COLUMNS.every((a) => after.includes(a.column)),
+    added + ' column(s) added; now: ' + after.join(', '),
+  );
+  old.close();
+}
+
 // ---------------------------------------------------------------- insert cost
 console.log('\nInsert cost — same schema and statement as db.ts, via node:sqlite');
 {
   const db = new DatabaseSync(':memory:');
-  db.exec(`
-    create table track_sessions (
-      id text primary key, started_at integer not null, ended_at integer,
-      status text not null check (status in ('recording','paused','saved','discarded')),
-      reference_track_id text, name text,
-      point_count integer not null default 0, distance_m real not null default 0,
-      ascent_m real not null default 0, moving_ms integer not null default 0,
-      last_lat real, last_lng real, last_alt_m real, last_at integer
-    );
-    create table track_points (
-      session_id text not null references track_sessions(id) on delete cascade,
-      seq integer not null, at integer not null, lat real not null, lng real not null,
-      alt_m real, acc_m real, speed_ms real,
-      moving integer not null default 1, valid integer not null default 1,
-      primary key (session_id, seq)
-    );
-    create index track_points_session_idx on track_points (session_id, at);
-  `);
+  // The REAL schema, not a copy of it. A duplicated schema in a test is the setup
+  // where the copy drifts and the test keeps passing against something the app has
+  // never had.
+  db.exec(CREATE_SQL);
   db.exec(`insert into track_sessions (id, started_at, status) values ('s', ${START}, 'recording')`);
 
   const ins = db.prepare(

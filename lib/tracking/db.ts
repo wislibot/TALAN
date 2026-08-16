@@ -17,6 +17,7 @@ import * as SQLite from 'expo-sqlite';
 import { ALT_SMOOTH_N } from './constants';
 import type { RawFix } from './filter';
 import { foldBatch, type FoldState } from './fold';
+import { ADDED_COLUMNS, CREATE_SQL } from './schema';
 
 const DB_NAME = 'talan-tracks.db';
 
@@ -83,37 +84,17 @@ export function getDb(): Promise<SQLite.SQLiteDatabase> {
 }
 
 async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
-  await db.execAsync(
-    [
-      `create table if not exists track_sessions (`,
-      `  id                 text primary key,`,
-      `  started_at         integer not null,`,
-      `  ended_at           integer,`,
-      `  status             text not null check (status in ('recording','paused','saved','discarded')),`,
-      `  reference_track_id text,`,
-      `  name               text,`,
-      `  point_count        integer not null default 0,`,
-      `  distance_m         real    not null default 0,`,
-      `  ascent_m           real    not null default 0,`,
-      `  moving_ms          integer not null default 0,`,
-      `  last_lat real, last_lng real, last_alt_m real, last_at integer`,
-      `);`,
-      `create table if not exists track_points (`,
-      `  session_id text    not null references track_sessions(id) on delete cascade,`,
-      `  seq        integer not null,`,
-      `  at         integer not null,`,
-      `  lat        real    not null,`,
-      `  lng        real    not null,`,
-      `  alt_m      real,`,
-      `  acc_m      real,`,
-      `  speed_ms   real,`,
-      `  moving     integer not null default 1,`,
-      `  valid      integer not null default 1,`,
-      `  primary key (session_id, seq)`,
-      `);`,
-      `create index if not exists track_points_session_idx on track_points (session_id, at);`,
-    ].join('\n'),
-  );
+  await db.execAsync(CREATE_SQL);
+
+  // Applied only where absent — see ADDED_COLUMNS for why a create-table alone is
+  // not enough once a database exists on someone's phone.
+  const cols = await db.getAllAsync<{ name: string }>(`pragma table_info(track_sessions)`);
+  const present = new Set(cols.map((c) => c.name));
+  for (const add of ADDED_COLUMNS) {
+    if (add.table === 'track_sessions' && !present.has(add.column)) {
+      await db.execAsync(add.ddl);
+    }
+  }
 }
 
 export async function createSession(
