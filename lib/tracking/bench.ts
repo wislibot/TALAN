@@ -9,9 +9,17 @@
  *
  * Dev/checkpoint builds only — reached through the probe in Profile.
  */
-import { appendPoints, createSession, getSessionStats, resetAllTracks } from './db';
+import * as Location from 'expo-location';
+
+import { TRACK_TASK, WARMUP_MS } from './constants';
+import {
+  appendPoints,
+  createSession,
+  finishSession,
+  getSessionStats,
+  resetAllTracks,
+} from './db';
 import type { RawFix } from './filter';
-import { WARMUP_MS } from './constants';
 
 const LAT0 = 23.47;
 const LNG0 = 120.957;
@@ -37,12 +45,24 @@ export interface BenchResult {
  *
  * Destructive: drops every track first, so the measurement is not polluted by an
  * earlier run. Never call it on a device holding a track anyone cares about.
+ *
+ * Refuses to run while the location service is live, and discards its own session
+ * afterwards. Both are scar tissue. The first version did neither, and on a phone
+ * the result was genuinely misleading: the service was still recording, the
+ * benchmark's session was the only one open, so real GPS fixes were appended into
+ * a synthetic dataset. Its fabricated timestamps run 16.7 simulated hours into the
+ * future, so the real fixes landed with SMALLER `at` values than rows before them —
+ * `at` stopped being monotonic in `seq`, and every gap statistic computed from it
+ * was nonsense. It read as "service stalled" when nothing had stalled.
  */
 export async function runStorageBenchmark(
   total = 20_000,
   batchSize = 20,
   onProgress?: (done: number, of: number) => void,
 ): Promise<BenchResult> {
+  if (await Location.hasStartedLocationUpdatesAsync(TRACK_TASK)) {
+    throw new Error('stop the recording first — a live service would write into this run');
+  }
   await resetAllTracks();
 
   const startedAt = Date.now();
@@ -86,6 +106,10 @@ export async function runStorageBenchmark(
 
   const totalMs = Date.now() - t0;
   const stats = await getSessionStats(sessionId);
+
+  // Close it as discarded so nothing downstream mistakes 20,000 fabricated fixes
+  // for a walk, and so a service started later cannot adopt it.
+  await finishSession(sessionId, 'discarded');
 
   const first = marks[0]?.msPerThousand ?? 0;
   const last = marks[marks.length - 1]?.msPerThousand ?? 0;

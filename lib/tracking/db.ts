@@ -135,7 +135,9 @@ export async function getOpenSession(): Promise<TrackSession | null> {
 export async function getLatestSession(): Promise<TrackSession | null> {
   const db = await getDb();
   return db.getFirstAsync<TrackSession>(
-    `select * from track_sessions order by started_at desc limit 1`,
+    `select * from track_sessions
+      where status != 'discarded'
+      order by started_at desc limit 1`,
   );
 }
 
@@ -201,59 +203,65 @@ export async function appendPoints(sessionId: string, fixes: RawFix[]): Promise<
   if (fixes.length === 0) return empty;
 
   const db = await getDb();
-  const session = await db.getFirstAsync<TrackSession>(
-    `select * from track_sessions where id = ?`,
-    [sessionId],
-  );
-  if (!session) return empty;
+  let result = empty;
 
-  // Highest seq so far. Served by the primary key index — a lookup, not a scan.
-  const seqRow = await db.getFirstAsync<{ max_seq: number | null }>(
-    `select max(seq) as max_seq from track_points where session_id = ?`,
-    [sessionId],
-  );
-  let seq = (seqRow?.max_seq ?? -1) + 1;
-
-  // The smoothing window has to survive across batches, and the schema deliberately
-  // keeps only the ascent REFERENCE on the session row. Re-read the tail of raw
-  // altitudes rather than adding a column: one bounded indexed read per batch.
-  const tail = await db.getAllAsync<{ alt_m: number | null }>(
-    `select alt_m from track_points
-      where session_id = ? and alt_m is not null
-      order by seq desc limit ?`,
-    [sessionId, ALT_SMOOTH_N - 1],
-  );
-  const altWindow = tail.map((r) => r.alt_m as number).reverse();
-
-  const state: FoldState = {
-    startedAt: session.started_at,
-    anchor:
-      session.last_lat !== null && session.last_lng !== null && session.last_at !== null
-        ? { at: session.last_at, lat: session.last_lat, lng: session.last_lng }
-        : null,
-    ascent: { refM: session.last_alt_m, ascentM: session.ascent_m },
-    altWindow,
-    distanceM: session.distance_m,
-    movingMs: session.moving_ms,
-    pointCount: session.point_count,
-    nextSeq: seq,
-  };
-
-  const { state: next, points: accepted, dropped } = foldBatch(state, fixes);
-
-  if (accepted.length === 0) return { ...empty, dropped };
-
-  // One transaction and one compiled statement for the whole batch. Without the
-  // transaction every INSERT is its own fsync, which is what actually makes bulk
-  // SQLite writes slow.
   const stmt = await db.prepareAsync(
     `insert into track_points
        (session_id, seq, at, lat, lng, alt_m, acc_m, speed_ms, moving, valid)
      values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
+
   try {
+    // EVERYTHING is inside the transaction, reads included. Reading `max(seq)` and
+    // the session row outside it is a read-modify-write race: two writers can pick
+    // the same seq (one batch then dies on the primary key) or both add to the same
+    // `point_count` (one increment silently lost). That is not hypothetical — it
+    // showed up on a phone as a session row claiming 18,600 points over a table
+    // holding 18,588. Production has a single writer today, but "today" is not a
+    // guarantee worth betting a recorded hike on.
     await db.withTransactionAsync(async () => {
-      for (const p of accepted) {
+      const session = await db.getFirstAsync<TrackSession>(
+        `select * from track_sessions where id = ?`,
+        [sessionId],
+      );
+      if (!session) return;
+
+      const seqRow = await db.getFirstAsync<{ max_seq: number | null }>(
+        `select max(seq) as max_seq from track_points where session_id = ?`,
+        [sessionId],
+      );
+
+      // The smoothing window has to survive across batches, and the schema keeps
+      // only the ascent REFERENCE on the session row. Re-read the tail of raw
+      // altitudes rather than adding a column: one bounded indexed read per batch.
+      const tail = await db.getAllAsync<{ alt_m: number | null }>(
+        `select alt_m from track_points
+          where session_id = ? and alt_m is not null
+          order by seq desc limit ?`,
+        [sessionId, ALT_SMOOTH_N - 1],
+      );
+
+      const state: FoldState = {
+        startedAt: session.started_at,
+        anchor:
+          session.last_lat !== null && session.last_lng !== null && session.last_at !== null
+            ? { at: session.last_at, lat: session.last_lat, lng: session.last_lng }
+            : null,
+        ascent: { refM: session.last_alt_m, ascentM: session.ascent_m },
+        altWindow: tail.map((r) => r.alt_m as number).reverse(),
+        distanceM: session.distance_m,
+        movingMs: session.moving_ms,
+        pointCount: session.point_count,
+        nextSeq: (seqRow?.max_seq ?? -1) + 1,
+      };
+
+      const { state: next, points, dropped } = foldBatch(state, fixes);
+      if (points.length === 0) {
+        result = { ...empty, dropped };
+        return;
+      }
+
+      for (const p of points) {
         await stmt.executeAsync([
           sessionId,
           p.seq,
@@ -267,7 +275,8 @@ export async function appendPoints(sessionId: string, fixes: RawFix[]): Promise<
           p.valid,
         ]);
       }
-      const last = accepted[accepted.length - 1];
+
+      const last = points[points.length - 1];
       await db.runAsync(
         `update track_sessions
             set point_count = ?, distance_m = ?, ascent_m = ?, moving_ms = ?,
@@ -285,17 +294,19 @@ export async function appendPoints(sessionId: string, fixes: RawFix[]): Promise<
           sessionId,
         ],
       );
+
+      result = {
+        accepted: points.length,
+        dropped,
+        distanceAddedM: next.distanceM - session.distance_m,
+        ascentAddedM: next.ascent.ascentM - session.ascent_m,
+      };
     });
   } finally {
     await stmt.finalizeAsync();
   }
 
-  return {
-    accepted: accepted.length,
-    dropped,
-    distanceAddedM: next.distanceM - session.distance_m,
-    ascentAddedM: next.ascent.ascentM - session.ascent_m,
-  };
+  return result;
 }
 
 /** Test seam: drops every table so a benchmark starts from nothing. */
