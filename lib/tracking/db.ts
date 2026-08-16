@@ -37,6 +37,15 @@ export interface TrackSession {
   last_lng: number | null;
   last_alt_m: number | null;
   last_at: number | null;
+  /**
+   * When the task last delivered a batch, whether or not anything survived the gate.
+   *
+   * Without this, a resting hiker and a killed service look identical on disk: the
+   * jitter gate drops every fix from a phone that is not moving, and dropped points
+   * are never written. A 40-minute lunch stop and a 40-minute crash both read as a
+   * 40-minute hole. This is the only thing that separates them.
+   */
+  last_batch_at: number | null;
 }
 
 export interface TrackPoint {
@@ -256,6 +265,16 @@ export async function appendPoints(sessionId: string, fixes: RawFix[]): Promise<
       };
 
       const { state: next, points, dropped } = foldBatch(state, fixes);
+
+      // Stamp liveness first and unconditionally. A batch where every fix was
+      // dropped still proves the service is alive, and that is exactly the case
+      // where nothing else would be written.
+      const batchAt = fixes[fixes.length - 1]?.at ?? Date.now();
+      await db.runAsync(`update track_sessions set last_batch_at = ? where id = ?`, [
+        batchAt,
+        sessionId,
+      ]);
+
       if (points.length === 0) {
         result = { ...empty, dropped };
         return;

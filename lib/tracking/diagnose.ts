@@ -21,8 +21,23 @@ export interface SessionDiagnosis {
   maxGapMs: number;
   /** When the largest gap started — the screen-lock suspect. */
   maxGapAtMs: number | null;
-  /** Gaps beyond a minute. On a walk these mean the service stopped feeding us. */
+  /**
+   * Gaps beyond a minute.
+   *
+   * These are NOT proof the service stalled, and an earlier version of this file
+   * said they were. A phone that is not moving produces no points at all — the
+   * jitter gate drops every fix below 4 m from the anchor, and dropped fixes are
+   * never written. A lunch stop and a killed service leave the identical hole.
+   * `heartbeatAfterMaxGap` is what tells them apart.
+   */
   longGaps: number;
+  /**
+   * True when the task delivered a batch AFTER the largest gap began — so the
+   * service was alive through it and the hiker was simply still.
+   *
+   * Null when the session predates the heartbeat column, i.e. unknowable.
+   */
+  heartbeatAfterMaxGap: boolean | null;
   medianAccM: number | null;
   invalidPct: number;
   stillPct: number;
@@ -38,6 +53,10 @@ function median(sorted: number[]): number {
 
 export async function diagnoseSession(sessionId: string): Promise<SessionDiagnosis | null> {
   const db = await getDb();
+  const session = await db.getFirstAsync<{ last_batch_at: number | null }>(
+    `select last_batch_at from track_sessions where id = ?`,
+    [sessionId],
+  );
   const rows = await db.getAllAsync<{
     at: number;
     acc_m: number | null;
@@ -72,6 +91,10 @@ export async function diagnoseSession(sessionId: string): Promise<SessionDiagnos
     maxGapMs: maxGap,
     maxGapAtMs: maxGapAt,
     longGaps,
+    heartbeatAfterMaxGap:
+      session?.last_batch_at == null || maxGapAt === null
+        ? null
+        : session.last_batch_at > maxGapAt,
     medianAccM: accs.length ? median([...accs].sort((a, b) => a - b)) : null,
     invalidPct: (rows.filter((r) => r.valid === 0).length / rows.length) * 100,
     stillPct: (rows.filter((r) => r.moving === 0).length / rows.length) * 100,
@@ -87,7 +110,11 @@ export function describeDiagnosis(d: SessionDiagnosis): string[] {
       (d.maxGapAtMs ? ` at ${new Date(d.maxGapAtMs).toLocaleTimeString()}` : ''),
     d.longGaps === 0
       ? 'no gap over 60s — continuous'
-      : `${d.longGaps} gap(s) over 60s — service stalled`,
+      : d.heartbeatAfterMaxGap === true
+        ? `${d.longGaps} gap(s) over 60s — service stayed alive, so you were still`
+        : d.heartbeatAfterMaxGap === false
+          ? `${d.longGaps} gap(s) over 60s — no batch after the gap, service stalled`
+          : `${d.longGaps} gap(s) over 60s — cause unknown (still vs stalled)`,
     `accuracy median ${d.medianAccM === null ? '?' : `${d.medianAccM.toFixed(0)}m`} · ` +
       `${d.invalidPct.toFixed(0)}% unusable · ${d.stillPct.toFixed(0)}% standing still`,
   ];
