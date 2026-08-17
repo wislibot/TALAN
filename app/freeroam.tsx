@@ -70,6 +70,9 @@ export default function FreeroamScreen() {
   const recording = rec.state.phase === 'recording';
   const paused = rec.state.phase === 'paused';
   const live = recording || paused;
+  // A session the app was killed during. Start must NOT be offered here, or pressing
+  // it opens a second session alongside one that is still open.
+  const recovering = rec.state.phase === 'recovering';
 
   /**
    * One GPS consumer at a time. Once the background task is running it feeds both the
@@ -114,7 +117,7 @@ export default function FreeroamScreen() {
   };
 
   // Hoisted because the peek height has to account for it, not just render it.
-  const showHint = !!permission?.granted && !position && !live;
+  const showHint = !!permission?.granted && !position && !live && !recovering;
 
   const onLayout = (e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height);
 
@@ -167,7 +170,11 @@ export default function FreeroamScreen() {
         state={sheetState}
         onChange={setSheetState}
         height={height}
-        peekVisible={(live ? PEEK_LIVE : PEEK_IDLE) + (showHint ? PEEK_HINT : 0)}
+        peekVisible={
+          (live ? PEEK_LIVE : PEEK_IDLE) +
+          (showHint ? PEEK_HINT : 0) +
+          (recovering ? PEEK_HINT : 0)
+        }
         grabberLabel={s.record.title}>
         <View style={styles.sheetBody}>
           {!permission?.granted && !live ? (
@@ -186,7 +193,28 @@ export default function FreeroamScreen() {
           ) : null}
 
           <View style={[styles.controls, { paddingBottom: insets.bottom + 16 }]}>
-            {!live ? (
+            {recovering ? (
+              // Phase 5 gives this its own sheet with the age and distance spelled
+              // out. Inline for now, because the alternative is showing Start and
+              // silently orphaning the unfinished track.
+              <>
+                <Text style={styles.hint}>{s.record.recoverTitle}</Text>
+                <View style={styles.controlRow}>
+                  <Pressable
+                    onPress={() => void rec.resumeRecovered()}
+                    accessibilityRole="button"
+                    style={styles.secondary}>
+                    <Text style={styles.secondaryText}>{s.record.recoverResume}</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => void rec.closeRecovered(true)}
+                    accessibilityRole="button"
+                    style={styles.secondary}>
+                    <Text style={styles.secondaryText}>{s.record.recoverSave}</Text>
+                  </Pressable>
+                </View>
+              </>
+            ) : !live ? (
               <Pressable
                 onPress={permission?.granted ? onStart : () => void requestPermission()}
                 accessibilityRole="button"

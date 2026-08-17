@@ -91,17 +91,43 @@ export function useTrackRecorder(copy: RecorderCopy): TrackRecorder {
   // between ticks is picked up without re-arming the interval.
   const activeId = useRef<string | null>(null);
 
-  // A session with `status` still open at launch means the app was killed
-  // mid-recording — Expo's docs are explicit that background location stops on
-  // termination and Android will not restart it. That row IS the recovery signal;
-  // nothing else needs to be persisted to detect it.
+  /**
+   * Adopt whatever session is already open, and decide which kind of "already open"
+   * it is.
+   *
+   * An open row alone is ambiguous. It means either the screen was left and came
+   * back — the service is still running and the track is still growing — or the app
+   * was killed mid-recording, which Expo's docs say stops background location with
+   * no restart. `hasStartedLocationUpdatesAsync` separates them, and they need
+   * opposite handling: the first should resume silently, because asking "recover
+   * this?" about a recording that never stopped is nonsense; the second must ask,
+   * because the user has to choose what happens to a track with a hole in it.
+   *
+   * Without this the screen showed Start again on return, and pressing it opened a
+   * SECOND session while the first stayed open forever.
+   */
   useEffect(() => {
     let cancelled = false;
     (async () => {
       const open = await getOpenSession().catch(() => null);
       if (cancelled || !open) return;
-      setState({ phase: 'recovering', session: open });
+
+      const serviceAlive = await Location.hasStartedLocationUpdatesAsync(TRACK_TASK).catch(
+        () => false,
+      );
+      if (cancelled) return;
+
       setStats(open);
+      if (serviceAlive) {
+        activeId.current = open.id;
+        setState(
+          open.status === 'paused'
+            ? { phase: 'paused', sessionId: open.id }
+            : { phase: 'recording', sessionId: open.id },
+        );
+      } else {
+        setState({ phase: 'recovering', session: open });
+      }
     })();
     return () => {
       cancelled = true;
