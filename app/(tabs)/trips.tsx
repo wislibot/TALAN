@@ -65,6 +65,13 @@ export default function TripsScreen() {
         </View>
       </View>
 
+      {/* Recording lives here rather than in the tab bar, and that is a decision the
+          codebase already made once: ActiveTripDashboard was moved into this tab
+          because a live-tracking screen as a standalone route stranded people with no
+          tab bar and no back stack (see its header). Trips is where "what is
+          happening now" belongs, and a recording is exactly that. */}
+      <RecordEntry />
+
       {shown.length === 0 ? (
         <EmptyState segment={segment} />
       ) : (
@@ -125,6 +132,35 @@ function TripRow({ trip }: { trip: SavedTrip }) {
   );
 }
 
+/**
+ * The way into recording, above the list so it is reachable whatever is in it.
+ *
+ * Not a tab: the bar is already at five items and its own comment records that the
+ * labels are near their limit at that width, so a sixth would clip — worse in
+ * Chinese. Not a Home FAB either: that slot is taken by Plan.
+ */
+function RecordEntry() {
+  const s = useStrings();
+  const c = useColors();
+  const styles = useStyles();
+  return (
+    <Pressable
+      onPress={() => router.push('/freeroam')}
+      accessibilityRole="button"
+      accessibilityLabel={`${s.record.entryTitle}. ${s.record.entryBody}`}
+      style={styles.recordCard}>
+      <View style={styles.recordIcon}>
+        <View style={styles.recordDot} />
+      </View>
+      <View style={styles.recordText}>
+        <Text style={styles.recordTitle}>{s.record.entryTitle}</Text>
+        <Text style={styles.recordBody}>{s.record.entryBody}</Text>
+      </View>
+      <Icon name="chevronRight" size={16} color={c.tmut} />
+    </Pressable>
+  );
+}
+
 function EmptyState({ segment }: { segment: Segment }) {
   const s = useStrings();
   const c = useColors();
@@ -139,10 +175,20 @@ function EmptyState({ segment }: { segment: Segment }) {
       <Text style={styles.emptyTitle}>{upcoming ? s.trips.emptyTitle : s.trips.emptyPastTitle}</Text>
       <Text style={styles.emptyBody}>{upcoming ? s.trips.emptyBody : s.trips.emptyPastBody}</Text>
       {upcoming ? (
-        <Pressable onPress={() => router.push('/choosing')} accessibilityRole="button" style={styles.cta}>
-          <Icon name="plus" size={17} color={c.accInk} />
-          <Text style={styles.ctaText}>{s.trips.plan}</Text>
-        </Pressable>
+        <>
+          <Pressable onPress={() => router.push('/choosing')} accessibilityRole="button" style={styles.cta}>
+            <Icon name="plus" size={17} color={c.accInk} />
+            <Text style={styles.ctaText}>{s.trips.plan}</Text>
+          </Pressable>
+          {/* Planning is not the only way out of an empty list. */}
+          <Text style={styles.emptyOr}>{s.common.or}</Text>
+          <Pressable
+            onPress={() => router.push('/freeroam')}
+            accessibilityRole="button"
+            style={styles.ctaGhost}>
+            <Text style={styles.ctaGhostText}>{s.record.entryTitle}</Text>
+          </Pressable>
+        </>
       ) : null}
     </View>
   );
@@ -161,6 +207,46 @@ function describeCountdown(startDate: string, s: ReturnType<typeof useStrings>):
 }
 
 const useStyles = makeStyles((c) => ({
+  recordCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginHorizontal: 20,
+    marginBottom: 14,
+    padding: 14,
+    borderRadius: radius.lg,
+    backgroundColor: c.card,
+    borderWidth: 1,
+    borderColor: c.line,
+  },
+  recordIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: tint(c.danger, 0.14),
+  },
+  // A filled dot, because that is what "record" looks like everywhere.
+  recordDot: { width: 14, height: 14, borderRadius: 7, backgroundColor: c.danger },
+  recordText: { flex: 1, gap: 2 },
+  recordTitle: { ...type.bodySemibold, color: c.tprim },
+  recordBody: { ...type.caption, color: c.tsec },
+
+  emptyOr: { ...type.caption, color: c.tmut, marginTop: 10 },
+  ctaGhost: {
+    marginTop: 8,
+    height: 44,
+    paddingHorizontal: 20,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: c.line,
+    backgroundColor: c.card,
+  },
+  ctaGhostText: { ...type.labelSemibold, color: c.tprim },
+
   screen: { flex: 1, backgroundColor: c.bg },
   header: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14, gap: 4 },
   title: { ...type.display, color: c.tprim },

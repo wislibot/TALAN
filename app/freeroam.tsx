@@ -1,0 +1,282 @@
+/**
+ * The record screen — map and numbers on screen together.
+ *
+ * A root Stack route rather than a tab, reached from Trips. Two consequences are
+ * deliberate. The map gets the whole screen with no tab bar over it, and leaving is
+ * an explicit down-arrow rather than a back gesture: `gestureEnabled: false` is set
+ * on the route in `app/_layout.tsx`, because an accidental edge swipe must never be
+ * able to dismiss a running recording.
+ *
+ * Map AND stats, never one or the other. Strava rebuilt its record screen in 2025
+ * specifically because forcing that switch was its top complaint, and a hiker
+ * checking distance at a junction should not have to give up the map to do it.
+ *
+ * The sheet ships two heights for now. `full` was specced to hold settings —
+ * auto-pause, audio cues, power profiles, 留守人 — and every one of those is out of
+ * scope for this build, so there is nothing behind that snap. `DraggableSheet` still
+ * takes three states, so the tier drops in later without rework.
+ */
+import { Camera, Map as MapLibreMap, UserLocation } from '@maplibre/maplibre-react-native';
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Icon } from '@/components/Icon';
+import { Attribution, TerrainLayer, useUserLocation } from '@/components/map';
+import { GpsHalo } from '@/components/record/GpsHalo';
+import { LiveTrackLayer } from '@/components/record/LiveTrackLayer';
+import { PrimaryStat, StatGrid, formatDistance } from '@/components/record/RecordStats';
+import { HoldButton } from '@/components/trip/HoldButton';
+import { DraggableSheet, type SheetState } from '@/components/ui/DraggableSheet';
+import { useToast } from '@/components/ui/Toast';
+import { useStrings } from '@/i18n';
+import { useMapStyle } from '@/hooks/use-map-style';
+import { useTrackRecorder } from '@/lib/tracking/useTrackRecorder';
+import { makeStyles, useColors, useTheme } from '@/state/ThemeContext';
+import { radius, tint } from '@/theme/tokens';
+import { type } from '@/theme/typography';
+
+/**
+ * Peek heights, measured against what has to fit rather than guessed.
+ *
+ * grabber 28 + primary stat 42 + its label 16 + gap 12 + control row 56 + padding 16,
+ * plus the bottom inset. The first version used the sheet's 112pt default and clipped
+ * the Start button clean off the bottom of the screen.
+ */
+const PEEK_IDLE = 196;
+/** Recording puts pause and finish in a row, so it needs no more height than idle. */
+const PEEK_LIVE = 196;
+/** An optional line ("Finding you…") must not push the control toward the edge. */
+const PEEK_HINT = 30;
+
+export default function FreeroamScreen() {
+  const insets = useSafeAreaInsets();
+  const c = useColors();
+  const styles = useStyles();
+  const s = useStrings();
+  const toast = useToast();
+  const mapStyle = useMapStyle();
+  const { scheme, terrain } = useTheme();
+
+  const [height, setHeight] = useState(0);
+  const [sheetState, setSheetState] = useState<SheetState>('peek');
+
+  const rec = useTrackRecorder({
+    notificationTitle: s.record.notificationTitle,
+    notificationBody: s.record.notificationBody,
+  });
+
+  const recording = rec.state.phase === 'recording';
+  const paused = rec.state.phase === 'paused';
+  const live = recording || paused;
+
+  /**
+   * One GPS consumer at a time. Once the background task is running it feeds both the
+   * stored track and the puck, so the foreground watch is redundant — and two
+   * consumers is double the drain for the same fixes on a multi-day trip.
+   */
+  const { position, accuracyMeters, permission, requestPermission } = useUserLocation({
+    request: false,
+    enabled: !live,
+  });
+
+  // Elapsed is wall-clock and the session row does not store it, so it ticks here.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!live) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [live]);
+
+  const startedAt = rec.stats?.started_at ?? null;
+  const elapsedMs = startedAt ? Math.max(0, (rec.stats?.ended_at ?? now) - startedAt) : 0;
+
+  // Follow while recording; free once finished so the summary can be panned around.
+  const lastFix = rec.stats?.last_lat != null && rec.stats?.last_lng != null
+    ? ([rec.stats.last_lng, rec.stats.last_lat] as [number, number])
+    : position;
+
+  const onStart = async () => {
+    const outcome = await rec.start();
+    if (!outcome.ok) {
+      toast(s.record.noPermission);
+      return;
+    }
+    if (outcome.screenOnOnly) toast(s.record.screenOnBody);
+    else if (outcome.silent) toast(s.record.notificationTitle);
+  };
+
+  const onFinish = async () => {
+    const id = await rec.finish();
+    if (id) toast(s.record.savedToast);
+    setSheetState('half');
+  };
+
+  // Hoisted because the peek height has to account for it, not just render it.
+  const showHint = !!permission?.granted && !position && !live;
+
+  const onLayout = (e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height);
+
+  return (
+    <View style={styles.screen} onLayout={onLayout}>
+      <MapLibreMap
+        style={StyleSheet.absoluteFill}
+        mapStyle={mapStyle}
+        attribution={false}
+        logo={false}
+        compass={false}>
+        <Camera
+          initialViewState={
+            lastFix ? { center: lastFix, zoom: 15 } : { center: [120.957, 23.47], zoom: 8 }
+          }
+          // 'default' follows position without rotating the map. 'heading' would
+          // spin the whole map under a walker who is just turning their body, which
+          // is disorienting when you are trying to read terrain.
+          trackUserLocation={live && position ? 'default' : undefined}
+        />
+        {/* Relief under everything, and off when the user turned it off in Profile. */}
+        {terrain === 'on' ? <TerrainLayer beforeId="park" dark={scheme === 'dark'} /> : null}
+        {rec.state.phase === 'recording' || rec.state.phase === 'paused' ? (
+          <LiveTrackLayer sessionId={rec.state.sessionId} />
+        ) : null}
+        <GpsHalo center={position} accuracyMeters={accuracyMeters} />
+        {permission?.granted ? <UserLocation animated /> : null}
+      </MapLibreMap>
+
+      {/* Exit is a button, never a gesture — see the header note. */}
+      <Pressable
+        onPress={() => router.back()}
+        accessibilityRole="button"
+        accessibilityLabel={s.common.close}
+        style={[styles.exit, { top: insets.top + 8 }]}>
+        <Icon name="back" size={20} color={c.tprim} />
+      </Pressable>
+
+      {/* Bottom-left above the sheet, as on the fullscreen map. Top-right put its
+          two lines straight under the back button. */}
+      <View
+        style={[
+          styles.credit,
+          { bottom: (live ? PEEK_LIVE : PEEK_IDLE) + (showHint ? PEEK_HINT : 0) + 12 },
+        ]}>
+        <Attribution />
+      </View>
+
+      <DraggableSheet
+        state={sheetState}
+        onChange={setSheetState}
+        height={height}
+        peekVisible={(live ? PEEK_LIVE : PEEK_IDLE) + (showHint ? PEEK_HINT : 0)}
+        grabberLabel={s.record.title}>
+        <View style={styles.sheetBody}>
+          {!permission?.granted && !live ? (
+            // "0 m" is not information when there is no fix to measure with.
+            <Text style={styles.blocked}>{s.record.noPermission}</Text>
+          ) : sheetState === 'peek' ? (
+            <PrimaryStat session={rec.stats} elapsedMs={elapsedMs} />
+          ) : (
+            <StatGrid session={rec.stats} elapsedMs={elapsedMs} />
+          )}
+
+          {showHint ? <Text style={styles.hint}>{s.record.acquiring}</Text> : null}
+
+          {rec.screenOnOnly && live ? (
+            <Text style={styles.warn}>{s.record.screenOnTitle}</Text>
+          ) : null}
+
+          <View style={[styles.controls, { paddingBottom: insets.bottom + 16 }]}>
+            {!live ? (
+              <Pressable
+                onPress={permission?.granted ? onStart : () => void requestPermission()}
+                accessibilityRole="button"
+                style={styles.start}>
+                <View style={styles.dot} />
+                <Text style={styles.startText}>{s.record.start}</Text>
+              </Pressable>
+            ) : (
+              <View style={styles.controlRow}>
+                <Pressable
+                  onPress={() => (paused ? void rec.resume() : void rec.pause())}
+                  accessibilityRole="button"
+                  style={styles.secondary}>
+                  <Text style={styles.secondaryText}>
+                    {paused ? s.record.resume : s.record.pause}
+                  </Text>
+                </Pressable>
+                {/* Hold, not tap. A tap-to-stop beside a tap-to-pause loses tracks
+                    when hands are cold and the screen is wet. */}
+                <HoldButton
+                  label={s.record.finish}
+                  hint={s.record.finishHint}
+                  onComplete={() => void onFinish()}
+                  style={styles.finish}
+                />
+              </View>
+            )}
+          </View>
+
+          {rec.state.phase === 'summary' ? (
+            <Text style={styles.summary}>
+              {formatDistance(rec.stats?.distance_m ?? 0)} · {s.record.savedToast}
+            </Text>
+          ) : null}
+        </View>
+      </DraggableSheet>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  screen: { flex: 1, backgroundColor: c.bg },
+
+  exit: {
+    position: 'absolute',
+    left: 16,
+    zIndex: 6,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: tint(c.raised, 0.92),
+    borderWidth: 1,
+    borderColor: c.line,
+  },
+  credit: { position: 'absolute', left: 16, zIndex: 6 },
+
+  sheetBody: { gap: 12 },
+  hint: { ...type.caption, color: c.tmut, paddingHorizontal: 20 },
+  blocked: { ...type.body, color: c.tsec, paddingHorizontal: 20, paddingTop: 6 },
+  warn: { ...type.caption, color: c.warning, paddingHorizontal: 20 },
+  summary: { ...type.caption, color: c.tsec, paddingHorizontal: 20 },
+
+  controls: { paddingHorizontal: 20, gap: 10 },
+  start: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    height: 54,
+    borderRadius: radius.pill,
+    backgroundColor: c.acc,
+  },
+  startText: { ...type.bodySemibold, color: c.accInk },
+  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: c.accInk },
+
+  controlRow: { flexDirection: 'row', alignItems: 'stretch', gap: 10 },
+  secondary: {
+    flex: 1,
+    minHeight: 56,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: c.line,
+    backgroundColor: c.card,
+  },
+  secondaryText: { ...type.bodySemibold, color: c.tprim },
+  // flex 2 against the pause button's 1: finishing is the bigger commitment and
+  // deserves the bigger target, and HoldButton's own minHeight is 56.
+  finish: { flex: 2, marginTop: 0 },
+}));

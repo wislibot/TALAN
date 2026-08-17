@@ -331,6 +331,46 @@ export const en = {
     screenOnTitle: 'Screen-on recording only',
     screenOnBody:
       'Without background access, locking your phone stops the recording and the rest of the track is lost.',
+
+    /** Entry points. "Free roam" is the case with no planned route to follow. */
+    entryTitle: 'Record a track',
+    entryBody: 'Walk anywhere and Talan draws where you went. No route needed.',
+
+    title: 'Recording',
+    start: 'Start recording',
+    pause: 'Pause',
+    resume: 'Resume',
+    finish: "I'm done",
+    finishHint: 'Hold to stop and save',
+    discard: 'Discard this track',
+
+    /** Stat labels. Distance leads; pace is deliberately absent — see RecordStats. */
+    distance: 'Distance',
+    elapsed: 'Elapsed',
+    moving: 'Moving',
+    ascent: 'Ascent',
+    altitude: 'Altitude',
+    points: 'Points',
+
+    /** The bar above the tab bar while a recording runs elsewhere in the app. */
+    barRecording: 'Recording',
+    barPaused: 'Paused',
+    barReturn: 'Tap to return',
+
+    /** Shown while there is no fix yet. Never a fake position. */
+    acquiring: 'Finding you…',
+    noPermission: 'Location permission is needed to record a track',
+    openSettings: 'Open settings',
+
+    /** Recovery, from a session that outlived the app. */
+    recoverTitle: 'A recording was not finished',
+    recoverBody: '{when} · {distance} logged',
+    recoverResume: 'Resume',
+    recoverSave: "Save what's here",
+    recoverDiscard: 'Discard',
+
+    savedToast: 'Track saved',
+    discardedToast: 'Track discarded',
   },
 };
 
@@ -627,6 +667,41 @@ export const zh: Strings = {
 
     screenOnTitle: '僅在螢幕開啟時記錄',
     screenOnBody: '沒有背景位置權限，鎖定螢幕就會停止記錄，之後的軌跡都會遺失。',
+
+    entryTitle: '記錄軌跡',
+    entryBody: '不需要預先規劃路線，走到哪裡 Talan 就畫到哪裡。',
+
+    title: '記錄中',
+    start: '開始記錄',
+    pause: '暫停',
+    resume: '繼續',
+    finish: '我走完了',
+    finishHint: '長按結束並儲存',
+    discard: '捨棄這條軌跡',
+
+    distance: '距離',
+    elapsed: '總時間',
+    moving: '移動時間',
+    ascent: '總爬升',
+    altitude: '海拔',
+    points: '點數',
+
+    barRecording: '記錄中',
+    barPaused: '已暫停',
+    barReturn: '點擊返回',
+
+    acquiring: '正在定位…',
+    noPermission: '記錄軌跡需要位置權限',
+    openSettings: '開啟設定',
+
+    recoverTitle: '有一段記錄沒有結束',
+    recoverBody: '{when} · 已記錄 {distance}',
+    recoverResume: '繼續記錄',
+    recoverSave: '儲存目前進度',
+    recoverDiscard: '捨棄',
+
+    savedToast: '軌跡已儲存',
+    discardedToast: '軌跡已捨棄',
   },
 };
 

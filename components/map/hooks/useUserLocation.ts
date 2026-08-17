@@ -16,6 +16,19 @@ export interface UserLocationOptions {
    * @defaultValue true
    */
   request?: boolean;
+  /**
+   * Run the foreground watch at all.
+   *
+   * Exists so a screen that has a BACKGROUND location task running can stand this
+   * one down. The task already feeds both the stored track and the puck, so keeping
+   * a foreground watch alive alongside it means two GNSS consumers drawing power for
+   * the same fixes — which matters on a trip measured in days, not hours.
+   *
+   * Permission state is still reported when disabled; only the watch stops.
+   *
+   * @defaultValue true
+   */
+  enabled?: boolean;
 }
 
 /**
@@ -56,7 +69,10 @@ const SERVICES_OFF = /unsatisfied device settings|location services|provider/i;
  * this hook supplies the coordinate the "recenter" button flies to and the
  * data for the permission flow.
  */
-export function useUserLocation({ request = true }: UserLocationOptions = {}): UserLocationState {
+export function useUserLocation({
+  request = true,
+  enabled = true,
+}: UserLocationOptions = {}): UserLocationState {
   const [permission, requestPermission] = Location.useForegroundPermissions();
   const [position, setPosition] = useState<LngLat | null>(null);
   const [accuracyMeters, setAccuracyMeters] = useState<number | null>(null);
@@ -70,9 +86,9 @@ export function useUserLocation({ request = true }: UserLocationOptions = {}): U
     }
   }, [request, permission, requestPermission]);
 
-  // Watch position only while permission is granted.
+  // Watch position only while permission is granted and the caller wants it.
   useEffect(() => {
-    if (!permission?.granted) {
+    if (!permission?.granted || !enabled) {
       return;
     }
     let active = true;
@@ -112,7 +128,7 @@ export function useUserLocation({ request = true }: UserLocationOptions = {}): U
       active = false;
       subscription?.remove();
     };
-  }, [permission?.granted]);
+  }, [permission?.granted, enabled]);
 
   return { permission, position, accuracyMeters, altitudeMeters, failure, requestPermission };
 }

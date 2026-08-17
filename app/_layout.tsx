@@ -92,6 +92,13 @@ function RootShell() {
                     <Stack.Screen name="(tabs)" />
                     {/* Choosing rises from the bottom, matching the prototype's slide-up. */}
                     <Stack.Screen name="choosing" options={{ animation: 'slide_from_bottom' }} />
+                    {/* `gestureEnabled: false` is the important half: an edge swipe must
+                        not be able to dismiss a running recording. Leaving is the
+                        explicit button on the screen. */}
+                    <Stack.Screen
+                      name="freeroam"
+                      options={{ animation: 'slide_from_bottom', gestureEnabled: false }}
+                    />
                   </Stack>
                 </ToastProvider>
                 {/* 'auto' picks light text on dark backgrounds and vice versa. */}

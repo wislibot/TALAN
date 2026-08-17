@@ -18,6 +18,10 @@ export {
   MAP_STYLE_URL,
   MAP_STYLE_URL_DARK,
   OSM_ATTRIBUTION,
+  // Exported so the live recording line matches the planned route line exactly. Two
+  // shades of "the route" on one map would read as two different things.
+  ROUTE_LINE_COLOR,
+  ROUTE_LINE_WIDTH,
   TERRAIN_ATTRIBUTION,
   TRAIL_ATTRIBUTION,
 } from './constants';
