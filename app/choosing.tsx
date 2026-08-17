@@ -5,7 +5,7 @@
  */
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -16,11 +16,10 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
+import { DraggableSheet, PEEK_VISIBLE, type SheetState } from '@/components/ui/DraggableSheet';
 import { FilterModal } from '@/components/choosing/FilterModal';
 import { MapBackdrop } from '@/components/choosing/MapBackdrop';
 import { SearchOverlay } from '@/components/choosing/SearchOverlay';
@@ -35,10 +34,9 @@ import { useTrip } from '@/state/TripContext';
 import { radius, tint } from '@/theme/tokens';
 import { type } from '@/theme/typography';
 
-type SheetState = 'peek' | 'half' | 'full';
-const ORDER: SheetState[] = ['peek', 'half', 'full'];
-const SHEET_RATIO = 0.92;
-const PEEK_VISIBLE = 112;
+// The sheet itself now lives in components/ui/DraggableSheet, shared with the record
+// screen. PEEK_VISIBLE is still needed here: the locate button is positioned against
+// it and would sit under the sheet otherwise.
 
 /**
  * Result density. 'photo' is for browsing ("where do I want to go?"); 'list' is for
@@ -71,52 +69,6 @@ export default function ChoosingScreen() {
   // 202 real trails from the Forestry Agency feed; the query narrows them, and the
   // list is capped so the sheet never tries to mount every row at once.
   const visibleTrails = useMemo(() => searchTrails(query, 60), [query]);
-
-  const sheetH = height * SHEET_RATIO;
-  const snapFor = useCallback(
-    (state: SheetState) => {
-      if (!sheetH) return 0;
-      if (state === 'peek') return sheetH - PEEK_VISIBLE;
-      if (state === 'half') return sheetH * 0.46;
-      return sheetH * 0.03;
-    },
-    [sheetH]
-  );
-
-  const ty = useSharedValue(0);
-  const startTy = useSharedValue(0);
-
-  useEffect(() => {
-    if (sheetH) ty.value = withTiming(snapFor(sheetState), { duration: 300 });
-  }, [sheetState, sheetH, snapFor, ty]);
-
-  const cycle = useCallback(() => {
-    setSheetState((cur) => ORDER[(ORDER.indexOf(cur) + 1) % ORDER.length]);
-  }, []);
-
-  const pan = Gesture.Pan()
-    .onBegin(() => {
-      startTy.value = ty.value;
-    })
-    .onUpdate((e) => {
-      const min = sheetH * 0.03;
-      const max = sheetH - PEEK_VISIBLE;
-      ty.value = Math.min(Math.max(startTy.value + e.translationY, min), max);
-    })
-    .onEnd(() => {
-      // Match the prototype's snap thresholds, measured from the sheet's top edge.
-      const topRel = height - sheetH + ty.value;
-      const next: SheetState = topRel < height * 0.28 ? 'full' : topRel < height * 0.66 ? 'half' : 'peek';
-      runOnJS(setSheetState)(next);
-    });
-
-  const tap = Gesture.Tap().onEnd(() => {
-    runOnJS(cycle)();
-  });
-
-  const grabberGesture = Gesture.Exclusive(pan, tap);
-
-  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: ty.value }] }));
 
   const onLayout = (e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height);
 
@@ -154,17 +106,12 @@ export default function ChoosingScreen() {
       </Pressable>
 
       {/* Bottom sheet */}
-      {height > 0 && (
-        <Animated.View style={[styles.sheet, { height: sheetH }, sheetStyle]}>
-          <GestureDetector gesture={grabberGesture}>
-            <View
-              accessibilityRole="button"
-              accessibilityLabel="Expand or collapse the trail list"
-              style={styles.grabberHit}>
-              <View style={styles.grabber} />
-            </View>
-          </GestureDetector>
-
+      <DraggableSheet
+        state={sheetState}
+        onChange={setSheetState}
+        height={height}
+        grabberLabel="Expand or collapse the trail list">
+        <>
           {isPeek ? (
             <Text style={styles.summary}>{s.choosing.summaryCount.replace('{n}', String(visibleTrails.length))}</Text>
           ) : (
@@ -241,8 +188,8 @@ export default function ChoosingScreen() {
               </ScrollView>
             </>
           )}
-        </Animated.View>
-      )}
+        </>
+      </DraggableSheet>
 
       <SearchOverlay
         visible={searching}

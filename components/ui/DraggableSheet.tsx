@@ -1,0 +1,165 @@
+/**
+ * A bottom sheet with three heights, dragged or tapped between them.
+ *
+ * Extracted verbatim from `app/choosing.tsx`, which had the only real sheet gesture
+ * in the app. The record screen is the same chassis with live stats where the trail
+ * list goes, and the reasoning below applies identically to both — which is the
+ * argument for it living in one place rather than two.
+ *
+ * The grabber resolves pan and tap with `Gesture.Exclusive` rather than adding a
+ * third recogniser. From `choosing.tsx`: a swipe on a row means "act on this item"
+ * everywhere else in mobile, and this content already sits inside a pan-driven
+ * sheet, so another recogniser would misfire — badly, with cold or gloved hands.
+ * On a recording screen that misfire costs a track.
+ */
+import { useCallback, useEffect } from 'react';
+import { View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+
+import { makeStyles } from '@/state/ThemeContext';
+import { radius } from '@/theme/tokens';
+
+export type SheetState = 'peek' | 'half' | 'full';
+
+const ORDER: SheetState[] = ['peek', 'half', 'full'];
+
+/** Fraction of the screen the sheet occupies when fully open. */
+export const SHEET_RATIO = 0.92;
+
+/**
+ * How much of the sheet stays on screen at `peek`.
+ *
+ * Exported because callers position their own floating controls against it —
+ * `choosing`'s locate button sits at `PEEK_VISIBLE + 24` and would overlap the sheet
+ * if this changed and it did not.
+ */
+export const PEEK_VISIBLE = 112;
+
+interface DraggableSheetProps {
+  state: SheetState;
+  onChange: (next: SheetState) => void;
+  /** Measured height of the containing screen. Nothing renders until it is known. */
+  height: number;
+  /** Overrides `PEEK_VISIBLE` for one instance — the record sheet is taller. */
+  peekVisible?: number;
+  /**
+   * What the grabber announces. Required rather than defaulted: "sheet handle" tells
+   * a screen-reader user nothing about what is inside, and each screen knows.
+   */
+  grabberLabel: string;
+  style?: StyleProp<ViewStyle>;
+  children: React.ReactNode;
+}
+
+export function DraggableSheet({
+  state,
+  onChange,
+  height,
+  peekVisible = PEEK_VISIBLE,
+  grabberLabel,
+  style,
+  children,
+}: DraggableSheetProps) {
+  const styles = useStyles();
+  const sheetH = height * SHEET_RATIO;
+
+  const snapFor = useCallback(
+    (s: SheetState) => {
+      if (!sheetH) return 0;
+      if (s === 'peek') return sheetH - peekVisible;
+      if (s === 'half') return sheetH * 0.46;
+      return sheetH * 0.03;
+    },
+    [sheetH, peekVisible],
+  );
+
+  const ty = useSharedValue(0);
+  const startTy = useSharedValue(0);
+
+  useEffect(() => {
+    if (sheetH) ty.value = withTiming(snapFor(state), { duration: 300 });
+  }, [state, sheetH, snapFor, ty]);
+
+  const cycle = useCallback(() => {
+    onChange(ORDER[(ORDER.indexOf(state) + 1) % ORDER.length]);
+  }, [state, onChange]);
+
+  const pan = Gesture.Pan()
+    .onBegin(() => {
+      startTy.value = ty.value;
+    })
+    .onUpdate((e) => {
+      const min = sheetH * 0.03;
+      const max = sheetH - peekVisible;
+      ty.value = Math.min(Math.max(startTy.value + e.translationY, min), max);
+    })
+    .onEnd(() => {
+      // Match the prototype's snap thresholds, measured from the sheet's top edge.
+      const topRel = height - sheetH + ty.value;
+      const next: SheetState =
+        topRel < height * 0.28 ? 'full' : topRel < height * 0.66 ? 'half' : 'peek';
+      runOnJS(onChange)(next);
+    });
+
+  const tap = Gesture.Tap().onEnd(() => {
+    runOnJS(cycle)();
+  });
+
+  const grabberGesture = Gesture.Exclusive(pan, tap);
+  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: ty.value }] }));
+
+  if (!height) return null;
+
+  return (
+    <Animated.View style={[styles.sheet, { height: sheetH }, sheetStyle, style]}>
+      <GestureDetector gesture={grabberGesture}>
+        <View
+          // `button`, not `adjustable`, and deliberately. `adjustable` advertises
+          // increment/decrement actions to a screen reader, and this handles neither
+          // — it cycles on tap. Announcing a capability that is not there is worse
+          // than the plainer role. (This is also what `choosing` shipped, and the
+          // extraction should not quietly change its behaviour.)
+          accessibilityRole="button"
+          accessibilityLabel={grabberLabel}
+          style={styles.grabberHit}>
+          <View style={styles.grabber} />
+        </View>
+      </GestureDetector>
+      {children}
+    </Animated.View>
+  );
+}
+
+/** Convenience for screens that only need to know the measured height. */
+export function useSheetHeight(onHeight: (h: number) => void) {
+  return (e: LayoutChangeEvent) => onHeight(e.nativeEvent.layout.height);
+}
+
+const useStyles = makeStyles((c) => ({
+  sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 4,
+    backgroundColor: c.bg,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderBottomWidth: 0,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    shadowColor: '#000',
+    shadowOpacity: 0.55,
+    shadowRadius: 36,
+    shadowOffset: { width: 0, height: -14 },
+    elevation: 24,
+  },
+  grabberHit: { height: 28, alignItems: 'center', justifyContent: 'center' },
+  grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: c.line },
+}));
