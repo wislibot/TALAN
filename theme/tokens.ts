@@ -135,4 +135,17 @@ export const PAGE_PAD = 16;
  */
 export const MIN_TAP = 44;
 
+/**
+ * The floating tab pill's height, and how far above the safe area it sits.
+ *
+ * Extracted from `TalanTabBar` because a second thing now has to sit above it: the
+ * recording bar. Two components each carrying their own copy of 64 would drift the
+ * first time either changed, and the failure mode is a live-recording indicator
+ * overlapping the tab labels.
+ */
+export const TAB_BAR_HEIGHT = 64;
+
+/** Gap between the safe-area bottom and the pill, and between the pill and anything above it. */
+export const TAB_BAR_CLEARANCE = 6;
+
 export type ColorToken = keyof typeof darkColors;

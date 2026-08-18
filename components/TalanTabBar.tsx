@@ -12,7 +12,7 @@ import { makeStyles, useColors } from '@/state/ThemeContext';
 import { Icon, type IconName } from '@/components/Icon';
 import { useStrings } from '@/i18n';
 import { useChrome } from '@/state/ChromeContext';
-import { radius } from '@/theme/tokens';
+import { TAB_BAR_CLEARANCE, TAB_BAR_HEIGHT, radius } from '@/theme/tokens';
 import { fonts } from '@/theme/typography';
 
 const TAB_ICONS: Record<string, IconName> = {
@@ -45,7 +45,7 @@ export function TalanTabBar({ state, navigation }: BottomTabBarProps) {
   };
 
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) + 6 }]}>
+    <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) + TAB_BAR_CLEARANCE }]}>
       <Animated.View style={[styles.pill, barStyle]}>
         {state.routes.map((route, index) => {
           const focused = state.index === index;
@@ -89,7 +89,7 @@ const useStyles = makeStyles((c) => ({
     // longer labels. Items also flex evenly now rather than relying on space-between,
     // so a long label shrinks its own column instead of shoving its neighbours.
     maxWidth: 380,
-    height: 64,
+    height: TAB_BAR_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 10,
