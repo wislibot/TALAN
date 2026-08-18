@@ -94,9 +94,20 @@ export function classify(
   const dtS = (fix.at - anchor.at) / 1000;
   const impliedSpeedMs = dtS > 0 ? movedM / dtS : null;
 
-  // Reported speed is preferred where the OS gives one — it comes from doppler,
-  // which is far better than differencing two noisy positions.
-  const speedForMoving = fix.speedMs ?? impliedSpeedMs ?? 0;
+  // The BEST evidence of motion, not the preferred source.
+  //
+  // Doppler speed is genuinely better than differencing two noisy positions, so an
+  // earlier version wrote `fix.speedMs ?? impliedSpeedMs ?? 0` — but on Android that
+  // is a trap. `Location.getSpeed()` returns 0.0f when a fix carries no speed at all
+  // (expo maps it unconditionally: LocationResults.kt `speed = location.speed`), and
+  // `0 ?? x` is `0`, not `x`. So the fallback was defeated in exactly the case it
+  // existed for, and `moving_ms` could never grow on such a device.
+  //
+  // Taking the maximum is the honest reading of two independent measurements: this
+  // point already passed the MIN_MOVE_M gate, so it demonstrably moved. A false
+  // "still" throws away moving time that really happened; a false "moving" costs
+  // nothing but a second.
+  const speedForMoving = Math.max(fix.speedMs ?? 0, impliedSpeedMs ?? 0);
 
   const accOk = fix.accM === null || fix.accM <= ACC_DEGRADED_M;
   // A multipath reflection in a gorge teleports the fix across the ridge. The point

@@ -53,3 +53,26 @@ export const ADDED_COLUMNS: { table: string; column: string; ddl: string }[] = [
     ddl: 'alter table track_sessions add column last_batch_at integer',
   },
 ];
+
+/**
+ * The extent-and-quality query, exported so a test can execute the shipped string.
+ *
+ * Kept here rather than inline in `db.ts` for the same reason `CREATE_SQL` is: this
+ * module imports nothing from expo, so `scripts/track-check.ts` can run the real SQL
+ * against `node:sqlite`. An earlier migration in this feature was silently never
+ * applied and would have thrown "no such column" on every batch — SQL that only ever
+ * runs on a phone is SQL nobody has checked.
+ *
+ * `min(case when valid = 1 …)` rather than a `where valid = 1` clause: the counts have
+ * to see every row, and one scan is enough for both jobs.
+ */
+export const EXTENT_SQL = [
+  `select min(case when valid = 1 then lng end) as west,`,
+  `       min(case when valid = 1 then lat end) as south,`,
+  `       max(case when valid = 1 then lng end) as east,`,
+  `       max(case when valid = 1 then lat end) as north,`,
+  `       count(*) as total,`,
+  `       sum(case when valid = 0 then 1 else 0 end) as invalid`,
+  `  from track_points`,
+  ` where session_id = ?`,
+].join('\n');

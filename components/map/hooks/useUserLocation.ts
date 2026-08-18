@@ -89,6 +89,13 @@ export function useUserLocation({
   // Watch position only while permission is granted and the caller wants it.
   useEffect(() => {
     if (!permission?.granted || !enabled) {
+      // Clear the last fix rather than leaving it behind. A stale position is worse
+      // than none: the caller cannot tell it is stale, so anything drawn from it —
+      // an accuracy halo, a puck — sits frozen at wherever the phone last was while
+      // the user walks away from it, looking authoritative the whole time.
+      setPosition(null);
+      setAccuracyMeters(null);
+      setAltitudeMeters(null);
       return;
     }
     let active = true;

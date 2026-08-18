@@ -17,7 +17,7 @@ import * as SQLite from 'expo-sqlite';
 import { ALT_SMOOTH_N } from './constants';
 import type { RawFix } from './filter';
 import { foldBatch, type FoldState } from './fold';
-import { ADDED_COLUMNS, CREATE_SQL } from './schema';
+import { ADDED_COLUMNS, CREATE_SQL, EXTENT_SQL } from './schema';
 
 const DB_NAME = 'talan-tracks.db';
 
@@ -129,6 +129,87 @@ export async function getLatestSession(): Promise<TrackSession | null> {
       where status != 'discarded'
       order by started_at desc limit 1`,
   );
+}
+
+/**
+ * Every finished track, newest first.
+ *
+ * The query the app was missing. Recordings were being written correctly and read by
+ * nothing: `getOpenSession` and `getLatestSession` are both singular, and the only
+ * caller of the latter was the dev probe, so a saved track was reachable from nowhere
+ * in a release build.
+ *
+ * Discarded sessions are excluded — the user said to throw those away.
+ */
+export async function getSavedSessions(limit = 200): Promise<TrackSession[]> {
+  const db = await getDb();
+  return db.getAllAsync<TrackSession>(
+    `select * from track_sessions
+      where status = 'saved'
+      order by started_at desc
+      limit ?`,
+    [limit],
+  );
+}
+
+/** `[west, south, east, north]`, in degrees. */
+export interface TrackBounds {
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+}
+
+export interface TrackExtent {
+  /** Null when the session has no trustworthy point to frame — a 15-second start. */
+  bounds: TrackBounds | null;
+  pointCount: number;
+  /** Points kept but flagged — the dashed stretches. */
+  invalidCount: number;
+}
+
+/**
+ * Everything a summary screen needs about a track's shape, in one table scan.
+ *
+ * Computed by SQLite rather than by loading the points: a six-hour hike is ~21,600
+ * rows, and framing a camera needs four numbers, not 21,600 objects crossing the
+ * bridge.
+ *
+ * The bounds ignore flagged points on purpose. One multipath fix across the ridge
+ * would otherwise widen the box by a kilometre and zoom the real track down to a
+ * squiggle — the summary would be framed around the worst measurement in it.
+ */
+export async function getSessionExtent(sessionId: string): Promise<TrackExtent> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{
+    west: number | null;
+    south: number | null;
+    east: number | null;
+    north: number | null;
+    total: number;
+    invalid: number;
+  }>(
+    EXTENT_SQL,
+    [sessionId],
+  );
+
+  const framable =
+    row != null && row.west != null && row.south != null && row.east != null && row.north != null;
+
+  return {
+    bounds: framable
+      ? { west: row!.west!, south: row!.south!, east: row!.east!, north: row!.north! }
+      : null,
+    pointCount: row?.total ?? 0,
+    invalidCount: row?.invalid ?? 0,
+  };
+}
+
+/** Remove one track and, by cascade, its points. */
+export async function deleteSession(sessionId: string): Promise<void> {
+  const db = await getDb();
+  // The cascade only fires because `PRAGMA foreign_keys = ON` is set in getDb().
+  await db.runAsync(`delete from track_sessions where id = ?`, [sessionId]);
 }
 
 export async function getSessionStats(sessionId: string): Promise<TrackSession | null> {

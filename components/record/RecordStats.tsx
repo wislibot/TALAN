@@ -35,6 +35,20 @@ export function formatDuration(ms: number): string {
   return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
 }
 
+/**
+ * `2026/08/18 14:32` — the timestamp a saved track is identified by.
+ *
+ * Deliberately numeric and year-first rather than `Intl`-formatted. Month names would
+ * need translating, and locale-aware ordering makes `08/18` and `18/08` both plausible
+ * readings of the same string. Year-first is unambiguous in every locale the app
+ * supports, and it sorts.
+ */
+export function formatSessionDate(at: number): string {
+  const d = new Date(at);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 interface StatsProps {
   session: TrackSession | null;
   /** Wall-clock elapsed, which the session row does not store. */

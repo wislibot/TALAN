@@ -7,21 +7,25 @@
  * anything else. Otherwise it lists what has been planned and what has been done,
  * split Upcoming / Past — the shape every trip-bearing app converges on.
  */
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
+import { formatDistance, formatDuration, formatSessionDate } from '@/components/record/RecordStats';
 import { parseDate } from '@/components/trip/DatePickerSheet';
 import { ActiveTripDashboard } from '@/components/trip/ActiveTripDashboard';
 import { useStrings } from '@/i18n';
+import { getSavedSessions, type TrackSession } from '@/lib/tracking/db';
 import { makeStyles, useColors } from '@/state/ThemeContext';
 import { useTrip, type SavedTrip } from '@/state/TripContext';
 import { difficultyColorFor, radius, tint } from '@/theme/tokens';
 import { type } from '@/theme/typography';
 
-type Segment = 'upcoming' | 'past';
+type Segment = 'upcoming' | 'past' | 'tracks';
+
+const SEGMENTS: readonly Segment[] = ['upcoming', 'past', 'tracks'];
 
 export default function TripsScreen() {
   const insets = useSafeAreaInsets();
@@ -29,6 +33,29 @@ export default function TripsScreen() {
   const styles = useStyles();
   const { activeTrip, trips } = useTrip();
   const [segment, setSegment] = useState<Segment>('upcoming');
+  const [tracks, setTracks] = useState<TrackSession[]>([]);
+
+  // Re-read on focus, not on mount. Finishing a recording lands on the track's own
+  // screen and the user comes back here expecting to find it; this tab is never
+  // unmounted, so a mount-only effect would keep showing the list from app launch.
+  //
+  // Declared above the early return because it has to be: hooks cannot sit behind a
+  // conditional, and `activeTrip` swaps this whole screen out.
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      void getSavedSessions()
+        .then((rows) => {
+          if (alive) setTracks(rows);
+        })
+        // Tracks are a secondary list. A database that will not open should not take
+        // the trip list down with it.
+        .catch(() => {});
+      return () => {
+        alive = false;
+      };
+    }, []),
+  );
 
   // A running trip takes over the tab entirely — it is the only thing that matters.
   if (activeTrip) return <ActiveTripDashboard />;
@@ -36,6 +63,12 @@ export default function TripsScreen() {
   const upcoming = trips.filter((t) => t.status === 'planned');
   const past = trips.filter((t) => t.status === 'completed');
   const shown = segment === 'upcoming' ? upcoming : past;
+  const counts: Record<Segment, number> = {
+    upcoming: upcoming.length,
+    past: past.length,
+    tracks: tracks.length,
+  };
+  const empty = segment === 'tracks' ? tracks.length === 0 : shown.length === 0;
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -44,10 +77,11 @@ export default function TripsScreen() {
         <Text style={styles.sub}>{s.trips.sub}</Text>
 
         <View style={styles.segment} accessibilityRole="radiogroup">
-          {(['upcoming', 'past'] as const).map((seg) => {
+          {SEGMENTS.map((seg) => {
             const active = segment === seg;
-            const label = seg === 'upcoming' ? s.trips.upcoming : s.trips.past;
-            const count = seg === 'upcoming' ? upcoming.length : past.length;
+            const label =
+              seg === 'upcoming' ? s.trips.upcoming : seg === 'past' ? s.trips.past : s.track.tab;
+            const count = counts[seg];
             return (
               <Pressable
                 key={seg}
@@ -72,15 +106,15 @@ export default function TripsScreen() {
           happening now" belongs, and a recording is exactly that. */}
       <RecordEntry />
 
-      {shown.length === 0 ? (
+      {empty ? (
         <EmptyState segment={segment} />
       ) : (
         <ScrollView
           contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 96 }]}
           showsVerticalScrollIndicator={false}>
-          {shown.map((trip) => (
-            <TripRow key={trip.id} trip={trip} />
-          ))}
+          {segment === 'tracks'
+            ? tracks.map((track) => <TrackRow key={track.id} track={track} />)
+            : shown.map((trip) => <TripRow key={trip.id} trip={trip} />)}
         </ScrollView>
       )}
     </View>
@@ -133,6 +167,58 @@ function TripRow({ trip }: { trip: SavedTrip }) {
 }
 
 /**
+ * One recorded track.
+ *
+ * A different shape from `TripRow` on purpose, and not a `SavedTrip` in disguise. The
+ * two stores are disjoint: `SavedTrip.trail` is required and every consumer dereferences
+ * it unguarded, and the Supabase table has `trail jsonb not null` plus a status check
+ * that `'saved'` would violate. Synthesising a `Trail` to reuse the row would mean
+ * inventing a difficulty grade and a length for a walk nobody planned, then pushing
+ * those fabrications to the server.
+ *
+ * So this row shows only what was measured: when, how far, how long, how much climbing.
+ */
+function TrackRow({ track }: { track: TrackSession }) {
+  const s = useStrings();
+  const c = useColors();
+  const styles = useStyles();
+  const elapsedMs =
+    track.ended_at != null ? Math.max(0, track.ended_at - track.started_at) : track.moving_ms;
+
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/track/[id]', params: { id: track.id } })}
+      accessibilityRole="button"
+      accessibilityLabel={`${track.name || s.track.unnamed}, ${formatDistance(track.distance_m)}`}
+      style={styles.row}>
+      <View style={styles.rowHead}>
+        <View style={styles.rowText}>
+          <Text style={styles.rowTitle} numberOfLines={1}>
+            {track.name || formatSessionDate(track.started_at)}
+          </Text>
+          <Text style={styles.rowSub} numberOfLines={1}>
+            {track.name ? formatSessionDate(track.started_at) : s.track.unnamed}
+          </Text>
+        </View>
+        {/* Distance is the headline, as it is on the recording sheet — the two views of
+            one track should lead with the same number. */}
+        <View style={[styles.pill, { backgroundColor: tint(c.acc) }]}>
+          <Text style={[styles.pillText, { color: c.acc }]}>
+            {formatDistance(track.distance_m)}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.rowMeta}>
+        <Icon name="clock" size={14} color={c.tmut} />
+        <Text style={styles.rowMetaText}>{formatDuration(elapsedMs)}</Text>
+        <Text style={styles.rowMetaText}>· ↑{Math.round(track.ascent_m)} m</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+/**
  * The way into recording, above the list so it is reachable whatever is in it.
  *
  * Not a tab: the bar is already at five items and its own comment records that the
@@ -166,14 +252,34 @@ function EmptyState({ segment }: { segment: Segment }) {
   const c = useColors();
   const styles = useStyles();
   const upcoming = segment === 'upcoming';
+  const copy =
+    segment === 'upcoming'
+      ? { title: s.trips.emptyTitle, body: s.trips.emptyBody }
+      : segment === 'past'
+        ? { title: s.trips.emptyPastTitle, body: s.trips.emptyPastBody }
+        : { title: s.track.listEmptyTitle, body: s.track.listEmptyBody };
 
   return (
     <View style={styles.empty}>
       <View style={styles.emptyIcon}>
-        <Icon name={upcoming ? 'clipboard' : 'checkpoint'} size={30} color={c.acc} />
+        <Icon
+          name={upcoming ? 'clipboard' : segment === 'past' ? 'checkpoint' : 'pin'}
+          size={30}
+          color={c.acc}
+        />
       </View>
-      <Text style={styles.emptyTitle}>{upcoming ? s.trips.emptyTitle : s.trips.emptyPastTitle}</Text>
-      <Text style={styles.emptyBody}>{upcoming ? s.trips.emptyBody : s.trips.emptyPastBody}</Text>
+      <Text style={styles.emptyTitle}>{copy.title}</Text>
+      <Text style={styles.emptyBody}>{copy.body}</Text>
+      {/* An empty Tracks list has one obvious next step, and it is not planning a trip. */}
+      {segment === 'tracks' ? (
+        <Pressable
+          onPress={() => router.push('/freeroam')}
+          accessibilityRole="button"
+          style={styles.cta}>
+          <View style={styles.ctaDot} />
+          <Text style={styles.ctaText}>{s.record.entryTitle}</Text>
+        </Pressable>
+      ) : null}
       {upcoming ? (
         <>
           <Pressable onPress={() => router.push('/choosing')} accessibilityRole="button" style={styles.cta}>
@@ -290,4 +396,6 @@ const useStyles = makeStyles((c) => ({
     marginTop: 10, minHeight: 48, paddingHorizontal: 22, borderRadius: radius.md, backgroundColor: c.acc,
   },
   ctaText: { ...type.bodySemibold, color: c.accInk },
+  // The record dot, so the Tracks empty state offers the same affordance as the card.
+  ctaDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: c.accInk },
 }));

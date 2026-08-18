@@ -1,0 +1,344 @@
+/**
+ * One saved track, reached from the Tracks segment or straight from Finish.
+ *
+ * This screen is the reason recording felt like it went nowhere. Sessions were written
+ * to `talan-tracks.db` correctly and read by nothing in production: `getLatestSession`
+ * had two call sites and both were inside the `__DEV__` probe. A recording that cannot
+ * be looked at afterwards is not a feature, it is a log file.
+ *
+ * Read-only on purpose. A track is a measurement — the only edit offered is the one that
+ * is honest about that: delete it. Nothing here recomputes distance or trims points,
+ * because the stored points are immutable (decision #3 of the build brief) and a summary
+ * that disagreed with them would be the more convincing of the two.
+ *
+ * OFFLINE: a recorded track is the user's own data and must be visible with no signal.
+ * MapLibre queues every child until the style loads and has no failure path, so a failed
+ * style takes the recorded line down with it — the same trap `RouteMiniMap` documents.
+ * `RouteSketch` is the fallback, drawn from the real coordinates, and its points are
+ * loaded only when the style actually fails so the normal path stays one aggregate query.
+ */
+import { Camera, Map as MapLibreMap } from '@maplibre/maplibre-react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Icon } from '@/components/Icon';
+import { TerrainLayer, type BoundingBox, type RouteTrack } from '@/components/map';
+import { LiveTrackLayer } from '@/components/record/LiveTrackLayer';
+import { StatGrid, formatSessionDate } from '@/components/record/RecordStats';
+import { RouteSketch } from '@/components/trip/RouteSketch';
+import { useToast } from '@/components/ui/Toast';
+import { useMapReady } from '@/hooks/use-map-ready';
+import { useMapStyle } from '@/hooks/use-map-style';
+import { useStrings } from '@/i18n';
+import {
+  deleteSession,
+  getPointsSince,
+  getSessionExtent,
+  getSessionStats,
+  type TrackBounds,
+  type TrackSession,
+} from '@/lib/tracking/db';
+import { smoothTrack } from '@/lib/tracking/smooth';
+import { makeStyles, useColors, useTheme } from '@/state/ThemeContext';
+import { radius, tint } from '@/theme/tokens';
+import { type } from '@/theme/typography';
+
+/**
+ * Smallest span we will hand the camera, in degrees (~55 m).
+ *
+ * Same reason as `RouteMiniMap`: fitting a zero-area box asks for infinite zoom, and a
+ * track recorded from one bench is exactly that box.
+ */
+const MIN_SPAN = 0.0005;
+
+function toPaddedBox(b: TrackBounds): BoundingBox {
+  const dx = Math.max(0, MIN_SPAN - (b.east - b.west)) / 2;
+  const dy = Math.max(0, MIN_SPAN - (b.north - b.south)) / 2;
+  return [b.west - dx, b.south - dy, b.east + dx, b.north + dy];
+}
+
+export default function TrackDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
+  const s = useStrings();
+  const c = useColors();
+  const styles = useStyles();
+  const toast = useToast();
+
+  const [session, setSession] = useState<TrackSession | null>(null);
+  const [bounds, setBounds] = useState<TrackBounds | null>(null);
+  const [degradedPct, setDegradedPct] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const [row, extent] = await Promise.all([getSessionStats(id), getSessionExtent(id)]);
+      if (!alive) return;
+      setSession(row);
+      setBounds(extent.bounds);
+      setDegradedPct(
+        extent.pointCount > 0 ? Math.round((extent.invalidCount / extent.pointCount) * 100) : 0,
+      );
+      setLoaded(true);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+
+  const onDelete = useCallback(async () => {
+    await deleteSession(id);
+    toast(s.track.deleted);
+    router.replace('/trips');
+  }, [id, toast, s.track.deleted]);
+
+  // Deleting navigates away, but a render can still land here first.
+  if (loaded && !session) {
+    return (
+      <View style={[styles.screen, styles.missing, { paddingTop: insets.top + 80 }]}>
+        <Icon name="info" size={34} color={c.tmut} />
+        <Text style={styles.missingText}>{s.tripDetail.notFound}</Text>
+        <Pressable
+          onPress={() => router.replace('/trips')}
+          accessibilityRole="button"
+          style={styles.secondary}>
+          <Text style={styles.secondaryText}>{s.tripDetail.back}</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  // Wall-clock elapsed, which the session row does not store — the same derivation the
+  // live sheet does, except the end is known here so it never ticks.
+  const elapsedMs =
+    session && session.ended_at != null ? Math.max(0, session.ended_at - session.started_at) : 0;
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 32 },
+        ]}
+        showsVerticalScrollIndicator={false}>
+        <View style={styles.topBar}>
+          <Pressable
+            onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel={s.common.back}
+            hitSlop={12}>
+            <Icon name="back" size={22} color={c.tprim} />
+          </Pressable>
+          <View style={[styles.pill, { backgroundColor: tint(c.tmut, 0.14) }]}>
+            <Text style={[styles.pillText, { color: c.tsec }]}>{s.track.detailTitle}</Text>
+          </View>
+        </View>
+
+        <Text style={styles.title}>
+          {session ? session.name || formatSessionDate(session.started_at) : ''}
+        </Text>
+        {session?.name ? (
+          <Text style={styles.subtitle}>{formatSessionDate(session.started_at)}</Text>
+        ) : null}
+
+        <TrackMapCard sessionId={id} bounds={bounds} />
+
+        <StatGrid session={session} elapsedMs={elapsedMs} />
+
+        {/* Only worth saying when it is enough of the track to change how it reads. */}
+        {degradedPct >= 5 ? (
+          <View style={styles.note}>
+            <Icon name="info" size={15} color={c.tmut} />
+            <Text style={styles.noteText}>
+              {s.track.degradedNote.replace('{n}', String(degradedPct))}
+            </Text>
+          </View>
+        ) : null}
+
+        <Pressable onPress={() => void onDelete()} accessibilityRole="button" style={styles.danger}>
+          <Text style={styles.dangerText}>{s.track.delete}</Text>
+        </Pressable>
+      </ScrollView>
+    </View>
+  );
+}
+
+/**
+ * The track on a map, with the sketch as its offline fallback.
+ *
+ * Taller than the trip card's 172pt: a recorded track is the whole point of this screen
+ * rather than one field of a plan, and a day's wandering needs the height to read as a
+ * shape at all.
+ */
+function TrackMapCard({ sessionId, bounds }: { sessionId: string; bounds: TrackBounds | null }) {
+  const styles = useStyles();
+  const { scheme, terrain } = useTheme();
+  const mapStyle = useMapStyle();
+  const { failed, attempt, mapEvents } = useMapReady();
+
+  if (failed) {
+    return (
+      <View style={styles.mapCard}>
+        <SketchFallback sessionId={sessionId} bounds={bounds} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.mapCard}>
+      <MapLibreMap
+        key={attempt}
+        style={StyleSheet.absoluteFill}
+        mapStyle={mapStyle}
+        {...mapEvents}
+        attribution={false}
+        logo={false}
+        compass={false}>
+        {/* Declarative, not a `fitBounds` effect: the effect would run before the
+            native surface exists and the card would open on a whole-world view. */}
+        <Camera
+          initialViewState={
+            bounds
+              ? {
+                  bounds: toPaddedBox(bounds),
+                  padding: { top: 28, right: 28, bottom: 28, left: 28 },
+                }
+              : { center: [120.957, 23.47], zoom: 8 }
+          }
+          // A short track fitted exactly puts the camera past the tile source's detail
+          // and the card fills with blank landcover.
+          maxZoom={16}
+        />
+        {terrain === 'on' ? <TerrainLayer beforeId="park" dark={scheme === 'dark'} /> : null}
+        {/* One-shot: a finished session cannot grow, so polling SQLite every second
+            would query forever for rows that never change. */}
+        <LiveTrackLayer sessionId={sessionId} live={false} />
+      </MapLibreMap>
+    </View>
+  );
+}
+
+/**
+ * The recorded line drawn without a basemap.
+ *
+ * Loads the points itself, and only once the style has already failed — the normal path
+ * never pays for this. Smoothed the same way the map layer does it, so the two
+ * renderings of one track do not disagree about its shape.
+ */
+function SketchFallback({ sessionId, bounds }: { sessionId: string; bounds: TrackBounds | null }) {
+  const s = useStrings();
+  const [track, setTrack] = useState<RouteTrack | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const points = await getPointsSince(sessionId, -1).catch(() => []);
+      if (!alive || !bounds) return;
+      // Flagged points are dropped here rather than dashed: the sketch has one stroke,
+      // and a solid line through a multipath excursion would assert a walk that did not
+      // happen. The map layer keeps them, drawn dashed, where the distinction survives.
+      const usable = points.filter((p) => p.valid === 1);
+      if (usable.length < 2) return;
+      const smoothed = smoothTrack(usable.map((p) => ({ lat: p.lat, lng: p.lng, accM: p.acc_m })));
+      setTrack({
+        id: `track-${sessionId}`,
+        name: s.track.detailTitle,
+        geojson: {
+          type: 'Feature',
+          properties: {},
+          geometry: {
+            type: 'LineString',
+            coordinates: smoothed.map((p) => [p.lng, p.lat] as [number, number]),
+          },
+        },
+        bounds: toPaddedBox(bounds),
+        stats: { distanceMeters: 0, pointCount: usable.length },
+      });
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [sessionId, bounds, s.track.detailTitle]);
+
+  if (!track) return null;
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <RouteSketch track={track} insets={{ top: 20, right: 20, bottom: 20, left: 20 }} />
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  screen: { flex: 1, backgroundColor: c.bg },
+  content: { paddingHorizontal: 16, gap: 4 },
+
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 10,
+  },
+  pill: {
+    height: 24,
+    paddingHorizontal: 10,
+    borderRadius: radius.round,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pillText: { ...type.captionMedium },
+
+  title: { ...type.display, color: c.tprim },
+  subtitle: { ...type.label, color: c.tsec },
+
+  mapCard: {
+    height: 260,
+    marginTop: 14,
+    marginBottom: 6,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: c.line,
+    backgroundColor: c.card,
+  },
+
+  note: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 16,
+    padding: 12,
+    borderRadius: radius.md,
+    backgroundColor: c.raised,
+    borderWidth: 1,
+    borderColor: c.line,
+  },
+  noteText: { ...type.caption, color: c.tsec, flex: 1 },
+
+  danger: {
+    marginTop: 20,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.line,
+  },
+  dangerText: { ...type.labelSemibold, color: c.danger },
+
+  missing: { alignItems: 'center', gap: 12, paddingHorizontal: 40 },
+  missingText: { ...type.body, color: c.tsec, textAlign: 'center' },
+  secondary: {
+    marginTop: 6,
+    minHeight: 44,
+    paddingHorizontal: 20,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: c.line,
+    backgroundColor: c.card,
+  },
+  secondaryText: { ...type.labelSemibold, color: c.tprim },
+}));

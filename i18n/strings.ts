@@ -371,6 +371,21 @@ export const en = {
 
     savedToast: 'Track saved',
     discardedToast: 'Track discarded',
+    /** The way out of the summary. Without it, finishing led nowhere. */
+    viewTrack: 'View this track',
+  },
+  /** The saved-track surface: the Tracks segment and one track's summary. */
+  track: {
+    tab: 'Tracks',
+    listEmptyTitle: 'No tracks yet',
+    listEmptyBody: 'Record one and it will be kept here, on this device.',
+    unnamed: 'Untitled track',
+    detailTitle: 'Recorded track',
+    delete: 'Delete this track',
+    deleted: 'Track deleted',
+    /** Shown on a track whose points were partly unusable. */
+    degradedNote:
+      '{n}% of this track was recorded with a weak GPS fix. Those parts are drawn dashed and are not counted in the distance.',
   },
 };
 
@@ -702,6 +717,17 @@ export const zh: Strings = {
 
     savedToast: '軌跡已儲存',
     discardedToast: '軌跡已捨棄',
+    viewTrack: '查看這條軌跡',
+  },
+  track: {
+    tab: '軌跡',
+    listEmptyTitle: '還沒有軌跡',
+    listEmptyBody: '記錄一段之後就會保存在這裡，只存在這台裝置上。',
+    unnamed: '未命名軌跡',
+    detailTitle: '記錄的軌跡',
+    delete: '刪除這條軌跡',
+    deleted: '軌跡已刪除',
+    degradedNote: '這條軌跡有 {n}% 的訊號較弱，那些段落以虛線顯示，且不計入距離。',
   },
 };
 

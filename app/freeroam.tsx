@@ -74,6 +74,16 @@ export default function FreeroamScreen() {
   // it opens a second session alongside one that is still open.
   const recovering = rec.state.phase === 'recovering';
 
+  // Which session's line to draw. Includes 'summary' so a finished track stays on
+  // screen; 'stopping' too, so it does not blink during the save.
+  const drawnSessionId =
+    rec.state.phase === 'recording' ||
+    rec.state.phase === 'paused' ||
+    rec.state.phase === 'stopping' ||
+    rec.state.phase === 'summary'
+      ? rec.state.sessionId
+      : null;
+
   /**
    * One GPS consumer at a time. Once the background task is running it feeds both the
    * stored track and the puck, so the foreground watch is redundant — and two
@@ -113,8 +123,21 @@ export default function FreeroamScreen() {
   const onFinish = async () => {
     const id = await rec.finish();
     if (id) toast(s.record.savedToast);
+    // Half, not peek: the summary's figures and the way to the saved track both live
+    // above the fold at this height.
     setSheetState('half');
   };
+
+  /**
+   * The track just saved, if there is one.
+   *
+   * Finishing deliberately does NOT navigate. Strava lands you on an activity page
+   * because its record screen has no map worth staying on; ours does, and the line is
+   * now kept on screen through 'summary' precisely so the first thing you see after a
+   * walk is the walk. Pushing a near-identical screen over it would mount a second map
+   * to show the same geometry. So the destination is offered, not forced.
+   */
+  const savedSessionId = rec.state.phase === 'summary' ? rec.state.sessionId : null;
 
   // Hoisted because the peek height has to account for it, not just render it.
   const showHint = !!permission?.granted && !position && !live && !recovering;
@@ -140,9 +163,13 @@ export default function FreeroamScreen() {
         />
         {/* Relief under everything, and off when the user turned it off in Profile. */}
         {terrain === 'on' ? <TerrainLayer beforeId="park" dark={scheme === 'dark'} /> : null}
-        {rec.state.phase === 'recording' || rec.state.phase === 'paused' ? (
-          <LiveTrackLayer sessionId={rec.state.sessionId} />
+        {/* 'summary' included deliberately. Finishing used to unmount this, so the
+            track vanished at the exact moment the user wanted to look at it. */}
+        {drawnSessionId ? (
+          <LiveTrackLayer sessionId={drawnSessionId} live={live} />
         ) : null}
+        {/* Only from the foreground watch, which is disabled while recording — the
+            halo would otherwise sit frozen at the last pre-recording fix. */}
         <GpsHalo center={position} accuracyMeters={accuracyMeters} />
         {permission?.granted ? <UserLocation animated /> : null}
       </MapLibreMap>
@@ -244,10 +271,21 @@ export default function FreeroamScreen() {
             )}
           </View>
 
-          {rec.state.phase === 'summary' ? (
-            <Text style={styles.summary}>
-              {formatDistance(rec.stats?.distance_m ?? 0)} · {s.record.savedToast}
-            </Text>
+          {savedSessionId ? (
+            <View style={styles.summaryRow}>
+              <Text style={styles.summary}>
+                {formatDistance(rec.stats?.distance_m ?? 0)} · {s.record.savedToast}
+              </Text>
+              <Pressable
+                onPress={() =>
+                  router.push({ pathname: '/track/[id]', params: { id: savedSessionId } })
+                }
+                accessibilityRole="button"
+                style={styles.viewTrack}>
+                <Text style={styles.viewTrackText}>{s.record.viewTrack}</Text>
+                <Icon name="chevronRight" size={15} color={c.acc} />
+              </Pressable>
+            </View>
           ) : null}
         </View>
       </DraggableSheet>
@@ -277,7 +315,15 @@ const useStyles = makeStyles((c) => ({
   hint: { ...type.caption, color: c.tmut, paddingHorizontal: 20 },
   blocked: { ...type.body, color: c.tsec, paddingHorizontal: 20, paddingTop: 6 },
   warn: { ...type.caption, color: c.warning, paddingHorizontal: 20 },
+  summaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
   summary: { ...type.caption, color: c.tsec, paddingHorizontal: 20 },
+  viewTrack: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 20 },
+  viewTrackText: { ...type.captionMedium, color: c.acc },
 
   controls: { paddingHorizontal: 20, gap: 10 },
   start: {

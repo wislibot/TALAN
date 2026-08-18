@@ -18,7 +18,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { ASCENT_HYST_M, MIN_MOVE_M, WARMUP_MS } from '../lib/tracking/constants';
 import type { RawFix } from '../lib/tracking/filter';
 import { foldBatch, type FoldState } from '../lib/tracking/fold';
-import { ADDED_COLUMNS, CREATE_SQL } from '../lib/tracking/schema';
+import { smoothTrack } from '../lib/tracking/smooth';
+import { ADDED_COLUMNS, CREATE_SQL, EXTENT_SQL } from '../lib/tracking/schema';
 import { haversineM } from '../lib/tracking/stats';
 
 const START = 1_700_000_000_000;
@@ -211,6 +212,90 @@ console.log('Correctness');
   );
 }
 
+// ---------------------------------------------------- vehicle speed and smoothing
+console.log('\nVehicle speed and smoothing');
+{
+  // A bus at 15 m/s used to be flagged invalid by MAX_SPEED_MS = 8 and silently
+  // excluded from distance. It must count now.
+  const BUS_MS = 15;
+  const STEP_M = BUS_MS * 3; // 3s between fixes
+  const fixes = Array.from({ length: 40 }, (_, i) => fix(i, { northM: i * STEP_M }));
+  const out = foldBatch(freshState(), fixes);
+  const invalid = out.points.filter((p) => p.valid === 0).length;
+  const truth = (fixes.length - 1) * STEP_M;
+  check(
+    'a bus ride counts toward distance',
+    invalid === 0 && out.state.distanceM > truth * 0.9,
+    BUS_MS + ' m/s (' + (BUS_MS * 3.6).toFixed(0) + ' km/h) -> ' + out.state.distanceM.toFixed(0) +
+      ' m of a real ' + truth.toFixed(0) + ' m, ' + invalid + ' flagged invalid',
+  );
+}
+
+{
+  // The gate must still catch a genuine teleport.
+  const fixes = [
+    fix(0, { northM: 0 }),
+    fix(1, { northM: 20 }),
+    fix(2, { northM: 5000 }), // 5 km in 3 s = 1666 m/s
+    fix(3, { northM: 40 }),
+  ];
+  const out = foldBatch(freshState(), fixes);
+  check(
+    'a physically impossible jump is still excluded',
+  out.points.filter((p) => p.valid === 0).length >= 1 && out.state.distanceM < 200,
+    out.points.filter((p) => p.valid === 0).length + ' flagged invalid, distance ' +
+      out.state.distanceM.toFixed(0) + ' m',
+  );
+}
+
+{
+  // Smoothing must reduce cross-track wander without moving the endpoints.
+  const N = 60;
+  const truthLat = LAT0;
+  const noisy = Array.from({ length: N }, (_, i) => ({
+    lat: truthLat + (Math.sin(i * 2.399963) * 18) / M_PER_DEG_LAT,
+    lng: LNG0 + (i * 10) / (M_PER_DEG_LAT * Math.cos((LAT0 * Math.PI) / 180)),
+    accM: 20,
+  }));
+  const smoothed = smoothTrack(noisy);
+  const dev = (pts: { lat: number }[]) =>
+    pts.reduce((a, p) => a + Math.abs(p.lat - truthLat) * M_PER_DEG_LAT, 0) / pts.length;
+  const before = dev(noisy);
+  const after = dev(smoothed);
+  const endsFixed =
+    smoothed[0].lat === noisy[0].lat &&
+    smoothed[N - 1].lat === noisy[N - 1].lat &&
+    smoothed[0].lng === noisy[0].lng &&
+    smoothed[N - 1].lng === noisy[N - 1].lng;
+  check(
+    'smoothing reduces wander and pins both endpoints',
+    after < before * 0.75 && endsFixed,
+    'mean cross-track ' + before.toFixed(1) + ' m -> ' + after.toFixed(1) + ' m; endpoints ' +
+      (endsFixed ? 'unchanged' : 'MOVED'),
+  );
+}
+
+{
+  // An inaccurate fix must pull the line less than an accurate one.
+  const base = { lat: LAT0, lng: LNG0 };
+  const off = 30 / M_PER_DEG_LAT;
+  const mk = (accM: number) => [
+    { lat: base.lat, lng: base.lng, accM: 5 },
+    { lat: base.lat, lng: base.lng + 0.0001, accM: 5 },
+    { lat: base.lat + off, lng: base.lng + 0.0002, accM: accM },
+    { lat: base.lat, lng: base.lng + 0.0003, accM: 5 },
+    { lat: base.lat, lng: base.lng + 0.0004, accM: 5 },
+  ];
+  const pullTrusted = Math.abs(smoothTrack(mk(5))[2].lat - base.lat) * M_PER_DEG_LAT;
+  const pullDoubted = Math.abs(smoothTrack(mk(50))[2].lat - base.lat) * M_PER_DEG_LAT;
+  check(
+    'a doubtful fix moves the line less than a trusted one',
+    pullDoubted < pullTrusted,
+    'same 30 m excursion: at +/-5 m it pulls ' + pullTrusted.toFixed(1) +
+      ' m, at +/-50 m only ' + pullDoubted.toFixed(1) + ' m',
+  );
+}
+
 // ------------------------------------------------------------------ fold cost
 console.log('\nFold cost — 20,000 points in realistic batches');
 {
@@ -244,6 +329,58 @@ console.log('\nFold cost — 20,000 points in realistic batches');
     `first 5k ${first.toFixed(2)} ms/1k → last 5k ${last.toFixed(2)} ms/1k; ` +
       `final total ${(state.distanceM / 1000).toFixed(2)} km, ${state.pointCount} points`,
   );
+}
+
+// ------------------------------------------------------------------- extent query
+console.log('\nTrack extent — the shipped EXTENT_SQL, via node:sqlite');
+{
+  const db = new DatabaseSync(':memory:');
+  db.exec(CREATE_SQL);
+  db.prepare(
+    `insert into track_sessions (id, started_at, status) values ('s1', 0, 'saved')`,
+  ).run();
+  const ins = db.prepare(
+    `insert into track_points (session_id, seq, at, lat, lng, alt_m, acc_m, speed_ms, moving, valid)
+     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  // A tidy little box, plus one multipath excursion a whole degree away — the case the
+  // bounds must ignore or the summary frames itself around its worst measurement.
+  ins.run('s1', 0, 0, 24.8, 121.0, null, 10, null, 1, 1);
+  ins.run('s1', 1, 1000, 24.81, 121.01, null, 10, null, 1, 1);
+  ins.run('s1', 2, 2000, 25.8, 122.0, null, 90, null, 1, 0);
+  // A second session must not leak into the first one's numbers.
+  db.prepare(`insert into track_sessions (id, started_at, status) values ('s2', 0, 'saved')`).run();
+  ins.run('s2', 0, 0, 10, 10, null, 5, null, 1, 1);
+
+  const row = db.prepare(EXTENT_SQL).get('s1') as {
+    west: number | null;
+    south: number | null;
+    east: number | null;
+    north: number | null;
+    total: number;
+    invalid: number;
+  };
+
+  const boundsRight =
+    row.west === 121.0 && row.south === 24.8 && row.east === 121.01 && row.north === 24.81;
+  check(
+    'the extent ignores flagged points and stays inside one session',
+    boundsRight && row.total === 3 && row.invalid === 1,
+    `bounds [${row.west}, ${row.south}, ${row.east}, ${row.north}], ` +
+      `${row.total} points of which ${row.invalid} flagged`,
+  );
+
+  // A session whose every point is flagged has nothing to frame. The four mins must
+  // come back null rather than 0 — a 0/0 box is the Gulf of Guinea.
+  db.prepare(`insert into track_sessions (id, started_at, status) values ('s3', 0, 'saved')`).run();
+  ins.run('s3', 0, 0, 24.8, 121.0, null, 200, null, 1, 0);
+  const none = db.prepare(EXTENT_SQL).get('s3') as { west: number | null; total: number };
+  check(
+    'a session with no trustworthy point reports no bounds',
+    none.west === null && none.total === 1,
+    `west is ${String(none.west)} over ${none.total} point(s)`,
+  );
+  db.close();
 }
 
 // -------------------------------------------------------------- schema/migration
