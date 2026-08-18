@@ -186,16 +186,6 @@ export default function FreeroamScreen() {
         <Icon name="back" size={20} color={c.tprim} />
       </Pressable>
 
-      {/* Bottom-left above the sheet, as on the fullscreen map. Top-right put its
-          two lines straight under the back button. */}
-      <View
-        style={[
-          styles.credit,
-          { bottom: (live ? PEEK_LIVE : PEEK_IDLE) + (showHint ? PEEK_HINT : 0) + 12 },
-        ]}>
-        <Attribution />
-      </View>
-
       <DraggableSheet
         state={sheetState}
         onChange={setSheetState}
@@ -205,6 +195,11 @@ export default function FreeroamScreen() {
           (showHint ? PEEK_HINT : 0) +
           (recovering ? PEEK_HINT : 0)
         }
+        /* Bottom-left, riding the sheet's top edge. It used to be pinned to the peek
+           height, which was right until Finish opened the sheet to half and printed the
+           credit across the summary's own figures. Top-right is not an option either —
+           its three lines land straight under the back button. */
+        aboveSheet={<Attribution />}
         grabberLabel={s.record.title}>
         <View style={styles.sheetBody}>
           {!permission?.granted && !live ? (
@@ -312,7 +307,6 @@ const useStyles = makeStyles((c) => ({
     borderWidth: 1,
     borderColor: c.line,
   },
-  credit: { position: 'absolute', left: 16, zIndex: 6 },
 
   sheetBody: { gap: 12 },
   hint: { ...type.caption, color: c.tmut, paddingHorizontal: 20 },

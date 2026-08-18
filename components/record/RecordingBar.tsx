@@ -139,15 +139,16 @@ export function RecordingBar() {
 }
 
 const useStyles = makeStyles((c) => ({
-  wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  // paddingHorizontal here rather than margin on the bar — see TalanTabBar's wrap.
+  wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', paddingHorizontal: 16 },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    // Same width budget and insets as the tab pill, so the two read as one stack.
+    // Same width budget as the tab pill, so the two read as one stack.
     width: '100%',
     maxWidth: 380,
-    marginHorizontal: 16,
+    alignSelf: 'stretch',
     paddingHorizontal: 14,
     height: 42,
     borderRadius: radius.pill,

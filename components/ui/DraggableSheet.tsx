@@ -49,6 +49,18 @@ interface DraggableSheetProps {
   /** Overrides `PEEK_VISIBLE` for one instance — the record sheet is taller. */
   peekVisible?: number;
   /**
+   * Content pinned just above the sheet's top edge, riding with it as it moves.
+   *
+   * For the things that must stay on the map but must never end up underneath the
+   * sheet — data attribution above all, which a licence requires to be visible and
+   * which a caller cannot place correctly on its own: the sheet's height depends on
+   * `peekVisible` and on which snap it is resting at, and a caller that hard-codes the
+   * peek height gets it wrong the moment the sheet is dragged up. That is exactly what
+   * happened on the record screen — finishing a recording opens the sheet to half, and
+   * the credit ended up printed across the summary's own figures.
+   */
+  aboveSheet?: React.ReactNode;
+  /**
    * What the grabber announces. Required rather than defaulted: "sheet handle" tells
    * a screen-reader user nothing about what is inside, and each screen knows.
    */
@@ -62,6 +74,7 @@ export function DraggableSheet({
   onChange,
   height,
   peekVisible = PEEK_VISIBLE,
+  aboveSheet,
   grabberLabel,
   style,
   children,
@@ -117,7 +130,18 @@ export function DraggableSheet({
   if (!height) return null;
 
   return (
-    <Animated.View style={[styles.sheet, { height: sheetH }, sheetStyle, style]}>
+    <>
+      {/* A sibling rather than a child: translated by the same value, so it tracks the
+          sheet's top edge exactly, with none of the Android clipping that comes from
+          drawing outside a parent's bounds. */}
+      {aboveSheet ? (
+        <Animated.View
+          pointerEvents="box-none"
+          style={[styles.aboveSheet, { bottom: sheetH + 12 }, sheetStyle]}>
+          {aboveSheet}
+        </Animated.View>
+      ) : null}
+      <Animated.View style={[styles.sheet, { height: sheetH }, sheetStyle, style]}>
       <GestureDetector gesture={grabberGesture}>
         <View
           // `button`, not `adjustable`, and deliberately. `adjustable` advertises
@@ -131,8 +155,9 @@ export function DraggableSheet({
           <View style={styles.grabber} />
         </View>
       </GestureDetector>
-      {children}
-    </Animated.View>
+        {children}
+      </Animated.View>
+    </>
   );
 }
 
@@ -160,6 +185,7 @@ const useStyles = makeStyles((c) => ({
     shadowOffset: { width: 0, height: -14 },
     elevation: 24,
   },
+  aboveSheet: { position: 'absolute', left: 16, right: 16, zIndex: 5, alignItems: 'flex-start' },
   grabberHit: { height: 28, alignItems: 'center', justifyContent: 'center' },
   grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: c.line },
 }));

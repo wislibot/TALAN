@@ -82,6 +82,11 @@ const useStyles = makeStyles((c) => ({
     left: 0,
     right: 0,
     alignItems: 'center',
+    // The inset lives here, not on the pill. As `marginHorizontal` on a `width: '100%'`
+    // child it did nothing: 100% is already the full screen, so the margins pushed the
+    // pill wider than the screen and its rounded ends were cut off at both edges —
+    // measured flush to x=3 and x=1076 on a 1080px device.
+    paddingHorizontal: 16,
   },
   pill: {
     width: '100%',
@@ -90,10 +95,10 @@ const useStyles = makeStyles((c) => ({
     // so a long label shrinks its own column instead of shoving its neighbours.
     maxWidth: 380,
     height: TAB_BAR_HEIGHT,
+    alignSelf: 'stretch',
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 10,
-    marginHorizontal: 16,
     backgroundColor: c.raised,
     borderWidth: 1,
     borderColor: c.line,
