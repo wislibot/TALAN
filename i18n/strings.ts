@@ -141,7 +141,7 @@ export const en = {
     terrainOn: 'On',
     terrainOff: 'Off',
     terrainHint:
-      'Shows the shape of the ground on maps. Turn it off if the shading is hard to look at.',
+      'Shades the shape of the ground and draws contour lines on maps. Turn it off if the shading is hard to look at.',
     storage: 'Map storage',
     clearCache: 'Clear cached map tiles',
     clearCacheHint:
@@ -518,7 +518,7 @@ export const zh: Strings = {
     terrain: '地形陰影',
     terrainOn: '開啟',
     terrainOff: '關閉',
-    terrainHint: '在地圖上顯示地形起伏。如果看起來不舒服，可以關閉。',
+    terrainHint: '在地圖上顯示地形起伏與等高線。如果看起來不舒服，可以關閉。',
     storage: '地圖儲存空間',
     clearCache: '清除地圖暫存',
     clearCacheHint: '釋放僅瀏覽過的地圖範圍所佔用的空間。已下載的離線地圖會保留。',

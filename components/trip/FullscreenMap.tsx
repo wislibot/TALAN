@@ -23,7 +23,7 @@ import {
   Attribution,
   FacilityMarkers,
   RouteLayer,
-  TerrainLayer,
+  ReliefLayer,
   getTrailFacilities,
   getTrailTrack,
   useUserLocation,
@@ -128,7 +128,7 @@ function RealMap({ trailId }: { trailId: string }) {
       />
       {/* Relief first, so it sits under the route and the markers.
           Off entirely when the user has turned terrain off in Profile. */}
-      {terrain === 'on' ? <TerrainLayer dark={scheme === 'dark'} /> : null}
+      {terrain === 'on' ? <ReliefLayer dark={scheme === 'dark'} /> : null}
       <RouteLayer track={track} />
       <FacilityMarkers facilities={facilities} />
       {permission?.granted ? <UserLocation animated /> : null}

@@ -80,6 +80,107 @@ export const TERRAIN_DEM_ENCODING = 'terrarium' as const;
  */
 export const TERRAIN_DEM_MAX_ZOOM = 11;
 
+/**
+ * Taiwan shaded relief and contours, from the NLSC's open WMTS.
+ *
+ * This is the answer to "the map does not look like AllTrails". The gap was never the
+ * renderer — MapLibre draws whatever it is given — it was that a *street* style has
+ * nothing to say about ground with no roads on it, so a 3,000 m ridge rendered as a flat
+ * green field. AllTrails and Gaia look the way they do because a cartographer tinted the
+ * terrain; ours computed a hillshade on the phone from raw elevation, which is why it
+ * came out harsh enough for a tester to call it dizzying.
+ *
+ * MOI_SHADERMAP is that cartographer's version for Taiwan: a hypsometric tint — green
+ * lowlands through tan to pink at altitude — with soft, low-contrast shading already
+ * baked in. Measured over 合歡山 and 新竹, August 2026: HTTP 200 at z8–z17, 30–160 KB
+ * per 256px tile, RGBA.
+ *
+ * Two properties make it usable with no geofence:
+ *
+ *   • Inside Taiwan every pixel is alpha 255. It is the ground, not a wash.
+ *   • Outside Taiwan the tile is 854 bytes and alpha 0 at every pixel — verified over
+ *     Tokyo. Panning off the island simply stops painting relief; there is no bbox test
+ *     to keep in sync with the data.
+ *
+ * WMTS RESTful order is `{TileMatrix}/{TileRow}/{TileCol}`, i.e. z/y/x — not the z/x/y
+ * most XYZ templates use. Both tile schemes are top-left origin, so no `scheme: 'tms'`.
+ *
+ * Licence: NLSC open data, no registration and no key, and its Open Government Data
+ * License requires the credit below to stay on screen.
+ */
+export const NLSC_RELIEF_TILES =
+  'https://wmts.nlsc.gov.tw/wmts/MOI_SHADERMAP/default/GoogleMapsCompatible/{z}/{y}/{x}';
+
+/**
+ * Contour lines with their elevations labelled, 20% white wash over transparent.
+ *
+ * A separate source because contours are **not** in the OpenMapTiles schema — no style
+ * against those vector tiles can draw them, at any effort. Verified RGBA with alpha 0
+ * across the background and ~51/255 in the wash, so it layers over the relief without
+ * washing it out.
+ */
+export const NLSC_CONTOUR_TILES =
+  'https://wmts.nlsc.gov.tw/wmts/MOI_CONTOUR_2/default/GoogleMapsCompatible/{z}/{y}/{x}';
+
+/** NLSC tiles are 256px. MapLibre's RasterSource defaults to 512 and would misalign. */
+export const NLSC_TILE_SIZE = 256;
+
+/**
+ * Highest NLSC zoom to request — one below what the service offers.
+ *
+ * z17 answers 200, so this is our choice. Overzooming a z16 tile costs one request
+ * instead of four and smooths the relief slightly, which is the direction this app has
+ * wanted every time relief has been tuned.
+ */
+export const NLSC_MAX_ZOOM = 16;
+
+/** Contours below this are hairball, not information. */
+export const NLSC_CONTOUR_MIN_ZOOM = 12;
+
+/**
+ * Where relief and contours slot into each basemap style.
+ *
+ * These differ per style because **the two OpenFreeMap styles do not share layer ids**,
+ * which was quietly breaking things: `beforeId="park"` was hard-coded at the call sites,
+ * `park` exists only in `liberty`, and MLRNLayer's `addBelow` routes through
+ * `MLRNMapView.waitForLayer` — an unknown id parks the callback in `layerWaiters`
+ * forever and the layer is *silently never added*. No crash, no log. So in the dark
+ * theme the hillshade had simply never been drawn.
+ *
+ * Light (`liberty`, verified order): background, natural_earth, park, landuse_*,
+ * landcover_* … waterway_*, water, roads, labels. Relief goes in below `park` so the
+ * translucent landcover fills (park 0.7, wood 0.4, grass 0.3) tint forest *on top of*
+ * real terrain — the standard topo composition, and the reason relief belongs under
+ * them rather than over.
+ *
+ * Dark: background, water, landcover_*, landuse_park, waterway, … Water sits second
+ * there, so relief goes in below it and the sea stays dark.
+ *
+ * Contours sit higher than relief on purpose: under the landcover fills their labelled
+ * elevations lose 40–70% of their contrast, and an unreadable contour label is just
+ * texture.
+ */
+export const RELIEF_BEFORE_ID = 'park';
+export const RELIEF_BEFORE_ID_DARK = 'water';
+export const CONTOUR_BEFORE_ID = 'waterway_tunnel';
+export const CONTOUR_BEFORE_ID_DARK = 'waterway';
+
+/**
+ * Relief opacity per theme.
+ *
+ * Full strength in light: it is the ground, and the landcover above it does the muting.
+ * Much lower in dark, where a pale hypsometric tint at full strength would turn a night
+ * map back into a day map — the one thing you do not want in your hand at 04:00 on a
+ * ridge.
+ */
+export const RELIEF_OPACITY = 1;
+export const RELIEF_OPACITY_DARK = 0.35;
+export const CONTOUR_OPACITY = 0.55;
+export const CONTOUR_OPACITY_DARK = 0.5;
+
+/** Credit for the NLSC relief and contours. Their licence requires it on screen. */
+export const NLSC_ATTRIBUTION = '地形 © 內政部國土測繪中心';
+
 /** Attribution text we must keep visible on the map (OSM requirement). */
 export const OSM_ATTRIBUTION = '© OpenStreetMap contributors';
 

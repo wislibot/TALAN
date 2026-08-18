@@ -24,7 +24,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
-import { TerrainLayer, type BoundingBox, type RouteTrack } from '@/components/map';
+import { ReliefLayer, type BoundingBox, type RouteTrack } from '@/components/map';
 import { LiveTrackLayer } from '@/components/record/LiveTrackLayer';
 import { StatGrid, formatSessionDate } from '@/components/record/RecordStats';
 import { RouteSketch } from '@/components/trip/RouteSketch';
@@ -212,7 +212,9 @@ function TrackMapCard({ sessionId, bounds }: { sessionId: string; bounds: TrackB
           // and the card fills with blank landcover.
           maxZoom={16}
         />
-        {terrain === 'on' ? <TerrainLayer beforeId="park" dark={scheme === 'dark'} /> : null}
+        {/* No contours on a 260pt card: the lines are finer than it can resolve and
+            read as noise rather than terrain. */}
+        {terrain === 'on' ? <ReliefLayer dark={scheme === 'dark'} contours={false} /> : null}
         {/* One-shot: a finished session cannot grow, so polling SQLite every second
             would query forever for rows that never change. */}
         <LiveTrackLayer sessionId={sessionId} live={false} />

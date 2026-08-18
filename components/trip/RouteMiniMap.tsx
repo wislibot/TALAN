@@ -23,7 +23,7 @@ import { Camera, Map as MapLibreMap } from '@maplibre/maplibre-react-native';
 import { useMemo } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { RouteLayer, TerrainLayer, getTrailTrack, type BoundingBox } from '@/components/map';
+import { ReliefLayer, RouteLayer, getTrailTrack, type BoundingBox } from '@/components/map';
 import { RouteSketch } from '@/components/trip/RouteSketch';
 import { useMapReady } from '@/hooks/use-map-ready';
 import { useMapStyle } from '@/hooks/use-map-style';
@@ -100,9 +100,10 @@ export function RouteMiniMap({ trailId, style }: RouteMiniMapProps) {
           // you where the trail actually is.
           maxZoom={15}
         />
-        {/* Relief first, so it sits under the route rather than over it.
+        {/* Relief first, so it sits under the route rather than over it. Contours off:
+            this card is 172pt tall and their labels would be illegible at that size.
             Off entirely when the user has turned terrain off in Profile. */}
-        {terrain === 'on' ? <TerrainLayer dark={scheme === 'dark'} /> : null}
+        {terrain === 'on' ? <ReliefLayer dark={scheme === 'dark'} contours={false} /> : null}
         <RouteLayer track={track} />
       </MapLibreMap>
     </View>

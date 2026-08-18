@@ -23,7 +23,7 @@ import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
-import { Attribution, TerrainLayer, useUserLocation } from '@/components/map';
+import { Attribution, ReliefLayer, useUserLocation } from '@/components/map';
 import { GpsHalo } from '@/components/record/GpsHalo';
 import { LiveTrackLayer } from '@/components/record/LiveTrackLayer';
 import { PrimaryStat, StatGrid, formatDistance } from '@/components/record/RecordStats';
@@ -161,8 +161,11 @@ export default function FreeroamScreen() {
           // is disorienting when you are trying to read terrain.
           trackUserLocation={live && position ? 'default' : undefined}
         />
-        {/* Relief under everything, and off when the user turned it off in Profile. */}
-        {terrain === 'on' ? <TerrainLayer beforeId="park" dark={scheme === 'dark'} /> : null}
+        {/* Relief under the landcover, contours over it — ReliefLayer picks its own
+            anchors per theme, because the light and dark styles do not share layer ids
+            and a wrong beforeId is dropped in silence. Off when the user turned terrain
+            off in Profile. */}
+        {terrain === 'on' ? <ReliefLayer dark={scheme === 'dark'} /> : null}
         {/* 'summary' included deliberately. Finishing used to unmount this, so the
             track vanished at the exact moment the user wanted to look at it. */}
         {drawnSessionId ? (
