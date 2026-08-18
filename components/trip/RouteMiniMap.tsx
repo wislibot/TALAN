@@ -100,10 +100,9 @@ export function RouteMiniMap({ trailId, style }: RouteMiniMapProps) {
           // you where the trail actually is.
           maxZoom={15}
         />
-        {/* Relief first, so it sits under the route rather than over it. Contours off:
-            this card is 172pt tall and their labels would be illegible at that size.
-            Off entirely when the user has turned terrain off in Profile. */}
-        {terrain === 'on' ? <ReliefLayer dark={scheme === 'dark'} contours={false} /> : null}
+        {/* Relief first, so it sits under the route rather than over it. Off entirely
+            when the user has turned terrain off in Profile. */}
+        {terrain === 'on' ? <ReliefLayer dark={scheme === 'dark'} /> : null}
         <RouteLayer track={track} />
       </MapLibreMap>
     </View>

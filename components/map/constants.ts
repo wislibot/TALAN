@@ -97,10 +97,12 @@ export const TERRAIN_DEM_MAX_ZOOM = 11;
  *
  * Two properties make it usable with no geofence:
  *
- *   • Inside Taiwan every pixel is alpha 255. It is the ground, not a wash.
- *   • Outside Taiwan the tile is 854 bytes and alpha 0 at every pixel — verified over
- *     Tokyo. Panning off the island simply stops painting relief; there is no bbox test
- *     to keep in sync with the data.
+ *   • On land every pixel is alpha 255. It is the ground, not a wash.
+ *   • Off it — the Taiwan Strait as much as Tokyo — the tile is the same 854-byte fully
+ *     transparent PNG, and the coastline between the two is a clean alpha edge. So the
+ *     sea and everywhere abroad simply keep the basemap's own colours; there is no bbox
+ *     test to hold in sync with the data, and nothing to stop relief being stacked above
+ *     the style's water fill.
  *
  * WMTS RESTful order is `{TileMatrix}/{TileRow}/{TileCol}`, i.e. z/y/x — not the z/x/y
  * most XYZ templates use. Both tile schemes are top-left origin, so no `scheme: 'tms'`.
@@ -147,21 +149,33 @@ export const NLSC_CONTOUR_MIN_ZOOM = 12;
  * forever and the layer is *silently never added*. No crash, no log. So in the dark
  * theme the hillshade had simply never been drawn.
  *
- * Light (`liberty`, verified order): background, natural_earth, park, landuse_*,
- * landcover_* … waterway_*, water, roads, labels. Relief goes in below `park` so the
- * translucent landcover fills (park 0.7, wood 0.4, grass 0.3) tint forest *on top of*
- * real terrain — the standard topo composition, and the reason relief belongs under
- * them rather than over.
+ * Light (`liberty`, verified order): background, natural_earth, park, park_outline,
+ * landuse_residential, landcover_*, waterway_*, water, roads, labels.
  *
- * Dark: background, water, landcover_*, landuse_park, waterway, … Water sits second
- * there, so relief goes in below it and the sea stays dark.
+ * Relief slots **between `park` and `park_outline`**, which is a narrower gap than it
+ * looks. One layer lower and 玉山國家公園 renders as a flat pale-green blob — `park` is
+ * `#d8e8c8` at 0.7 — smothering the terrain over precisely the ground this app exists
+ * for; that was visible on the emulator the first time this ran. One layer higher and
+ * the relief covers `park_outline`, the dashed line that is the only remaining mark of
+ * a park boundary, which matters here because entering one needs a 入園證. Between the
+ * two, terrain wins and the boundary survives — the same choice Gaia and CalTopo make,
+ * drawing protected areas as outlines rather than fills.
+ *
+ * Above it the translucent landcover fills (wood 0.4, grass 0.3) still tint forest onto
+ * real terrain, and `water` still paints lakes and rivers blue over it.
+ *
+ * Dark: background, water, landcover_*, landuse_park, waterway, … `landuse_park` is
+ * flat `rgb(32,32,32)` at full opacity there, so relief goes in above it, at `waterway`.
+ * That leaves relief above `water` too — harmless, because NLSC draws no sea: a tile
+ * over the Taiwan Strait is the same 854-byte fully transparent PNG as one over Tokyo,
+ * and the coastline is a clean alpha edge, verified pixel by pixel.
  *
  * Contours sit higher than relief on purpose: under the landcover fills their labelled
  * elevations lose 40–70% of their contrast, and an unreadable contour label is just
  * texture.
  */
-export const RELIEF_BEFORE_ID = 'park';
-export const RELIEF_BEFORE_ID_DARK = 'water';
+export const RELIEF_BEFORE_ID = 'park_outline';
+export const RELIEF_BEFORE_ID_DARK = 'waterway';
 export const CONTOUR_BEFORE_ID = 'waterway_tunnel';
 export const CONTOUR_BEFORE_ID_DARK = 'waterway';
 

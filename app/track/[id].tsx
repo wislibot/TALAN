@@ -212,9 +212,7 @@ function TrackMapCard({ sessionId, bounds }: { sessionId: string; bounds: TrackB
           // and the card fills with blank landcover.
           maxZoom={16}
         />
-        {/* No contours on a 260pt card: the lines are finer than it can resolve and
-            read as noise rather than terrain. */}
-        {terrain === 'on' ? <ReliefLayer dark={scheme === 'dark'} contours={false} /> : null}
+        {terrain === 'on' ? <ReliefLayer dark={scheme === 'dark'} /> : null}
         {/* One-shot: a finished session cannot grow, so polling SQLite every second
             would query forever for rows that never change. */}
         <LiveTrackLayer sessionId={sessionId} live={false} />

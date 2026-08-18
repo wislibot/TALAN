@@ -16,13 +16,16 @@
  *
  * Three things make this simple rather than clever:
  *
- * **No geofence.** The relief is opaque inside Taiwan and alpha 0 outside it, verified
- * pixel by pixel. Panning off the island stops painting relief on its own, so there is no
- * bounding box to keep in step with the data.
+ * **No geofence.** The relief is opaque on land and alpha 0 off it — the Taiwan Strait
+ * as much as Tokyo — verified pixel by pixel, with a clean alpha edge at the coast.
+ * Panning off the island stops painting relief on its own, so there is no bounding box to
+ * keep in step with the data, and the sea keeps the basemap's own colour.
  *
- * **Relief under the landcover, contours over it.** The style's park/wood/grass fills are
- * translucent, so forest tints real terrain instead of hiding it. Contour labels put
- * through the same fills lose most of their contrast, so they go above.
+ * **Above the park fill, under the landcover, and contours over both.** A national park
+ * renders as a flat pale-green polygon at 0.7 that smothers the terrain, so relief goes
+ * over it and the dashed boundary line stays visible above; the wood and grass fills at
+ * 0.3–0.4 do tint forest onto real terrain, so relief stays under those. Contour labels
+ * put through any of it lose most of their contrast, so they go on top.
  *
  * **Per-theme anchors.** The light and dark styles do not share layer ids, and an unknown
  * `beforeId` makes MapLibre drop the layer in silence — see RELIEF_BEFORE_ID.
@@ -58,8 +61,17 @@ interface ReliefLayerProps {
   /**
    * Draw labelled contour lines over the relief.
    *
-   * On by default on full-screen maps and worth turning off on a small card, where the
-   * lines are finer than the card can resolve and read as noise.
+   * On everywhere, including the small cards, and that is a correction: the first pass
+   * turned them off below full-screen on the assumption that the lines would be finer
+   * than a 172pt card could resolve. Rendering the two side by side over 特富野古道
+   * settled it — a hypsometric tint alone at hiking zoom is a soft brown field, because
+   * one mountainside sits inside one elevation band and OSM has almost no landcover
+   * there to break it up. The contours are what carry the shape, and their labels are
+   * what turn "somewhere on a slope" into "the 2400 m contour". At z12 NLSC widens the
+   * interval to 500 m on its own, so the lines never crowd.
+   *
+   * Kept as a prop for a surface that genuinely cannot afford them, not because any
+   * current one wants them off.
    */
   contours?: boolean;
 }
