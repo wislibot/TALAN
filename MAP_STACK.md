@@ -138,10 +138,23 @@ Custom-plan only. Stadia reports >99.9% and is a small, focused shop; Mapbox has
 incidents tracked since April 2020, though mostly against Search and Traffic rather than
 base tiles.
 
-The more useful reliability question is not uptime but **terms risk**, and there Mapbox
-has the worst record of the three: Mapbox GL JS went proprietary in December 2020, and
-MapLibre — the renderer this app runs on — exists because of it. A vendor that has already
-changed the licence under its users once is a different kind of bet from one that has not.
+The more useful reliability question is not uptime but **terms risk**. On 8 December 2020
+Mapbox shipped GL JS v2 under a proprietary licence requiring a commercial agreement; v1.13
+and earlier stay BSD-3-Clause forever, so nothing was taken back, but the free line ended
+there. The same happened to the native SDKs. The community forked the last open versions,
+and that fork is MapLibre — the renderer this app runs on. Switching to Mapbox would mean
+adopting the thing people forked away from.
+
+**The mirror image is worth stating, because this project has felt it.** MapLibre's risk is
+not licensing, it is resourcing. AWS, Meta and Microsoft sponsor it and it has a governing
+board, but the organisation says plainly that funding does not cover full-time maintainers
+for both GL JS and Native. Native is the under-served half, and the bill has come due here
+more than once: hillshade paint properties that silently do not cross the native bridge,
+3D terrain still unshipped after five years, `useFrozenId` crashing the app on a prop change
+that any reconciler would make.
+
+So both are bets, of different kinds: commercial terms risk on one side, under-resourced
+open source on the other. Neither is the safe option; they just fail differently.
 
 ## Conclusion
 
