@@ -11,29 +11,55 @@ export const HEHUANSHAN_CENTER: LngLat = [121.27, 24.14];
 export const DEFAULT_ZOOM = 12.5;
 
 /**
- * Map style for Stage A.
+ * The old OpenFreeMap styles. Kept only as a record of what the app rendered before
+ * going worldwide — nothing reads them now; `useMapStyle` returns Mapbox URLs.
  *
- * OpenFreeMap serves OpenStreetMap-derived vector tiles, glyphs and sprites for
- * free with no API key and an open usage policy, so it is safe to render and to
- * cache offline (unlike Google/Mapbox, whose terms forbid caching). In Stage B
- * this is swapped for a self-hosted/bundled style backed by our own PMTiles so
- * that nothing loads from the network at runtime.
- *
- * Tiles top out at zoom 14, which bounds {@link HEHUANSHAN_REGION}'s maxZoom.
+ * They were the right call while the app was Taiwan-only: free, keyless, and with terms
+ * that permitted the bulk offline downloading the app is built around. What ended that
+ * was coverage, not cost. `liberty` is a *street* style, so outside Taiwan the app drew
+ * a road atlas — see MAP_STACK.md.
  */
 export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 
 /**
- * Dark counterpart, used when the app is in its dark theme.
- *
- * Both styles read the same `openmaptiles` vector source
- * (`https://tiles.openfreemap.org/planet`) and differ only in client-side paint, so
- * following the theme costs nothing offline: a region downloaded in one renders in
- * the other from the same cached tiles. That matters here more than it looks —
- * a full-brightness white map is the one thing on this app you do not want in your
- * hand at 04:00 on a ridge.
+ * Dark counterpart. Also unused — Mapbox has no dark Outdoors, and its dark style
+ * carries no terrain at all, so the dark theme now keeps Outdoors and lets the app's own
+ * chrome carry the night look. See `useMapStyle`.
  */
 export const MAP_STYLE_URL_DARK = 'https://tiles.openfreemap.org/styles/dark';
+
+/**
+ * Mapbox styles — the global ground, once the app stopped being Taiwan-only.
+ *
+ * The reason for the switch is in MAP_STACK.md, but the short version is that
+ * `liberty` is a *street* style: outside Taiwan the app drew a road atlas, because all
+ * of its terrain came from NLSC and NLSC stops at the coastline. Mapbox Outdoors carries
+ * `hillshade` and `contour-line` as style layers, worldwide.
+ *
+ * There is no dark Outdoors. Mapbox's dark style is a street style with no terrain at
+ * all, which would undo the whole point, so the dark theme keeps Outdoors and leans on
+ * the app's own dark chrome instead. Better a light map with real terrain than a dark
+ * one with none — and this is why the two grounds no longer need separate anchors.
+ */
+export const MAPBOX_STYLE_OUTDOORS = 'mapbox://styles/mapbox/outdoors-v12';
+
+/** Global imagery with roads and labels over it — the worldwide half of satellite mode. */
+export const MAPBOX_STYLE_SATELLITE = 'mapbox://styles/mapbox/satellite-streets-v12';
+
+/**
+ * Where the NLSC rasters slot into a Mapbox style.
+ *
+ * `tunnel-minor-case` is the first road layer in **both** `outdoors-v12` (index 21) and
+ * `satellite-streets-v12` (index 2), which is why one constant covers both and the
+ * per-theme anchor pairs the MapLibre build needed are gone.
+ *
+ * Everything below it is ground — Mapbox's own `land`, `landcover`, `national-park`,
+ * `water`, `hillshade` (13) and `contour-line` (14). Everything above is roads, paths,
+ * buildings and labels. So inside Taiwan the NLSC relief covers Mapbox's terrain with
+ * better terrain, and outside Taiwan it is alpha 0 and Mapbox's own shows through. No
+ * bounding box, same trick as before.
+ */
+export const MAPBOX_GROUND_BEFORE_ID = 'tunnel-minor-case';
 
 /**
  * Elevation tiles, for hillshading.

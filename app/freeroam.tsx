@@ -16,12 +16,7 @@
  * scope for this build, so there is nothing behind that snap. `DraggableSheet` still
  * takes three states, so the tier drops in later without rework.
  */
-import {
-  Camera,
-  Map as MapLibreMap,
-  UserLocation,
-  type CameraRef,
-} from '@maplibre/maplibre-react-native';
+import { Camera, MapView, UserLocation, UserTrackingMode } from '@rnmapbox/maps';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
@@ -144,7 +139,7 @@ export default function FreeroamScreen() {
     [rec.stats?.last_lat, rec.stats?.last_lng, position],
   );
 
-  const cameraRef = useRef<CameraRef>(null);
+  const cameraRef = useRef<Camera>(null);
   const [follow, setFollow] = useState<FollowMode>('off');
 
   /**
@@ -161,7 +156,11 @@ export default function FreeroamScreen() {
     }
     const next = nextFollowMode(follow);
     if (follow === 'off') {
-      cameraRef.current?.flyTo({ center: lastFix, zoom: FOLLOW_ZOOM, duration: FLY_MS });
+      cameraRef.current?.setCamera({
+        centerCoordinate: lastFix,
+        zoomLevel: FOLLOW_ZOOM,
+        animationDuration: FLY_MS,
+      });
       setTimeout(() => setFollow(next), FLY_MS + 60);
       return;
     }
@@ -212,27 +211,32 @@ export default function FreeroamScreen() {
 
   return (
     <View style={styles.screen} onLayout={onLayout}>
-      <MapLibreMap
+      <MapView
         style={StyleSheet.absoluteFill}
-        mapStyle={mapStyle}
-        attribution={false}
-        logo={false}
-        compass={false}>
+        styleURL={mapStyle}
+        attributionEnabled={false}
+        logoEnabled={false}
+        compassEnabled={false}>
         <Camera
           ref={cameraRef}
-          initialViewState={
-            lastFix ? { center: lastFix, zoom: 15 } : { center: [120.957, 23.47], zoom: 8 }
+          defaultSettings={
+            lastFix
+              ? { centerCoordinate: lastFix, zoomLevel: 15 }
+              : { centerCoordinate: [120.957, 23.47], zoomLevel: 8 }
           }
-          // Driven entirely by the button. 'heading' rotates the map to the compass and
-          // is never reached without two deliberate presses — see MapControls for why
-          // the app does not rotate the map on its own.
-          trackUserLocation={follow === 'off' ? undefined : follow === 'heading' ? 'heading' : 'default'}
-          // The map is the authority on whether it is still locked on. MapLibre's
+          // Driven entirely by the button. Compass mode rotates the map and is never
+          // reached without two deliberate presses — see MapControls for why the app
+          // does not rotate the map on its own.
+          followUserLocation={follow !== 'off'}
+          followUserMode={
+            follow === 'heading' ? UserTrackingMode.FollowWithHeading : UserTrackingMode.Follow
+          }
+          // The map is the authority on whether it is still locked on. The native
           // location component releases tracking itself as soon as a gesture moves the
-          // camera, and reports it here as a null mode; without this the button would
-          // keep claiming to follow while the map sat where the user dragged it.
-          onTrackUserLocationChange={(e) => {
-            if (!e.nativeEvent.trackUserLocation) setFollow('off');
+          // camera and reports it here; without this the button would keep claiming to
+          // follow while the map sat where the user dragged it.
+          onUserTrackingModeChange={(e) => {
+            if (!e.nativeEvent.payload.followUserLocation) setFollow('off');
           }}
         />
         {/* Relief under the landcover, contours over it — ReliefLayer picks its own
@@ -251,7 +255,7 @@ export default function FreeroamScreen() {
             halo would otherwise sit frozen at the last pre-recording fix. */}
         <GpsHalo center={position} accuracyMeters={accuracyMeters} />
         {permission?.granted ? <UserLocation animated /> : null}
-      </MapLibreMap>
+      </MapView>
 
       {/* Exit is a button, never a gesture — see the header note. */}
       <Pressable

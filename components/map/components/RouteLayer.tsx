@@ -1,4 +1,4 @@
-import { GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
+import { CircleLayer, LineLayer, ShapeSource } from '@rnmapbox/maps';
 
 import { colors } from '@/components/map/theme/tokens';
 import {
@@ -21,7 +21,7 @@ function endpoints(geom: RouteTrack['geojson']['geometry']): { start: number[]; 
 
 /**
  * Renders a selected route on the map: a white-cased accent-blue trail line
- * and green start / red end markers. Meant to be a child of `<MapLibreMap>`.
+ * and green start / red end markers. Meant to be a child of `<MapView>`.
  * Pure geometry — no network I/O — so it works offline. Facility points are
  * rendered separately by `<FacilityMarkers>` (interactive tap popups, not
  * static GeoJSON layers).
@@ -39,33 +39,38 @@ export function RouteLayer({ track }: { track: RouteTrack }) {
 
   return (
     <>
-      <GeoJSONSource id="route-source" data={track.geojson}>
-        <Layer
-          type="line"
+      <ShapeSource id="route-source" shape={track.geojson}>
+        <LineLayer
           id="route-casing"
-          layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-          paint={{ 'line-color': ROUTE_CASING_COLOR, 'line-width': ROUTE_CASING_WIDTH }}
-        />
-        <Layer
-          type="line"
-          id="route-line"
-          layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-          paint={{ 'line-color': ROUTE_LINE_COLOR, 'line-width': ROUTE_LINE_WIDTH }}
-        />
-      </GeoJSONSource>
-
-      <GeoJSONSource id="route-points-source" data={pointFc}>
-        <Layer
-          type="circle"
-          id="route-points"
-          paint={{
-            'circle-radius': 6,
-            'circle-color': ['match', ['get', 'role'], 'start', colors.success, 'end', colors.danger, ROUTE_LINE_COLOR],
-            'circle-stroke-width': 1.5,
-            'circle-stroke-color': colors.surface,
+          style={{
+            lineCap: 'round',
+            lineJoin: 'round',
+            lineColor: ROUTE_CASING_COLOR,
+            lineWidth: ROUTE_CASING_WIDTH,
           }}
         />
-      </GeoJSONSource>
+        <LineLayer
+          id="route-line"
+          style={{
+            lineCap: 'round',
+            lineJoin: 'round',
+            lineColor: ROUTE_LINE_COLOR,
+            lineWidth: ROUTE_LINE_WIDTH,
+          }}
+        />
+      </ShapeSource>
+
+      <ShapeSource id="route-points-source" shape={pointFc}>
+        <CircleLayer
+          id="route-points"
+          style={{
+            circleRadius: 6,
+            circleColor: ['match', ['get', 'role'], 'start', colors.success, 'end', colors.danger, ROUTE_LINE_COLOR],
+            circleStrokeWidth: 1.5,
+            circleStrokeColor: colors.surface,
+          }}
+        />
+      </ShapeSource>
     </>
   );
 }

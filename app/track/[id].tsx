@@ -17,14 +17,14 @@
  * `RouteSketch` is the fallback, drawn from the real coordinates, and its points are
  * loaded only when the style actually fails so the normal path stays one aggregate query.
  */
-import { Camera, Map as MapLibreMap } from '@maplibre/maplibre-react-native';
+import { Camera, MapView } from '@rnmapbox/maps';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
-import { ReliefLayer, type BoundingBox, type RouteTrack } from '@/components/map';
+import { ReliefLayer, toCameraBounds, type BoundingBox, type RouteTrack } from '@/components/map';
 import { LiveTrackLayer } from '@/components/record/LiveTrackLayer';
 import { StatGrid, formatSessionDate } from '@/components/record/RecordStats';
 import { RouteSketch } from '@/components/trip/RouteSketch';
@@ -189,34 +189,39 @@ function TrackMapCard({ sessionId, bounds }: { sessionId: string; bounds: TrackB
 
   return (
     <View style={styles.mapCard}>
-      <MapLibreMap
+      <MapView
         key={attempt}
         style={StyleSheet.absoluteFill}
-        mapStyle={mapStyle}
+        styleURL={mapStyle}
         {...mapEvents}
-        attribution={false}
-        logo={false}
-        compass={false}>
+        attributionEnabled={false}
+        logoEnabled={false}
+        compassEnabled={false}>
         {/* Declarative, not a `fitBounds` effect: the effect would run before the
             native surface exists and the card would open on a whole-world view. */}
         <Camera
-          initialViewState={
+          defaultSettings={
             bounds
               ? {
-                  bounds: toPaddedBox(bounds),
-                  padding: { top: 28, right: 28, bottom: 28, left: 28 },
+                  bounds: {
+                    ...toCameraBounds(toPaddedBox(bounds)),
+                    paddingTop: 28,
+                    paddingRight: 28,
+                    paddingBottom: 28,
+                    paddingLeft: 28,
+                  },
                 }
-              : { center: [120.957, 23.47], zoom: 8 }
+              : { centerCoordinate: [120.957, 23.47], zoomLevel: 8 }
           }
           // A short track fitted exactly puts the camera past the tile source's detail
           // and the card fills with blank landcover.
-          maxZoom={16}
+          maxZoomLevel={16}
         />
         {terrain === 'on' ? <ReliefLayer dark={scheme === 'dark'} satellite={basemap === 'satellite'} /> : null}
         {/* One-shot: a finished session cannot grow, so polling SQLite every second
             would query forever for rows that never change. */}
         <LiveTrackLayer sessionId={sessionId} live={false} />
-      </MapLibreMap>
+      </MapView>
     </View>
   );
 }

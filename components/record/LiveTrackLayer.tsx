@@ -11,7 +11,7 @@
  * the map.
  *
  * **Rebuild incrementally.** An earlier version re-ran the whole split on every tick
- * and handed `GeoJSONSource` a fresh collection, which it then `JSON.stringify`s in
+ * and handed `ShapeSource` a fresh collection, which it then `JSON.stringify`s in
  * full — 21,600 points serialised once per second, the exact cost the note above
  * claims to avoid. Runs are now extended in place and only rebuilt when a run's
  * quality flips.
@@ -23,7 +23,7 @@
  * fix wanders across the ridge. A track that looks certain there is the kind that
  * gets shared and followed by someone else.
  */
-import { GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
+import { LineLayer, ShapeSource } from '@rnmapbox/maps';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ROUTE_LINE_COLOR, ROUTE_LINE_WIDTH } from '@/components/map';
@@ -144,27 +144,30 @@ export function LiveTrackLayer({ sessionId, live = true }: LiveTrackLayerProps) 
   if (!fc || fc.features.length === 0) return null;
 
   return (
-    <GeoJSONSource id="live-track" data={fc}>
+    <ShapeSource id="live-track" shape={fc}>
       {/* Solid where the fix was trustworthy. */}
-      <Layer
-        type="line"
+      <LineLayer
         id="live-track-ok"
         filter={['==', ['get', 'valid'], true]}
-        layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-        paint={{ 'line-color': ROUTE_LINE_COLOR, 'line-width': ROUTE_LINE_WIDTH }}
-      />
-      {/* Dashed and amber where it was not. Same geometry, different promise. */}
-      <Layer
-        type="line"
-        id="live-track-degraded"
-        filter={['==', ['get', 'valid'], false]}
-        layout={{ 'line-cap': 'butt', 'line-join': 'round' }}
-        paint={{
-          'line-color': c.warning,
-          'line-width': ROUTE_LINE_WIDTH,
-          'line-dasharray': [2, 2],
+        style={{
+          lineCap: 'round',
+          lineJoin: 'round',
+          lineColor: ROUTE_LINE_COLOR,
+          lineWidth: ROUTE_LINE_WIDTH,
         }}
       />
-    </GeoJSONSource>
+      {/* Dashed and amber where it was not. Same geometry, different promise. */}
+      <LineLayer
+        id="live-track-degraded"
+        filter={['==', ['get', 'valid'], false]}
+        style={{
+          lineCap: 'butt',
+          lineJoin: 'round',
+          lineColor: c.warning,
+          lineWidth: ROUTE_LINE_WIDTH,
+          lineDasharray: [2, 2],
+        }}
+      />
+    </ShapeSource>
   );
 }

@@ -1,16 +1,20 @@
-import {
-  OfflineManager,
-  type OfflinePack,
-  type OfflinePackStatus,
-} from '@maplibre/maplibre-react-native';
+import Mapbox from '@rnmapbox/maps';
 
-import { MAP_STYLE_URL } from '../constants';
+import { MAPBOX_STYLE_OUTDOORS } from '../constants';
 import type { OfflineRegionDef, OfflineRegionStatus } from '../types';
 
 /**
- * Thin wrapper around MapLibre's native OfflineManager so the React layer never
- * touches the native singleton directly. Each region maps to exactly one
- * offline pack, keyed by `metadata.regionId`.
+ * Thin wrapper around the native offline manager so the React layer never touches the
+ * native singleton directly. Each region maps to exactly one offline pack.
+ *
+ * Ported from MapLibre with one structural change worth knowing: **Mapbox keys packs by
+ * `name`, not by an opaque id**. `deletePack`, `getPack` and `unsubscribe` all take the
+ * name, so the region id goes in as the pack name and `metadata` is now only carried for
+ * the human-readable label. That also removes the `getPacks()` scan `findPack` did.
+ *
+ * Bounds order differs too — Mapbox wants `[[neLng, neLat], [swLng, swLat]]` where the
+ * app stores `[west, south, east, north]`. `toMapboxBounds` is the one place that
+ * converts, and getting it wrong downloads the wrong side of the planet in silence.
  */
 
 const ABSENT: OfflineRegionStatus = {
@@ -48,8 +52,29 @@ export function formatBytes(bytes: number): string {
   return `${rounded} ${units[exponent]}`;
 }
 
-function toRegionStatus(status: OfflinePackStatus): OfflineRegionStatus {
-  const complete = status.state === 'complete' || status.percentage >= 100;
+/** `[west, south, east, north]` to Mapbox's `[[neLng, neLat], [swLng, swLat]]`. */
+function toMapboxBounds(
+  bounds: OfflineRegionDef['bounds'],
+): [GeoJSON.Position, GeoJSON.Position] {
+  const [west, south, east, north] = bounds;
+  return [
+    [east, north],
+    [west, south],
+  ];
+}
+
+interface PackStatus {
+  state: string | number;
+  percentage: number;
+  completedResourceSize: number;
+  completedTileCount: number;
+}
+
+function toRegionStatus(status: PackStatus): OfflineRegionStatus {
+  // Mapbox reports state as a numeric enum (2 = complete) where MapLibre used a string,
+  // so the percentage is the reliable half of this test rather than the belt-and-braces
+  // half it used to be.
+  const complete = status.state === 'complete' || status.state === 2 || status.percentage >= 100;
   return {
     state: complete ? 'complete' : 'downloading',
     percentage: status.percentage,
@@ -58,9 +83,9 @@ function toRegionStatus(status: OfflinePackStatus): OfflineRegionStatus {
   };
 }
 
-async function findPack(region: OfflineRegionDef): Promise<OfflinePack | undefined> {
-  const packs = await OfflineManager.getPacks();
-  return packs.find((pack) => pack.metadata?.regionId === region.id);
+/** Packs are named by region id, so this is a direct lookup rather than a scan. */
+function findPack(region: OfflineRegionDef) {
+  return Mapbox.offlineManager.getPack(region.id);
 }
 
 /**
@@ -73,7 +98,7 @@ async function findPack(region: OfflineRegionDef): Promise<OfflinePack | undefin
  */
 export async function hasAnyPack(): Promise<boolean> {
   try {
-    return (await OfflineManager.getPacks()).length > 0;
+    return (await Mapbox.offlineManager.getPacks()).length > 0;
   } catch {
     // Unknown. Assume not, so the estimate errs high rather than low.
     return false;
@@ -86,7 +111,7 @@ export async function getRegionStatus(region: OfflineRegionDef): Promise<Offline
   if (!pack) {
     return ABSENT;
   }
-  return toRegionStatus(await pack.status());
+  return toRegionStatus((await pack.status()) as unknown as PackStatus);
 }
 
 /**
@@ -99,29 +124,33 @@ export async function downloadRegion(
   onProgress: (status: OfflineRegionStatus) => void,
 ): Promise<void> {
   await deleteRegion(region);
-  OfflineManager.setTileCountLimit(TILE_COUNT_LIMIT);
+  Mapbox.offlineManager.setTileCountLimit(TILE_COUNT_LIMIT);
 
   await new Promise<void>((resolve, reject) => {
-    OfflineManager.createPack(
-      {
-        mapStyle: MAP_STYLE_URL,
-        bounds: region.bounds,
-        minZoom: region.minZoom,
-        maxZoom: region.maxZoom,
-        metadata: { regionId: region.id, name: region.name },
-      },
-      (pack, status) => {
-        onProgress(toRegionStatus(status));
-        if (status.state === 'complete' || status.percentage >= 100) {
-          OfflineManager.removeListener(pack.id);
-          resolve();
-        }
-      },
-      (pack, error) => {
-        OfflineManager.removeListener(pack.id);
-        reject(new Error(error.message));
-      },
-    ).catch(reject);
+    Mapbox.offlineManager
+      .createPack(
+        {
+          name: region.id,
+          styleURL: MAPBOX_STYLE_OUTDOORS,
+          bounds: toMapboxBounds(region.bounds),
+          minZoom: region.minZoom,
+          maxZoom: region.maxZoom,
+          metadata: { name: region.name },
+        },
+        (pack, status) => {
+          const next = toRegionStatus(status as unknown as PackStatus);
+          onProgress(next);
+          if (next.state === 'complete') {
+            Mapbox.offlineManager.unsubscribe(pack.name);
+            resolve();
+          }
+        },
+        (pack, error) => {
+          Mapbox.offlineManager.unsubscribe(pack.name);
+          reject(new Error(String(error?.message ?? error)));
+        },
+      )
+      .catch(reject);
   });
 }
 
@@ -129,7 +158,7 @@ export async function downloadRegion(
 export async function deleteRegion(region: OfflineRegionDef): Promise<void> {
   const pack = await findPack(region);
   if (pack) {
-    await OfflineManager.deletePack(pack.id);
+    await Mapbox.offlineManager.deletePack(region.id);
   }
 }
 
@@ -155,7 +184,7 @@ export async function deleteRegion(region: OfflineRegionDef): Promise<void> {
  *     masquerade as being ready. Only a downloaded pack is a promise.
  */
 export async function clearAmbientCache(): Promise<void> {
-  await OfflineManager.clearAmbientCache();
+  await Mapbox.offlineManager.clearAmbientCache();
 }
 
 /**
@@ -167,5 +196,5 @@ export async function clearAmbientCache(): Promise<void> {
  * stands behind.
  */
 export async function setAmbientCacheLimit(bytes: number): Promise<void> {
-  await OfflineManager.setMaximumAmbientCacheSize(bytes);
+  await Mapbox.offlineManager.setMaximumAmbientCacheSize(bytes);
 }

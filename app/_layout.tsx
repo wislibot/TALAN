@@ -8,6 +8,7 @@ import {
   useFonts,
 } from '@expo-google-fonts/manrope';
 import { Stack } from 'expo-router';
+import Mapbox from '@rnmapbox/maps';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo } from 'react';
@@ -28,6 +29,16 @@ import { TripProvider } from '@/state/TripContext';
 
 // CJK glyphs fall back to the OS face (PingFang TC / Noto CJK). Only Manrope (Latin)
 // is bundled to keep startup light — see theme/typography.ts.
+// Module scope for the same reason: a map can mount before any effect has run, and a
+// map without a token renders an empty grey grid with no error worth reading.
+//
+// This is the PUBLIC token (`pk.…`). It is compiled into the binary and is meant to be —
+// restrict it by app signature in the Mapbox dashboard, not by hiding it. The *secret*
+// token (`sk.…`) is a different credential entirely: it only lets Gradle download the
+// Android SDK at build time, it lives in ~/.gradle/gradle.properties as
+// MAPBOX_DOWNLOADS_TOKEN, and it must never appear in this repo.
+Mapbox.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? null);
+
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {

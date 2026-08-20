@@ -8,10 +8,10 @@
  * `accuracyMeters` has been available from `useUserLocation` all along and was unused
  * in the UI — this is the first thing to actually show it.
  *
- * The radius is in real metres, not pixels, using `circle-radius` with a zoom
+ * The radius is in real metres, not pixels, using `circleRadius` with a zoom
  * expression. A fixed pixel radius would be a lie at every zoom but one.
  */
-import { GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
+import { CircleLayer, ShapeSource } from '@rnmapbox/maps';
 
 import { ACC_DEGRADED_M, ACC_WARN_M } from '@/lib/tracking/constants';
 import { useColors } from '@/state/ThemeContext';
@@ -57,12 +57,11 @@ export function GpsHalo({ center, accuracyMeters }: GpsHaloProps) {
   const radiusForZoom = (z: number) => Math.max(4, accuracyMeters / metresPerPixel(lat, z));
 
   return (
-    <GeoJSONSource id="gps-halo" data={data}>
-      <Layer
-        type="circle"
+    <ShapeSource id="gps-halo" shape={data}>
+      <CircleLayer
         id="gps-halo-ring"
-        paint={{
-          'circle-radius': [
+        style={{
+          circleRadius: [
             'interpolate',
             ['exponential', 2],
             ['zoom'],
@@ -73,13 +72,13 @@ export function GpsHalo({ center, accuracyMeters }: GpsHaloProps) {
             18,
             radiusForZoom(18),
           ],
-          'circle-color': tone,
-          'circle-opacity': 0.14,
-          'circle-stroke-width': 1,
-          'circle-stroke-color': tone,
-          'circle-stroke-opacity': 0.5,
+          circleColor: tone,
+          circleOpacity: 0.14,
+          circleStrokeWidth: 1,
+          circleStrokeColor: tone,
+          circleStrokeOpacity: 0.5,
         }}
       />
-    </GeoJSONSource>
+    </ShapeSource>
   );
 }

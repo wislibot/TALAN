@@ -1,5 +1,6 @@
-import { Callout, ViewAnnotation } from '@maplibre/maplibre-react-native';
-import { StyleSheet, Text, View } from 'react-native';
+import { MarkerView } from '@rnmapbox/maps';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fontSize, fontWeight, radius, spacing } from '@/components/map/theme/tokens';
 import { FACILITY_COLOR } from '../constants';
@@ -8,27 +9,39 @@ import type { FacilityPoint } from '../types';
 /**
  * One facility on the map: a small coloured dot (generous invisible hit-area
  * around it for a reliable tap target) that reveals a styled popup with the
- * facility's name on tap. Built on `ViewAnnotation` + `Callout` — on Android,
- * `Marker` does not wire up `Callout` at all, `ViewAnnotation` does.
+ * facility's name on tap.
+ *
+ * Built on `MarkerView` with the popup as an ordinary React child rather than a
+ * `Callout`. The MapLibre version needed `ViewAnnotation` specifically because Android's
+ * `Marker` did not wire callouts up at all; here the children are plain React Native
+ * views, so a `useState` toggle does the job and there is no native callout to
+ * misbehave on one platform.
  */
 export function FacilityMarker({ facility }: { facility: FacilityPoint }) {
+  const [open, setOpen] = useState(false);
+
   return (
-    <ViewAnnotation
+    <MarkerView
       id={facility.id}
-      lngLat={[facility.lng, facility.lat]}
-      anchor="bottom"
-    >
-      <View style={styles.hitArea}>
-        <View style={styles.dot} />
-      </View>
-      <Callout>
-        <View style={styles.popup}>
-          <Text style={styles.popupText} numberOfLines={2}>
-            {facility.name}
-          </Text>
+      coordinate={[facility.lng, facility.lat]}
+      anchor={{ x: 0.5, y: 1 }}
+      allowOverlap>
+      <Pressable
+        onPress={() => setOpen((v) => !v)}
+        accessibilityRole="button"
+        accessibilityLabel={facility.name}>
+        {open ? (
+          <View style={styles.popup}>
+            <Text style={styles.popupText} numberOfLines={2}>
+              {facility.name}
+            </Text>
+          </View>
+        ) : null}
+        <View style={styles.hitArea}>
+          <View style={styles.dot} />
         </View>
-      </Callout>
-    </ViewAnnotation>
+      </Pressable>
+    </MarkerView>
   );
 }
 

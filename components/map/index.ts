@@ -3,7 +3,6 @@
  * only from here so the feature can later drop into the full Expo app beside the
  * safety and weather modules without reaching into its internals.
  */
-export { MapScreen } from './components/MapScreen';
 /** Exposed so the trip screens can draw a route inside their own small map card. */
 export { RouteLayer } from './components/RouteLayer';
 export { FacilityMarkers } from './components/FacilityMarkers';
@@ -11,16 +10,8 @@ export { FacilityMarkers } from './components/FacilityMarkers';
  * Taiwan relief and contours from NLSC — what the app draws terrain with. See the file
  * header for its offline caveat.
  */
+export { toCameraBounds } from './lib/cameraBounds';
 export { ReliefLayer } from './components/ReliefLayer';
-/**
- * On-device hillshading from a global DEM.
- *
- * Superseded by `ReliefLayer` and no longer used by any screen. Kept because it is the
- * only relief that works outside Taiwan, and because its header records which hillshade
- * paint properties cannot cross the native bridge in maplibre-native 13.2.0 — findings
- * that cost a day and would have to be rediscovered.
- */
-export { TerrainLayer } from './components/TerrainLayer';
 export { Attribution } from './components/Attribution';
 
 export {
@@ -29,6 +20,9 @@ export {
   HEHUANSHAN_REGION,
   MAP_STYLE_URL,
   MAP_STYLE_URL_DARK,
+  MAPBOX_GROUND_BEFORE_ID,
+  MAPBOX_STYLE_OUTDOORS,
+  MAPBOX_STYLE_SATELLITE,
   NLSC_ATTRIBUTION,
   OSM_ATTRIBUTION,
   // Exported so the live recording line matches the planned route line exactly. Two

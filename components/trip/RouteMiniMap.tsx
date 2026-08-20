@@ -19,11 +19,11 @@
  * local geometry". It does not, and did not — that was never tested, and field testing
  * on a phone found the card completely blank.)
  */
-import { Camera, Map as MapLibreMap } from '@maplibre/maplibre-react-native';
+import { Camera, MapView } from '@rnmapbox/maps';
 import { useMemo } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { ReliefLayer, RouteLayer, getTrailTrack, type BoundingBox } from '@/components/map';
+import { ReliefLayer, RouteLayer, getTrailTrack, toCameraBounds, type BoundingBox } from '@/components/map';
 import { RouteSketch } from '@/components/trip/RouteSketch';
 import { useMapReady } from '@/hooks/use-map-ready';
 import { useMapStyle } from '@/hooks/use-map-style';
@@ -73,38 +73,43 @@ export function RouteMiniMap({ trailId, style }: RouteMiniMapProps) {
 
   return (
     <View style={[StyleSheet.absoluteFill, style]} pointerEvents="none">
-      <MapLibreMap
+      <MapView
         key={attempt}
         style={StyleSheet.absoluteFill}
-        mapStyle={mapStyle}
+        styleURL={mapStyle}
         {...mapEvents}
         // Talan renders its own credit in the card corner; the built-in badge would
         // sit under the overlay chrome.
-        attribution={false}
-        logo={false}
-        compass={false}>
+        attributionEnabled={false}
+        logoEnabled={false}
+        compassEnabled={false}>
         {/* Framed declaratively rather than through a `fitBounds` call in an effect:
             the effect runs before the native map surface exists, so the camera never
             receives it and the card opens on a whole-world view. `initialViewState`
             is applied by the map itself once it is ready. */}
         <Camera
-          initialViewState={{
-            bounds: padded(track.bounds),
-            // Keeps the line clear of the card's rounded corners and the expand button.
-            padding: { top: 22, right: 22, bottom: 22, left: 22 },
+          defaultSettings={{
+            bounds: {
+              ...toCameraBounds(padded(track.bounds)),
+              // Keeps the line clear of the card's rounded corners and the expand button.
+              paddingTop: 22,
+              paddingRight: 22,
+              paddingBottom: 22,
+              paddingLeft: 22,
+            },
           }}
           // Many feed entries are 200 m boardwalks. Fitting one exactly puts the
           // camera past the tile source's detail, so the card fills with blank
           // landcover and the route reads as floating in nothing. Capping the zoom
           // trades a tight fit for the surrounding coastline or valley that tells
           // you where the trail actually is.
-          maxZoom={15}
+          maxZoomLevel={15}
         />
         {/* Relief first, so it sits under the route rather than over it. Off entirely
             when the user has turned terrain off in Profile. */}
         {terrain === 'on' ? <ReliefLayer dark={scheme === 'dark'} satellite={basemap === 'satellite'} /> : null}
         <RouteLayer track={track} />
-      </MapLibreMap>
+      </MapView>
     </View>
   );
 }

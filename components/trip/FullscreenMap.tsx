@@ -11,7 +11,7 @@
  * Attribution is not optional: OSM's licence requires the tile credit on the map, and
  * the trail feed's Open Government Data License requires crediting its source.
  */
-import { Camera, Map as MapLibreMap, UserLocation } from '@maplibre/maplibre-react-native';
+import { Camera, MapView, UserLocation } from '@rnmapbox/maps';
 import { useMemo } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -26,6 +26,7 @@ import {
   ReliefLayer,
   getTrailFacilities,
   getTrailTrack,
+  toCameraBounds,
   useUserLocation,
   type BoundingBox,
   type RouteTrack,
@@ -108,23 +109,28 @@ function RealMap({ trailId }: { trailId: string }) {
   }
 
   return (
-    <MapLibreMap
+    <MapView
       // Remount on retry. A new native map is what re-requests the style; reusing
-      // the old one just waits on a request MapLibre has already abandoned.
+      // the old one just waits on a request the renderer has already abandoned.
       key={attempt}
       style={StyleSheet.absoluteFill}
-      mapStyle={mapStyle}
+      styleURL={mapStyle}
       {...mapEvents}
-      attribution={false}
-      logo={false}>
+      attributionEnabled={false}
+      logoEnabled={false}>
       {/* Declarative, not a `fitBounds` call in an effect — the effect runs before
           the native map surface exists and the camera never receives it. */}
       <Camera
-        initialViewState={{
-          bounds,
-          padding: { top: 96, right: 40, bottom: 120, left: 40 },
+        defaultSettings={{
+          bounds: {
+            ...toCameraBounds(bounds),
+            paddingTop: 96,
+            paddingRight: 40,
+            paddingBottom: 120,
+            paddingLeft: 40,
+          },
         }}
-        maxZoom={16}
+        maxZoomLevel={16}
       />
       {/* Relief first, so it sits under the route and the markers.
           Off entirely when the user has turned terrain off in Profile. */}
@@ -132,7 +138,7 @@ function RealMap({ trailId }: { trailId: string }) {
       <RouteLayer track={track} />
       <FacilityMarkers facilities={facilities} />
       {permission?.granted ? <UserLocation animated /> : null}
-    </MapLibreMap>
+    </MapView>
   );
 }
 
