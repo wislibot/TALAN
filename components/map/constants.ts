@@ -161,6 +161,43 @@ export const NLSC_PHOTO_TILES =
   'https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}';
 
 /**
+ * ABOUT THE VISIBLE RECTANGLES — investigated, and deliberately not fixed.
+ *
+ * Zoom in around 向天湖 and a bright rectangular block sits inside darker imagery. It is
+ * in NLSC's data, not in anything this app does: composited over a 4x4 tile grid the
+ * block's edges cut straight *through* tile boundaries rather than following them. It is
+ * an orthophoto mosaic seam — one aerial survey block flown on a different date, at a
+ * different sun angle, dropped in without radiometric balancing. NLSC publishing
+ * PHOTO2014 … PHOTO2025 as separate layers is the same fact stated another way.
+ *
+ * No other NLSC layer avoids it. PHOTO2025 returns byte-identical tiles to PHOTO2;
+ * PHOTO2024 is worse (cloud, plus its own block structure); PHOTO_MIX has labels and
+ * contours burned into the pixels, which would double up on ours.
+ *
+ * It cannot be fixed in the renderer either, and the arithmetic is worth keeping so this
+ * is not re-tried. Measured either side of the seam, as RGB distance:
+ *
+ *     raw NLSC                                     83
+ *     desaturated (raster-saturation)              86   ← WORSE
+ *     brightness range compressed to 70%           58
+ *     brightness range compressed to 50%           41
+ *     Esri World Imagery, same spot                17
+ *
+ * Desaturation fails because the difference is luminance, not colour — one block is
+ * roughly twice as bright. Brightness compression does help, but it flattens the whole
+ * image everywhere to hide one boundary somewhere, and even at half the tonal range it is
+ * still 2.5x worse than what balanced commercial imagery gives for free. That is the same
+ * trade `smooth.ts` refuses: do not degrade everything to patch one place.
+ *
+ * Which leaves the vendor question, and the answer is to stay. Esri and Mapbox pay for
+ * mosaic balancing and it shows — but their imagery over these mountains is visibly
+ * softer than 0.55 m/px, Esri's public tile endpoint is not licensed for production use,
+ * and Mapbox costs money and caps caching. The seam is cosmetic; the resolution is
+ * functional, and being able to pick out a trail trace and a break in the canopy is the
+ * entire reason this mode exists.
+ */
+
+/**
  * Imagery is worth requesting far deeper than relief.
  *
  * At 0.55 m/px native, z19 is around the point where it stops adding real detail, and it
