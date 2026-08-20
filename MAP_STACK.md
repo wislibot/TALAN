@@ -41,16 +41,23 @@ all build on Mapbox**, so "the competitors do it" is a real argument, not a stra
 
 ## Why we are staying anyway
 
-**The free quota is not the binding constraint. Offline is.**
+**Offline is not the blocker.** An earlier draft of this document said it was, and that
+was wrong — worth recording because the mistake is an easy one to repeat.
 
-`offlineManager.ts:107` hands `createPack` the style URL and MapLibre downloads every tile
-that style references. That is the app's core promise — a map that works in a valley with
-no signal — and it is the thing every commercial vendor's terms are written to prevent.
-Mapbox caps offline at **750 tile packs**, requires tiles come from their servers, and
-forbids redistributing what you downloaded. The same objection applies to MapTiler and
-Stadia: their tiles are not ours to bulk-download into a pack.
+Mapbox supports offline maps in apps as a first-class, documented feature: tile regions,
+style packs, `OfflineManager` and `TileStore`. AllTrails and Gaia GPS ship exactly the
+download-before-you-go flow Talan has, on Mapbox. What their terms actually forbid is
+**redistribution** — "the data may not be preloaded, bundled or otherwise redistributed" —
+plus a cap of 750 unique tile packs per app instance. Neither of those touches what this
+app does. Conflating "you may not bundle tiles in your APK" with "you may not download
+tiles" was my error.
 
-OpenFreeMap is in this stack precisely because it does not fight that.
+What is actually true, and narrower: with OpenFreeMap the tiles are ours to **pre-bundle
+or self-host** if we ever need to. Under Mapbox they never are — every device must fetch
+its own copy from Mapbox, forever. That is a real difference, but it is a difference in
+future options, not in whether the current feature works.
+
+So the offline argument, restated honestly: it costs us optionality, not capability.
 
 **Mapbox's data is not better here.** Their advantage is global consistency. Ours is a
 national mapping agency's own survey of one island: 0.55 m/px orthophoto, LiDAR-derived
@@ -141,8 +148,8 @@ changed the licence under its users once is a different kind of bet from one tha
 If this app had to buy tiles, it should buy Mapbox. It does not have to. The thing all
 three sell is a global vector basemap, and the reasons that is not what Talan needs are in
 the first half of this document: OpenFreeMap supplies it free with no card, no cap and no
-commercial restriction, NLSC beats all three over Taiwan, and every one of the three
-restricts the offline downloading this app is built around.
+commercial restriction, NLSC beats all three over Taiwan, and switching solves no problem
+this app currently has while costing a week and a vendor dependency.
 
 Best free tier ≠ best fit. The ranking above is the answer to "which of these three", not
 to "should we".
