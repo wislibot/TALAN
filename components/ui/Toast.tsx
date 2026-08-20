@@ -77,7 +77,20 @@ const useStyles = makeStyles((c) => ({
     shadowOpacity: 0.5,
     shadowRadius: 26,
     shadowOffset: { width: 0, height: 10 },
-    elevation: 20,
+    /**
+     * Above every raised surface in the app, and that number is load-bearing.
+     *
+     * On Android `elevation` decides draw order between overlapping siblings and
+     * `zIndex` does not override it, so `zIndex: 50` was not enough: `DraggableSheet`
+     * sits at 24, and this toast sits 100pt from the bottom — inside the record sheet's
+     * 196pt peek. Every toast on that screen was drawn *behind* the sheet and never
+     * seen, including the two that matter most, "locking your phone stops the recording
+     * and the rest of the track is lost" and the refused-permission notice. A warning
+     * nobody can see is worse than no warning, because the code reports it as delivered.
+     *
+     * Keep this above the highest elevation in use (the sheet's 24, the tab pill's 16).
+     */
+    elevation: 32,
     maxWidth: '86%',
   },
   text: { fontFamily: fonts.semibold, fontSize: 13, color: c.tprim, textAlign: 'center' },

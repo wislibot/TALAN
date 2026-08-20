@@ -122,9 +122,17 @@ export function ReliefLayer({
           The two grounds are separate <RasterSource> elements with distinct ids rather
           than one source with a swapped `tiles` prop: `useFrozenId` freezes a source's id
           at mount, and MapLibre caches tiles per source, so reusing one would keep
-          serving the old imagery from cache after the switch. */}
+          serving the old imagery from cache after the switch.
+
+          The `key`s are load-bearing, not decoration. Distinct ids are not enough on
+          their own: both branches render the same component type at the same position,
+          so React reconciles them as one instance and simply updates the `id` prop —
+          which is exactly what `useFrozenId` throws on. Toggling the basemap crashed the
+          app outright until each branch got its own key. Nothing in the type checker or
+          the linter can see this; only running it does. */}
       {satellite ? (
         <RasterSource
+          key="ground-photo"
           id="talan-nlsc-photo"
           tiles={[NLSC_PHOTO_TILES]}
           tileSize={NLSC_TILE_SIZE}
@@ -138,6 +146,7 @@ export function ReliefLayer({
         </RasterSource>
       ) : (
         <RasterSource
+          key="ground-relief"
           id="talan-nlsc-relief"
           tiles={[NLSC_RELIEF_TILES]}
           tileSize={NLSC_TILE_SIZE}
