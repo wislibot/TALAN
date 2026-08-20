@@ -58,6 +58,9 @@ interface DraggableSheetProps {
    * peek height gets it wrong the moment the sheet is dragged up. That is exactly what
    * happened on the record screen — finishing a recording opens the sheet to half, and
    * the credit ended up printed across the summary's own figures.
+   *
+   * Laid out as a row with its ends pushed apart, so passing two children puts one at
+   * each edge — credit left, map controls right.
    */
   aboveSheet?: React.ReactNode;
   /**
@@ -185,7 +188,18 @@ const useStyles = makeStyles((c) => ({
     shadowOffset: { width: 0, height: -14 },
     elevation: 24,
   },
-  aboveSheet: { position: 'absolute', left: 16, right: 16, zIndex: 5, alignItems: 'flex-start' },
+  aboveSheet: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    zIndex: 5,
+    // A row with the ends pushed apart: credit on the left, controls on the right, both
+    // resting on the sheet's edge. `flex-end` so a three-line credit and a stack of
+    // buttons of different heights still share one baseline.
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+  },
   grabberHit: { height: 28, alignItems: 'center', justifyContent: 'center' },
   grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: c.line },
 }));

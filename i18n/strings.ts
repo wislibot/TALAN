@@ -142,12 +142,27 @@ export const en = {
     terrainOff: 'Off',
     terrainHint:
       'Shades the shape of the ground and draws contour lines on maps. Turn it off if the shading is hard to look at.',
+    basemap: 'Map detail',
+    basemapHint:
+      'Terrain colours the ground by height, which reads best in the high mountains. Aerial imagery shows what is actually there, which reads better in the hills and near towns. Contour lines stay on either way.',
     storage: 'Map storage',
     clearCache: 'Clear cached map tiles',
     clearCacheHint:
       'Frees space used by map areas you have only looked at. Downloaded offline maps are kept.',
     cacheCleared: 'Cached map tiles cleared',
     language: 'Language',
+  },
+  /** Controls that sit on a map, shared by every screen that shows one. */
+  map: {
+    locate: 'Center on my location',
+    faceHeading: 'Turn the map to face the way I am pointing',
+    stopHeading: 'Keep the map facing north',
+    showSatellite: 'Show aerial imagery',
+    showTerrain: 'Show terrain',
+    satelliteOn: 'Aerial imagery',
+    terrainOn: 'Terrain',
+    /** No fix yet — said plainly rather than moving the map somewhere invented. */
+    noFix: 'No GPS fix yet — nothing to center on',
   },
   choosing: {
     searchPlaceholder: 'Search trails, rivers, or trips',
@@ -519,11 +534,24 @@ export const zh: Strings = {
     terrainOn: '開啟',
     terrainOff: '關閉',
     terrainHint: '在地圖上顯示地形起伏與等高線。如果看起來不舒服，可以關閉。',
+    basemap: '地圖細節',
+    basemapHint:
+      '地形以高度為地面上色，在高山地區最清楚；航照影像顯示地面實際的樣子，在丘陵與市鎮附近較好判讀。兩者都會保留等高線。',
     storage: '地圖儲存空間',
     clearCache: '清除地圖暫存',
     clearCacheHint: '釋放僅瀏覽過的地圖範圍所佔用的空間。已下載的離線地圖會保留。',
     cacheCleared: '已清除地圖暫存',
     language: '語言',
+  },
+  map: {
+    locate: '定位到我的位置',
+    faceHeading: '將地圖轉向我面對的方向',
+    stopHeading: '讓地圖保持朝北',
+    showSatellite: '顯示航照影像',
+    showTerrain: '顯示地形',
+    satelliteOn: '航照影像',
+    terrainOn: '地形',
+    noFix: '尚未取得 GPS 定位，無法定位',
   },
   choosing: {
     searchPlaceholder: '搜尋步道、溪流或行程',

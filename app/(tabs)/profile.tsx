@@ -37,7 +37,7 @@ export default function ProfileScreen() {
   const s = useStrings();
   const toast = useToast();
   const { lang, setLang } = useLanguage();
-  const { preference, setPreference, terrain, setTerrain } = useTheme();
+  const { preference, setPreference, terrain, setTerrain, basemap, setBasemap } = useTheme();
   const [clearing, setClearing] = useState(false);
 
   const onClearCache = async () => {
@@ -118,6 +118,31 @@ export default function ProfileScreen() {
           })}
         </View>
         <Text style={styles.hint}>{s.stub.terrainHint}</Text>
+      </View>
+
+      {/* Also reachable from a button on any map, and duplicated here on purpose: the
+          map button is where you reach for it in the field, this is where you find out
+          it exists at all. */}
+      <View style={styles.section}>
+        <Text style={styles.sectionLabel}>{s.stub.basemap}</Text>
+        <View style={styles.pillRow} accessibilityRole="radiogroup" accessibilityLabel={s.stub.basemap}>
+          {(['terrain', 'satellite'] as const).map((b) => {
+            const active = basemap === b;
+            return (
+              <Pressable
+                key={b}
+                onPress={() => setBasemap(b)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
+                style={[styles.pill, styles.pillGrow, active && styles.pillActive]}>
+                <Text style={[styles.pillText, active && styles.pillTextActive]}>
+                  {b === 'terrain' ? s.map.terrainOn : s.map.satelliteOn}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={styles.hint}>{s.stub.basemapHint}</Text>
       </View>
 
       {/* Global, and labelled as global. This action used to be attached to a

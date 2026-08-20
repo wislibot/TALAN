@@ -175,7 +175,7 @@ export default function TrackDetailScreen() {
  */
 function TrackMapCard({ sessionId, bounds }: { sessionId: string; bounds: TrackBounds | null }) {
   const styles = useStyles();
-  const { scheme, terrain } = useTheme();
+  const { scheme, terrain, basemap } = useTheme();
   const mapStyle = useMapStyle();
   const { failed, attempt, mapEvents } = useMapReady();
 
@@ -212,7 +212,7 @@ function TrackMapCard({ sessionId, bounds }: { sessionId: string; bounds: TrackB
           // and the card fills with blank landcover.
           maxZoom={16}
         />
-        {terrain === 'on' ? <ReliefLayer dark={scheme === 'dark'} /> : null}
+        {terrain === 'on' ? <ReliefLayer dark={scheme === 'dark'} satellite={basemap === 'satellite'} /> : null}
         {/* One-shot: a finished session cannot grow, so polling SQLite every second
             would query forever for rows that never change. */}
         <LiveTrackLayer sessionId={sessionId} live={false} />

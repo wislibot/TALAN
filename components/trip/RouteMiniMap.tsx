@@ -53,7 +53,7 @@ export function RouteMiniMap({ trailId, style }: RouteMiniMapProps) {
   // Geometry is parsed per trail on demand, so memoise across re-renders of the card.
   const track = useMemo(() => getTrailTrack(trailId), [trailId]);
   const mapStyle = useMapStyle();
-  const { scheme, terrain } = useTheme();
+  const { scheme, terrain, basemap } = useTheme();
   const { failed, attempt, mapEvents } = useMapReady();
 
   if (!track) return null;
@@ -102,7 +102,7 @@ export function RouteMiniMap({ trailId, style }: RouteMiniMapProps) {
         />
         {/* Relief first, so it sits under the route rather than over it. Off entirely
             when the user has turned terrain off in Profile. */}
-        {terrain === 'on' ? <ReliefLayer dark={scheme === 'dark'} /> : null}
+        {terrain === 'on' ? <ReliefLayer dark={scheme === 'dark'} satellite={basemap === 'satellite'} /> : null}
         <RouteLayer track={track} />
       </MapLibreMap>
     </View>

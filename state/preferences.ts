@@ -44,3 +44,11 @@ export const LANG_KEY = 'talan.lang.v1';
  * answer to "this makes me dizzy" is a switch, not a number chosen on their behalf.
  */
 export const TERRAIN_KEY = 'talan.terrain.v1';
+/**
+ * Which ground the maps draw: the elevation tint, or aerial imagery.
+ *
+ * Persisted rather than per-screen because it is a way of reading a map, not a
+ * per-map choice — someone who wants to see the actual canopy wants it on the trip
+ * preview and the recording screen alike, and wants it again tomorrow.
+ */
+export const BASEMAP_KEY = 'talan.basemap.v1';

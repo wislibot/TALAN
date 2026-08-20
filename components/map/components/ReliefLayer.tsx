@@ -47,17 +47,32 @@ import {
   NLSC_CONTOUR_MIN_ZOOM,
   NLSC_CONTOUR_TILES,
   NLSC_MAX_ZOOM,
+  NLSC_PHOTO_MAX_ZOOM,
+  NLSC_PHOTO_TILES,
   NLSC_RELIEF_TILES,
   NLSC_TILE_SIZE,
   RELIEF_BEFORE_ID,
   RELIEF_BEFORE_ID_DARK,
   RELIEF_OPACITY,
   RELIEF_OPACITY_DARK,
+  SATELLITE_BEFORE_ID,
+  SATELLITE_BEFORE_ID_DARK,
+  SATELLITE_OPACITY,
+  SATELLITE_OPACITY_DARK,
 } from '../constants';
 
 interface ReliefLayerProps {
   /** Which basemap style is loaded. Decides both the anchors and the opacities. */
   dark?: boolean;
+  /**
+   * Swap the hypsometric tint for aerial imagery.
+   *
+   * A different answer to the same question — what is the ground made of — and the right
+   * one wherever elevation has nothing to say. Contours stay on in both, which is what
+   * makes the imagery mode usable rather than pretty: a photograph tells you there is
+   * forest, the contours tell you how steep it is.
+   */
+  satellite?: boolean;
   /**
    * Draw labelled contour lines over the relief.
    *
@@ -76,27 +91,65 @@ interface ReliefLayerProps {
   contours?: boolean;
 }
 
-export function ReliefLayer({ dark = false, contours = true }: ReliefLayerProps) {
-  const reliefBefore = dark ? RELIEF_BEFORE_ID_DARK : RELIEF_BEFORE_ID;
-  const contourBefore = dark ? CONTOUR_BEFORE_ID_DARK : CONTOUR_BEFORE_ID;
+export function ReliefLayer({
+  dark = false,
+  contours = true,
+  satellite = false,
+}: ReliefLayerProps) {
+  const groundBefore = satellite
+    ? dark
+      ? SATELLITE_BEFORE_ID_DARK
+      : SATELLITE_BEFORE_ID
+    : dark
+      ? RELIEF_BEFORE_ID_DARK
+      : RELIEF_BEFORE_ID;
+
+  // In satellite mode the contours share the ground's anchor rather than their own. They
+  // are added second, so they land directly above it — their usual anchor sits *below*
+  // where opaque imagery goes, and would bury them under it.
+  const contourBefore = satellite
+    ? groundBefore
+    : dark
+      ? CONTOUR_BEFORE_ID_DARK
+      : CONTOUR_BEFORE_ID;
 
   return (
     <>
       {/* Each layer is a *child* of its source rather than naming it through a prop —
           that is how the rest of this module wires layers up, and it is what actually
-          associates the two. */}
-      <RasterSource
-        id="talan-nlsc-relief"
-        tiles={[NLSC_RELIEF_TILES]}
-        tileSize={NLSC_TILE_SIZE}
-        maxzoom={NLSC_MAX_ZOOM}>
-        <Layer
-          type="raster"
-          id="talan-relief"
-          beforeId={reliefBefore}
-          paint={{ 'raster-opacity': dark ? RELIEF_OPACITY_DARK : RELIEF_OPACITY }}
-        />
-      </RasterSource>
+          associates the two.
+
+          The two grounds are separate <RasterSource> elements with distinct ids rather
+          than one source with a swapped `tiles` prop: `useFrozenId` freezes a source's id
+          at mount, and MapLibre caches tiles per source, so reusing one would keep
+          serving the old imagery from cache after the switch. */}
+      {satellite ? (
+        <RasterSource
+          id="talan-nlsc-photo"
+          tiles={[NLSC_PHOTO_TILES]}
+          tileSize={NLSC_TILE_SIZE}
+          maxzoom={NLSC_PHOTO_MAX_ZOOM}>
+          <Layer
+            type="raster"
+            id="talan-satellite"
+            beforeId={groundBefore}
+            paint={{ 'raster-opacity': dark ? SATELLITE_OPACITY_DARK : SATELLITE_OPACITY }}
+          />
+        </RasterSource>
+      ) : (
+        <RasterSource
+          id="talan-nlsc-relief"
+          tiles={[NLSC_RELIEF_TILES]}
+          tileSize={NLSC_TILE_SIZE}
+          maxzoom={NLSC_MAX_ZOOM}>
+          <Layer
+            type="raster"
+            id="talan-relief"
+            beforeId={groundBefore}
+            paint={{ 'raster-opacity': dark ? RELIEF_OPACITY_DARK : RELIEF_OPACITY }}
+          />
+        </RasterSource>
+      )}
 
       {contours ? (
         <RasterSource

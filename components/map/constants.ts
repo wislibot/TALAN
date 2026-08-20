@@ -136,6 +136,68 @@ export const NLSC_TILE_SIZE = 256;
  */
 export const NLSC_MAX_ZOOM = 16;
 
+/**
+ * Aerial orthophotography of Taiwan, 0.55 m/px, from the same NLSC WMTS.
+ *
+ * This exists because the hypsometric tint has a blind spot, and it is not a small one.
+ * A tint encodes *elevation*: across the Central Mountain Range that is 500–3,800 m of
+ * range in one screen and it looks superb. In the hills at 南園 it is 100–300 m — one
+ * colour band — so it encodes nothing, and because it is opaque it also hides the vector
+ * style's own detail. Rendered side by side at z16 the current basemap is a flat green
+ * wash where the orthophoto shows canopy texture, farm plots, tracks and roofs.
+ *
+ * Measured August 2026: HTTP 200 at z13–z19, 18–24 KB per 256px tile — *cheaper* than
+ * the relief PNG, which runs 30–160 KB.
+ *
+ * One thing behaves differently from the relief, and it drives the design: this is
+ * **JPEG, so there is no alpha**. Off the coverage it does not go transparent, it returns
+ * a solid `rgb(24,60,76)` — verified over both Tokyo and the Taiwan Strait. The relief's
+ * no-geofence trick does not transfer. Panning abroad in satellite mode paints that flat
+ * sea colour rather than falling through to the basemap. Acceptable for an app whose
+ * trail data stops at the coast, and at least it reads as "no imagery" rather than as
+ * terrain, but it is the reason satellite is a mode the user chooses and never a default.
+ */
+export const NLSC_PHOTO_TILES =
+  'https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}';
+
+/**
+ * Imagery is worth requesting far deeper than relief.
+ *
+ * At 0.55 m/px native, z19 is around the point where it stops adding real detail, and it
+ * still answers 200 there. Relief stops at 16 because a smoothed elevation tint gains
+ * nothing from another three levels of magnification.
+ */
+export const NLSC_PHOTO_MAX_ZOOM = 19;
+
+/**
+ * Where opaque imagery slots in.
+ *
+ * Much higher than the relief, because imagery has to *replace* the ground rather than
+ * tint it: OSM's landcover greens and water fills painted over a photograph would be
+ * both redundant and wrong. So it goes above all of those and below the roads, which is
+ * the "hybrid" every mapping app converges on — the photograph carries the ground, the
+ * vector layers carry the trail, the paths and the names.
+ *
+ * Light has one wrinkle worth knowing: `liberty` puts `building` at index 83, *above* the
+ * roads, so OSM's grey building fills still draw over the photo. Anchoring above them
+ * instead would bury the road and path lines, which is much worse on a hiking map — the
+ * lines are the reason to have a vector layer at all. So the footprints stay, mildly
+ * redundant over real roofs and almost never present on the ground this app is for. Dark
+ * has no such problem: `building` sits at 9, below the anchor, and is covered.
+ */
+export const SATELLITE_BEFORE_ID = 'tunnel_motorway_link_casing';
+export const SATELLITE_BEFORE_ID_DARK = 'road_area_pier';
+
+/**
+ * Imagery is never dimmed in light, and only slightly in dark.
+ *
+ * Unlike the relief there is no argument for fading it: a photograph at half strength is
+ * just a worse photograph. Dark gets a small reduction so a daylight aerial does not
+ * glare out of a night map, and no more than that.
+ */
+export const SATELLITE_OPACITY = 1;
+export const SATELLITE_OPACITY_DARK = 0.85;
+
 /** Contours below this are hairball, not information. */
 export const NLSC_CONTOUR_MIN_ZOOM = 12;
 
@@ -192,8 +254,8 @@ export const RELIEF_OPACITY_DARK = 0.35;
 export const CONTOUR_OPACITY = 0.55;
 export const CONTOUR_OPACITY_DARK = 0.5;
 
-/** Credit for the NLSC relief and contours. Their licence requires it on screen. */
-export const NLSC_ATTRIBUTION = '地形 © 內政部國土測繪中心';
+/** Credit for the NLSC relief, contours and orthophoto. Their licence requires it on screen. */
+export const NLSC_ATTRIBUTION = '地形/影像 © 內政部國土測繪中心';
 
 /** Attribution text we must keep visible on the map (OSM requirement). */
 export const OSM_ATTRIBUTION = '© OpenStreetMap contributors';

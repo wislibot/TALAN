@@ -88,7 +88,7 @@ function RealMap({ trailId }: { trailId: string }) {
   // opens off a planning card, and the prompt has no visible reason at that moment.
   const { permission } = useUserLocation({ request: false });
   const mapStyle = useMapStyle();
-  const { scheme, terrain } = useTheme();
+  const { scheme, terrain, basemap } = useTheme();
   const { failed, attempt, retry, mapEvents } = useMapReady();
 
   if (!track) return <DrawnMap />;
@@ -128,7 +128,7 @@ function RealMap({ trailId }: { trailId: string }) {
       />
       {/* Relief first, so it sits under the route and the markers.
           Off entirely when the user has turned terrain off in Profile. */}
-      {terrain === 'on' ? <ReliefLayer dark={scheme === 'dark'} /> : null}
+      {terrain === 'on' ? <ReliefLayer dark={scheme === 'dark'} satellite={basemap === 'satellite'} /> : null}
       <RouteLayer track={track} />
       <FacilityMarkers facilities={facilities} />
       {permission?.granted ? <UserLocation animated /> : null}

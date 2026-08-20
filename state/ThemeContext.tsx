@@ -16,7 +16,13 @@ import { StyleSheet, type ImageStyle, type TextStyle, type ViewStyle } from 'rea
 // Not react-native's hook directly: the .web variant defers to 'light' until hydration,
 // which is required because app.json renders web with output: 'static'.
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { readPreference, TERRAIN_KEY, THEME_KEY, writePreference } from '@/state/preferences';
+import {
+  BASEMAP_KEY,
+  readPreference,
+  TERRAIN_KEY,
+  THEME_KEY,
+  writePreference,
+} from '@/state/preferences';
 import { palettes, type SchemeName, type ThemeColors } from '@/theme/tokens';
 
 /** What the user picked. 'system' follows the OS. */
@@ -38,15 +44,35 @@ interface ThemeValue {
    */
   terrain: TerrainSetting;
   setTerrain: (t: TerrainSetting) => void;
+  /**
+   * Which ground the maps draw.
+   *
+   * The elevation tint is right in the high mountains, where a screen spans thousands
+   * of metres and the colour carries real information. In the low hills it spans one
+   * colour band and carries none, and that is where imagery wins. Neither is correct
+   * everywhere, which is why this is a switch and not a rule.
+   */
+  basemap: BasemapSetting;
+  setBasemap: (b: BasemapSetting) => void;
 }
 
 /** Hillshading on or off. Default on — relief earns its place on a hiking map. */
 export type TerrainSetting = 'on' | 'off';
 
+/**
+ * Terrain tint or aerial imagery. Default terrain, and deliberately.
+ *
+ * No mapping app defaults to satellite, for the reason that matters most here: under
+ * Taiwan's canopy the trail is invisible from above. Imagery shows you the forest;
+ * the drawn map shows you the way through it.
+ */
+export type BasemapSetting = 'terrain' | 'satellite';
+
 const ThemeContext = createContext<ThemeValue | null>(null);
 
 const PREFERENCES: readonly ThemePreference[] = ['system', 'light', 'dark'];
 const TERRAIN_VALUES: readonly TerrainSetting[] = ['on', 'off'];
+const BASEMAP_VALUES: readonly BasemapSetting[] = ['terrain', 'satellite'];
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
@@ -73,11 +99,29 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     writePreference(TERRAIN_KEY, next);
   }, []);
 
+  const [basemap, setBasemapState] = useState<BasemapSetting>(() =>
+    readPreference(BASEMAP_KEY, BASEMAP_VALUES, 'terrain')
+  );
+
+  const setBasemap = useCallback((next: BasemapSetting) => {
+    setBasemapState(next);
+    writePreference(BASEMAP_KEY, next);
+  }, []);
+
   const scheme: SchemeName = preference === 'system' ? (system ?? 'light') : preference;
 
   const value = useMemo<ThemeValue>(
-    () => ({ colors: palettes[scheme], scheme, preference, setPreference, terrain, setTerrain }),
-    [scheme, preference, setPreference, terrain, setTerrain]
+    () => ({
+      colors: palettes[scheme],
+      scheme,
+      preference,
+      setPreference,
+      terrain,
+      setTerrain,
+      basemap,
+      setBasemap,
+    }),
+    [scheme, preference, setPreference, terrain, setTerrain, basemap, setBasemap]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

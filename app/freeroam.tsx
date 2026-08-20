@@ -16,9 +16,14 @@
  * scope for this build, so there is nothing behind that snap. `DraggableSheet` still
  * takes three states, so the tier drops in later without rework.
  */
-import { Camera, Map as MapLibreMap, UserLocation } from '@maplibre/maplibre-react-native';
+import {
+  Camera,
+  Map as MapLibreMap,
+  UserLocation,
+  type CameraRef,
+} from '@maplibre/maplibre-react-native';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -29,6 +34,7 @@ import { LiveTrackLayer } from '@/components/record/LiveTrackLayer';
 import { PrimaryStat, StatGrid, formatDistance } from '@/components/record/RecordStats';
 import { HoldButton } from '@/components/trip/HoldButton';
 import { DraggableSheet, type SheetState } from '@/components/ui/DraggableSheet';
+import { MapControls, nextFollowMode, type FollowMode } from '@/components/ui/MapControls';
 import { useToast } from '@/components/ui/Toast';
 import { useStrings } from '@/i18n';
 import { useMapStyle } from '@/hooks/use-map-style';
@@ -50,6 +56,24 @@ const PEEK_LIVE = 196;
 /** An optional line ("Finding you…") must not push the control toward the edge. */
 const PEEK_HINT = 30;
 
+/**
+ * Zoom the locate button flies to.
+ *
+ * Close enough that the path you are standing on is a distinguishable line rather than
+ * part of a road network, which is the question the button is usually being asked.
+ */
+const FOLLOW_ZOOM = 16;
+
+/**
+ * How long that flight takes, and why tracking waits for it.
+ *
+ * MapLibre's tracking recentres at *whatever zoom the camera is at* when a fix arrives
+ * (`getUserLocationUpdateCameraPosition` takes the live camera zoom). Arming it before
+ * the flight lands would therefore lock the camera at some half-finished zoom, because
+ * fixes arrive about once a second and the flight takes less than that.
+ */
+const FLY_MS = 600;
+
 export default function FreeroamScreen() {
   const insets = useSafeAreaInsets();
   const c = useColors();
@@ -57,7 +81,7 @@ export default function FreeroamScreen() {
   const s = useStrings();
   const toast = useToast();
   const mapStyle = useMapStyle();
-  const { scheme, terrain } = useTheme();
+  const { scheme, terrain, basemap, setBasemap } = useTheme();
 
   const [height, setHeight] = useState(0);
   const [sheetState, setSheetState] = useState<SheetState>('peek');
@@ -105,10 +129,52 @@ export default function FreeroamScreen() {
   const startedAt = rec.stats?.started_at ?? null;
   const elapsedMs = startedAt ? Math.max(0, (rec.stats?.ended_at ?? now) - startedAt) : 0;
 
-  // Follow while recording; free once finished so the summary can be panned around.
-  const lastFix = rec.stats?.last_lat != null && rec.stats?.last_lng != null
-    ? ([rec.stats.last_lng, rec.stats.last_lat] as [number, number])
-    : position;
+  /**
+   * Best known position: the recorder's own last point while a session is running,
+   * otherwise the foreground watch.
+   *
+   * Memoised because the locate callback closes over it, and a fresh array identity on
+   * every render would rebuild that callback every render too.
+   */
+  const lastFix = useMemo<[number, number] | null>(
+    () =>
+      rec.stats?.last_lat != null && rec.stats?.last_lng != null
+        ? [rec.stats.last_lng, rec.stats.last_lat]
+        : position,
+    [rec.stats?.last_lat, rec.stats?.last_lng, position],
+  );
+
+  const cameraRef = useRef<CameraRef>(null);
+  const [follow, setFollow] = useState<FollowMode>('off');
+
+  /**
+   * Engage, or advance to heading-up if already engaged.
+   *
+   * The fly happens first and tracking arms after it — see FLY_MS. Re-pressing while
+   * already locked on skips the fly entirely: the camera is by definition already there,
+   * and a 600ms animation to where you are is a flinch, not feedback.
+   */
+  const onFollowPress = useCallback(() => {
+    if (!lastFix) {
+      toast(s.map.noFix);
+      return;
+    }
+    const next = nextFollowMode(follow);
+    if (follow === 'off') {
+      cameraRef.current?.flyTo({ center: lastFix, zoom: FOLLOW_ZOOM, duration: FLY_MS });
+      setTimeout(() => setFollow(next), FLY_MS + 60);
+      return;
+    }
+    setFollow(next);
+  }, [follow, lastFix, toast, s.map.noFix]);
+
+  const onBasemapPress = useCallback(() => {
+    const next = basemap === 'satellite' ? 'terrain' : 'satellite';
+    setBasemap(next);
+    // Named out loud, because the icon alone does not say which of the two you landed on
+    // to someone who has not learned the pair yet.
+    toast(next === 'satellite' ? s.map.satelliteOn : s.map.terrainOn);
+  }, [basemap, setBasemap, toast, s.map.satelliteOn, s.map.terrainOn]);
 
   const onStart = async () => {
     const outcome = await rec.start();
@@ -153,19 +219,29 @@ export default function FreeroamScreen() {
         logo={false}
         compass={false}>
         <Camera
+          ref={cameraRef}
           initialViewState={
             lastFix ? { center: lastFix, zoom: 15 } : { center: [120.957, 23.47], zoom: 8 }
           }
-          // 'default' follows position without rotating the map. 'heading' would
-          // spin the whole map under a walker who is just turning their body, which
-          // is disorienting when you are trying to read terrain.
-          trackUserLocation={live && position ? 'default' : undefined}
+          // Driven entirely by the button. 'heading' rotates the map to the compass and
+          // is never reached without two deliberate presses — see MapControls for why
+          // the app does not rotate the map on its own.
+          trackUserLocation={follow === 'off' ? undefined : follow === 'heading' ? 'heading' : 'default'}
+          // The map is the authority on whether it is still locked on. MapLibre's
+          // location component releases tracking itself as soon as a gesture moves the
+          // camera, and reports it here as a null mode; without this the button would
+          // keep claiming to follow while the map sat where the user dragged it.
+          onTrackUserLocationChange={(e) => {
+            if (!e.nativeEvent.trackUserLocation) setFollow('off');
+          }}
         />
         {/* Relief under the landcover, contours over it — ReliefLayer picks its own
             anchors per theme, because the light and dark styles do not share layer ids
             and a wrong beforeId is dropped in silence. Off when the user turned terrain
             off in Profile. */}
-        {terrain === 'on' ? <ReliefLayer dark={scheme === 'dark'} /> : null}
+        {terrain === 'on' ? (
+          <ReliefLayer dark={scheme === 'dark'} satellite={basemap === 'satellite'} />
+        ) : null}
         {/* 'summary' included deliberately. Finishing used to unmount this, so the
             track vanished at the exact moment the user wanted to look at it. */}
         {drawnSessionId ? (
@@ -195,11 +271,23 @@ export default function FreeroamScreen() {
           (showHint ? PEEK_HINT : 0) +
           (recovering ? PEEK_HINT : 0)
         }
-        /* Bottom-left, riding the sheet's top edge. It used to be pinned to the peek
-           height, which was right until Finish opened the sheet to half and printed the
-           credit across the summary's own figures. Top-right is not an option either —
-           its three lines land straight under the back button. */
-        aboveSheet={<Attribution />}
+        /* Both ride the sheet's top edge: credit bottom-left, controls bottom-right.
+           The credit used to be pinned to the peek height, which was right until Finish
+           opened the sheet to half and printed it across the summary's own figures. Top
+           of the screen is not an option for either — three lines of credit land under
+           the back button, and a locate button up there is nowhere any thumb goes. */
+        aboveSheet={
+          <>
+            <Attribution />
+            <MapControls
+              follow={follow}
+              onFollowPress={onFollowPress}
+              basemap={basemap}
+              onBasemapPress={onBasemapPress}
+              canLocate={!!permission?.granted}
+            />
+          </>
+        }
         grabberLabel={s.record.title}>
         <View style={styles.sheetBody}>
           {!permission?.granted && !live ? (
