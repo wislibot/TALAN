@@ -80,3 +80,69 @@ Revisit if any of these become true:
 
 Note what is NOT on that list: cost. Mapbox's free tier is genuinely generous. It is just
 not what this decision turns on.
+
+---
+
+# If we did pay: Mapbox vs MapTiler vs Stadia
+
+Their billing units are not comparable — Mapbox charges per **person**, MapTiler per
+**map session**, Stadia per **tile**. So the only honest way to rank them is to model this
+app's actual usage.
+
+Assumptions, stated so they can be argued with: 12 map openings per user per month,
+~40 tiles per view (a phone screen is ~2.5 x 4.5 tiles, plus panning), and one offline
+pack per user per month at **192 tiles** — that last figure is measured, from
+`estimateRegion()` over a 特富野古道-sized box at z10–15.
+
+| Users | Sessions/mo | Tiles/mo | Mapbox | MapTiler | Stadia |
+| --- | --- | --- | --- | --- | --- |
+| 200 | 2,400 | 134k | free | free\* | free\* |
+| 1,000 | 12,000 | 672k | free | $30 | $20 |
+| 5,000 | 60,000 | 3.4M | free | $30 + overage | $80 |
+| 25,000 | 300,000 | 16.8M | **free** | Custom contract | **$250** |
+
+\* free tier, but **commercial use is prohibited** on both MapTiler and Stadia. Mapbox's
+free tier has no such restriction — though it does require a credit card on file, with no
+card-free sandbox.
+
+**On price, Mapbox wins, and it is not close.** The reason is structural rather than
+promotional: MAU billing charges per person, and a hiking app is heavy usage *per person*
+— long panning sessions, repeated trip planning, bulk offline downloads. All of that is
+free under Mapbox and metered by the other two. Twenty minutes of panning costs Mapbox
+nothing and costs Stadia real credits.
+
+That is worth saying plainly because it corrects the earlier framing in this document:
+cost is a genuine argument *for* Mapbox, not against it.
+
+## Where each one actually wins
+
+- **Mapbox — best free tier for a mobile app, by an order of magnitude.** Also the only
+  one of the three whose free tier permits commercial use. What the competitors all use.
+- **Stadia — best value once paying**, if routing and geocoding are also wanted: one
+  credit pool covers everything and the ladder is the cheapest at every rung.
+- **MapTiler — the only one that sells a self-hostable tile server.** That is the one
+  product among the three that could serve offline packs without a terms problem, because
+  the tiles would be ours to serve.
+
+## Reliability
+
+None of the three offers an SLA on the tiers this project would use — MapTiler's 99.9% is
+Custom-plan only. Stadia reports >99.9% and is a small, focused shop; Mapbox has 159
+incidents tracked since April 2020, though mostly against Search and Traffic rather than
+base tiles.
+
+The more useful reliability question is not uptime but **terms risk**, and there Mapbox
+has the worst record of the three: Mapbox GL JS went proprietary in December 2020, and
+MapLibre — the renderer this app runs on — exists because of it. A vendor that has already
+changed the licence under its users once is a different kind of bet from one that has not.
+
+## Conclusion
+
+If this app had to buy tiles, it should buy Mapbox. It does not have to. The thing all
+three sell is a global vector basemap, and the reasons that is not what Talan needs are in
+the first half of this document: OpenFreeMap supplies it free with no card, no cap and no
+commercial restriction, NLSC beats all three over Taiwan, and every one of the three
+restricts the offline downloading this app is built around.
+
+Best free tier ≠ best fit. The ranking above is the answer to "which of these three", not
+to "should we".
