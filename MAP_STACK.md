@@ -74,6 +74,12 @@ and a quota that can run out mid-demo, on a group project with no budget.
 
 ## What would change the answer
 
+> **UPDATE — trigger 1 fired.** Talan is now intended to ship worldwide, like AllTrails
+> and Gaia. That was the stated condition for reversing this, so the recommendation below
+> is superseded: see "Going worldwide" at the end of this document. The reasoning above is
+> kept because it is still correct *for a Taiwan-only app*, and because the conditions it
+> names are what made the reversal a decision rather than a mood.
+
 Revisit if any of these become true:
 
 1. **The app leaves Taiwan.** NLSC stops at the coastline and the argument above collapses
@@ -166,3 +172,66 @@ this app currently has while costing a week and a vendor dependency.
 
 Best free tier ≠ best fit. The ranking above is the answer to "which of these three", not
 to "should we".
+
+
+---
+
+# Going worldwide: switch to Mapbox
+
+The Taiwan-only recommendation rested on one load-bearing fact — NLSC is better than
+anything sold, over the only ground the app covered. Ship worldwide and that fact stops
+covering the product. Today, outside Taiwan, Talan renders `liberty`: a **street map**,
+with no relief and no contours anywhere. That is not a hiking app.
+
+## The thing that makes this easy: NLSC does not have to go
+
+`@rnmapbox/maps` has `RasterSource` with `tileUrlTemplates`, `tileSize`, `minZoomLevel`,
+`maxZoomLevel`, and `RasterLayer` with `belowLayerID` / `aboveLayerID`. That is the same
+vocabulary `ReliefLayer.tsx` already speaks. So the shape becomes:
+
+- **Mapbox Outdoors** as the global basemap — contours and hillshade everywhere on Earth.
+- **NLSC relief, contours and orthophoto still layered over it inside Taiwan**, where they
+  beat anything Mapbox has.
+
+Taiwan stays best-in-class and the rest of the world stops looking like a road atlas. It
+was never NLSC *or* Mapbox.
+
+## And the migration is a port, not a rewrite
+
+Both libraries descend from Mapbox GL Native, which is why the vocabulary lines up almost
+term for term:
+
+| Ours today | `@rnmapbox/maps` |
+| --- | --- |
+| `Camera` + `trackUserLocation` | `Camera` + `followUserLocation` / `followUserMode` |
+| `cameraRef.flyTo({center, zoom})` | `camera.flyTo(center, duration)` / `zoomTo` |
+| `RasterSource tiles={[...]}` | `RasterSource tileUrlTemplates={[...]}` |
+| `Layer beforeId=` | `RasterLayer belowLayerID=` |
+| `OfflineManager.createPack` | `offlineManager.createPack` |
+
+12 files, 7 components, 17 offline call sites. **This cost is at its lifetime minimum right
+now** and rises with every screen added.
+
+## What is actually hard about going worldwide (and it is not the basemap)
+
+Talan's trails are 202 routes from Taiwan's Forestry Agency open data. There is no
+equivalent global feed. AllTrails' moat is not its renderer — it is a curated trail
+database and a decade of user-contributed conditions, photos and reviews. OSM has
+worldwide paths and is the realistic starting point, but "every path in OSM" is a very
+different product from "202 vetted trails with permits, difficulty and facilities".
+
+The basemap switch is a week. The trail data question is the actual product.
+
+## Sequence
+
+1. **Run the airplane-mode test on the current offline pack first** (task #27, still
+   pending). Migrating an unverified feature means never knowing which side broke it.
+2. Switch the engine and basemap, keeping NLSC layered over Taiwan.
+3. Re-run the same airplane-mode test as the acceptance gate.
+
+## Accept going in
+
+25,000 MAU free then $4/1,000; a credit card on file with pay-as-you-go billing; 750 tile
+packs per install; tiles that can never be pre-bundled or self-hosted; and the terms risk
+recorded above — which is a real bet, just a different one from the under-resourcing bet
+the current stack already charges us for.
