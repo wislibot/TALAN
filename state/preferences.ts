@@ -52,3 +52,12 @@ export const TERRAIN_KEY = 'talan.terrain.v1';
  * preview and the recording screen alike, and wants it again tomorrow.
  */
 export const BASEMAP_KEY = 'talan.basemap.v1';
+/**
+ * Whether full-screen maps tilt into a 3D view of the terrain.
+ *
+ * Off by default, and for the same reason `TERRAIN_KEY` exists at all: a tester found
+ * on-device relief physically uncomfortable to look at, and a tilted, exaggerated version
+ * of the same stimulus is a stronger dose, not a weaker one. It also costs elevation
+ * tiles and GPU on a phone that may be the only way home.
+ */
+export const PITCH3D_KEY = 'talan.pitch3d.v1';

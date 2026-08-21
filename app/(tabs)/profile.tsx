@@ -37,7 +37,16 @@ export default function ProfileScreen() {
   const s = useStrings();
   const toast = useToast();
   const { lang, setLang } = useLanguage();
-  const { preference, setPreference, terrain, setTerrain, basemap, setBasemap } = useTheme();
+  const {
+    preference,
+    setPreference,
+    terrain,
+    setTerrain,
+    basemap,
+    setBasemap,
+    pitch3d,
+    setPitch3d,
+  } = useTheme();
   const [clearing, setClearing] = useState(false);
 
   const onClearCache = async () => {
@@ -143,6 +152,29 @@ export default function ProfileScreen() {
           })}
         </View>
         <Text style={styles.hint}>{s.stub.basemapHint}</Text>
+      </View>
+
+      {/* Full-screen maps only, and off by default — see Pitch3dSetting. */}
+      <View style={styles.section}>
+        <Text style={styles.sectionLabel}>{s.stub.pitch3d}</Text>
+        <View style={styles.pillRow} accessibilityRole="radiogroup" accessibilityLabel={s.stub.pitch3d}>
+          {(['on', 'off'] as const).map((p) => {
+            const active = pitch3d === p;
+            return (
+              <Pressable
+                key={p}
+                onPress={() => setPitch3d(p)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
+                style={[styles.pill, styles.pillGrow, active && styles.pillActive]}>
+                <Text style={[styles.pillText, active && styles.pillTextActive]}>
+                  {p === 'on' ? s.stub.pitch3dOn : s.stub.pitch3dOff}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={styles.hint}>{s.stub.pitch3dHint}</Text>
       </View>
 
       {/* Global, and labelled as global. This action used to be attached to a

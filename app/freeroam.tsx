@@ -23,7 +23,13 @@ import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
-import { Attribution, ReliefLayer, useUserLocation } from '@/components/map';
+import {
+  Attribution,
+  ReliefLayer,
+  TERRAIN_PITCH,
+  Terrain3D,
+  useUserLocation,
+} from '@/components/map';
 import { GpsHalo } from '@/components/record/GpsHalo';
 import { LiveTrackLayer } from '@/components/record/LiveTrackLayer';
 import { PrimaryStat, StatGrid, formatDistance } from '@/components/record/RecordStats';
@@ -76,7 +82,7 @@ export default function FreeroamScreen() {
   const s = useStrings();
   const toast = useToast();
   const mapStyle = useMapStyle();
-  const { scheme, terrain, basemap, setBasemap } = useTheme();
+  const { scheme, terrain, basemap, setBasemap, pitch3d } = useTheme();
 
   const [height, setHeight] = useState(0);
   const [sheetState, setSheetState] = useState<SheetState>('peek');
@@ -229,6 +235,9 @@ export default function FreeroamScreen() {
               ? { centerCoordinate: lastFix, zoomLevel: 15 }
               : { centerCoordinate: [120.957, 23.47], zoomLevel: 8 }
           }
+          // Live rather than in defaultSettings, so flipping the switch in Profile tilts
+          // the map already on screen instead of waiting for the next time it mounts.
+          pitch={pitch3d === 'on' ? TERRAIN_PITCH : 0}
           // Driven entirely by the button. Compass mode rotates the map and is never
           // reached without two deliberate presses — see MapControls for why the app
           // does not rotate the map on its own.
@@ -256,6 +265,9 @@ export default function FreeroamScreen() {
             anchors per theme, because the light and dark styles do not share layer ids
             and a wrong beforeId is dropped in silence. Off when the user turned terrain
             off in Profile. */}
+        {/* Elevation before the rasters: the terrain drapes whatever is drawn on it, so
+            the ground layers need something to drape onto. */}
+        {pitch3d === 'on' ? <Terrain3D /> : null}
         {terrain === 'on' ? (
           <ReliefLayer dark={scheme === 'dark'} satellite={basemap === 'satellite'} />
         ) : null}

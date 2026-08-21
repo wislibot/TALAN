@@ -10,10 +10,12 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/Icon';
+import { getTrailTrack } from '@/components/map';
 import { RoutePreview } from '@/components/trip/RoutePreview';
 import { useToast } from '@/components/ui/Toast';
 import { useStrings } from '@/i18n';
 import { makeStyles, useColors } from '@/state/ThemeContext';
+import { openDirectionsTo, trailheadOf } from '@/lib/directions';
 import { useTrip } from '@/state/TripContext';
 import { difficultyColorFor, radius, tint } from '@/theme/tokens';
 import { type } from '@/theme/typography';
@@ -70,6 +72,23 @@ export default function TripDetailScreen() {
   const onStart = () => {
     startPlannedTrip(trip.id);
     router.replace('/trips');
+  };
+
+  /**
+   * Hand the drive to the phone's maps app.
+   *
+   * The trailhead is the route's first coordinate. Talan does not try to be a car
+   * navigator — the part it is for starts where the road stops.
+   */
+  const onDirections = async () => {
+    const track = trip.trail.trailId ? getTrailTrack(trip.trail.trailId) : null;
+    const point = track ? trailheadOf(track.geojson.geometry) : null;
+    if (!point) {
+      toast(s.tripDetail.directionsNoPoint);
+      return;
+    }
+    const [lng, lat] = point;
+    if (!(await openDirectionsTo(lat, lng))) toast(s.tripDetail.directionsFailed);
   };
 
   const onDelete = () => {
@@ -130,6 +149,17 @@ export default function TripDetailScreen() {
             </View>
           ))}
         </View>
+
+        {/* Above Start, and shown whatever the trip's status: getting there is the step
+            before starting, and on a finished trip it is how you go back. */}
+        <Pressable
+          onPress={() => void onDirections()}
+          accessibilityRole="button"
+          accessibilityHint={s.tripDetail.directionsHint}
+          style={styles.secondary}>
+          <Icon name="compass" size={17} color={c.tprim} />
+          <Text style={styles.secondaryText}>{s.tripDetail.directions}</Text>
+        </Pressable>
 
         {planned ? (
           <>
@@ -197,6 +227,9 @@ const useStyles = makeStyles((c) => ({
   secondary: {
     minHeight: 48, paddingHorizontal: 22, borderRadius: radius.md, justifyContent: 'center',
     borderWidth: 1, borderColor: c.line,
+    // Row + gap so the directions button's icon sits beside its label rather than above
+    // it. Harmless for the text-only uses of this style.
+    flexDirection: 'row', alignItems: 'center', gap: 8,
   },
   secondaryText: { ...type.label, color: c.tprim },
 }));

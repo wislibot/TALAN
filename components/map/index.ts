@@ -10,6 +10,7 @@ export { FacilityMarkers } from './components/FacilityMarkers';
  * Taiwan relief and contours from NLSC — what the app draws terrain with. See the file
  * header for its offline caveat.
  */
+export { Terrain3D } from './components/Terrain3D';
 export { toCameraBounds } from './lib/cameraBounds';
 export { ReliefLayer } from './components/ReliefLayer';
 export { Attribution } from './components/Attribution';
@@ -21,6 +22,7 @@ export {
   MAP_STYLE_URL,
   MAP_STYLE_URL_DARK,
   MAPBOX_GROUND_BEFORE_ID,
+  TERRAIN_PITCH,
   MAPBOX_STYLE_OUTDOORS,
   MAPBOX_STYLE_SATELLITE,
   NLSC_ATTRIBUTION,

@@ -62,6 +62,35 @@ export const MAPBOX_STYLE_SATELLITE = 'mapbox://styles/mapbox/satellite-streets-
 export const MAPBOX_GROUND_BEFORE_ID = 'tunnel-minor-case';
 
 /**
+ * Mapbox's global elevation tileset, and the only thing that can drive 3D terrain here.
+ *
+ * Data to zoom 14; renderers interpolate above that but gain no resolution. NLSC has no
+ * equivalent — `DDEM05` is a rendered picture of elevation, not an encoding of it — so
+ * unlike relief and imagery this has no Taiwan-specific upgrade to layer over it.
+ *
+ * `tileSize` 512 is what Mapbox serves for this source; the 256 the NLSC rasters use
+ * would sample it at the wrong scale and flatten the terrain.
+ */
+export const MAPBOX_DEM_SOURCE = 'mapbox://mapbox.terrain-rgb';
+export const MAPBOX_DEM_TILE_SIZE = 512;
+
+/**
+ * Vertical exaggeration. 1.0 means true scale, and it should stay there.
+ *
+ * Demos ship 1.5 because it photographs well. On a map someone uses to judge whether a
+ * slope is walkable, inflating the slope is not a style choice.
+ */
+export const TERRAIN_EXAGGERATION = 1;
+
+/**
+ * Camera pitch in degrees when 3D is on.
+ *
+ * Enough to read a valley's shape, short of the near-horizontal view where the far half
+ * of the screen becomes sky and the near half hides everything behind the first ridge.
+ */
+export const TERRAIN_PITCH = 55;
+
+/**
  * Elevation tiles, for hillshading.
  *
  * AWS's Open Data programme hosts Mapzen/Terrarium-encoded terrain tiles as a

@@ -18,6 +18,7 @@ import { StyleSheet, type ImageStyle, type TextStyle, type ViewStyle } from 'rea
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import {
   BASEMAP_KEY,
+  PITCH3D_KEY,
   readPreference,
   TERRAIN_KEY,
   THEME_KEY,
@@ -54,6 +55,14 @@ interface ThemeValue {
    */
   basemap: BasemapSetting;
   setBasemap: (b: BasemapSetting) => void;
+  /**
+   * Whether full-screen maps tilt into 3D.
+   *
+   * Full-screen only. On a 172pt trip card a pitched camera throws away most of the
+   * frame to sky and horizon, which is the opposite of what a thumbnail is for.
+   */
+  pitch3d: Pitch3dSetting;
+  setPitch3d: (p: Pitch3dSetting) => void;
 }
 
 /** Hillshading on or off. Default on — relief earns its place on a hiking map. */
@@ -68,11 +77,21 @@ export type TerrainSetting = 'on' | 'off';
  */
 export type BasemapSetting = 'terrain' | 'satellite';
 
+/**
+ * Tilted terrain view, or flat. Default off.
+ *
+ * 3D reads beautifully in a screenshot and costs you the one thing a map is for: with the
+ * camera pitched, distance along the ground stops being distance on the screen, and near
+ * ground eats far ground. Worth having, not worth defaulting to.
+ */
+export type Pitch3dSetting = 'on' | 'off';
+
 const ThemeContext = createContext<ThemeValue | null>(null);
 
 const PREFERENCES: readonly ThemePreference[] = ['system', 'light', 'dark'];
 const TERRAIN_VALUES: readonly TerrainSetting[] = ['on', 'off'];
 const BASEMAP_VALUES: readonly BasemapSetting[] = ['terrain', 'satellite'];
+const PITCH3D_VALUES: readonly Pitch3dSetting[] = ['on', 'off'];
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
@@ -108,6 +127,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     writePreference(BASEMAP_KEY, next);
   }, []);
 
+  const [pitch3d, setPitch3dState] = useState<Pitch3dSetting>(() =>
+    readPreference(PITCH3D_KEY, PITCH3D_VALUES, 'off')
+  );
+
+  const setPitch3d = useCallback((next: Pitch3dSetting) => {
+    setPitch3dState(next);
+    writePreference(PITCH3D_KEY, next);
+  }, []);
+
   const scheme: SchemeName = preference === 'system' ? (system ?? 'light') : preference;
 
   const value = useMemo<ThemeValue>(
@@ -120,8 +148,20 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setTerrain,
       basemap,
       setBasemap,
+      pitch3d,
+      setPitch3d,
     }),
-    [scheme, preference, setPreference, terrain, setTerrain, basemap, setBasemap]
+    [
+      scheme,
+      preference,
+      setPreference,
+      terrain,
+      setTerrain,
+      basemap,
+      setBasemap,
+      pitch3d,
+      setPitch3d,
+    ]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

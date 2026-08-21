@@ -65,6 +65,10 @@ export const en = {
     grace: 'Grace period',
     graceValue: 'Alert {n}h after a missed check-in',
     difficulty: 'Difficulty',
+    directions: 'Directions to the trailhead',
+    directionsHint: 'Opens your maps app. Talan takes over where the road stops.',
+    directionsFailed: 'No maps app could open directions',
+    directionsNoPoint: 'No trailhead coordinates for this route',
     startNow: 'Start this trip',
     delete: 'Delete plan',
     deleted: 'Plan deleted',
@@ -145,6 +149,11 @@ export const en = {
     basemap: 'Map detail',
     basemapHint:
       'Terrain colours the ground by height, which reads best in the high mountains. Aerial imagery shows what is actually there, which reads better in the hills and near towns. Contour lines stay on either way.',
+    pitch3d: '3D terrain',
+    pitch3dOn: 'Tilted',
+    pitch3dOff: 'Flat',
+    pitch3dHint:
+      'Tilts full-screen maps so ridges and valleys stand up. Heights are shown at true scale, never exaggerated. Uses more battery and data, and a tilted map makes distances harder to judge — flat is the safer default.',
     storage: 'Map storage',
     clearCache: 'Clear cached map tiles',
     clearCacheHint:
@@ -463,6 +472,10 @@ export const zh: Strings = {
     grace: '寬限時間',
     graceValue: '未回報 {n} 小時後通知',
     difficulty: '難度',
+    directions: '前往登山口的路線',
+    directionsHint: '會開啟你的地圖 App。道路結束的地方，才是 Talan 接手的起點。',
+    directionsFailed: '沒有可以開啟路線的地圖 App',
+    directionsNoPoint: '這條路線沒有登山口座標',
     startNow: '開始這趟行程',
     delete: '刪除規劃',
     deleted: '已刪除規劃',
@@ -537,6 +550,11 @@ export const zh: Strings = {
     basemap: '地圖細節',
     basemapHint:
       '地形以高度為地面上色，在高山地區最清楚；航照影像顯示地面實際的樣子，在丘陵與市鎮附近較好判讀。兩者都會保留等高線。',
+    pitch3d: '3D 地形',
+    pitch3dOn: '傾斜',
+    pitch3dOff: '平面',
+    pitch3dHint:
+      '讓全螢幕地圖傾斜，稜線與山谷會立體呈現。高度為實際比例，不會誇大。比較耗電也比較耗流量，而且傾斜後較難判斷距離，平面是比較安全的預設。',
     storage: '地圖儲存空間',
     clearCache: '清除地圖暫存',
     clearCacheHint: '釋放僅瀏覽過的地圖範圍所佔用的空間。已下載的離線地圖會保留。',
