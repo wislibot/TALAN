@@ -11,6 +11,7 @@ export { FacilityMarkers } from './components/FacilityMarkers';
  * header for its offline caveat.
  */
 export { Terrain3D } from './components/Terrain3D';
+export { TRAIL_POINTS } from './route/trails';
 export { toCameraBounds } from './lib/cameraBounds';
 export { ReliefLayer } from './components/ReliefLayer';
 export { Attribution } from './components/Attribution';
@@ -21,6 +22,8 @@ export {
   HEHUANSHAN_REGION,
   MAP_STYLE_URL,
   MAP_STYLE_URL_DARK,
+  FLY_MS,
+  FOLLOW_ZOOM,
   MAPBOX_GROUND_BEFORE_ID,
   TERRAIN_PITCH,
   MAPBOX_STYLE_OUTDOORS,

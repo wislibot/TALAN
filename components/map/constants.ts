@@ -91,6 +91,23 @@ export const TERRAIN_EXAGGERATION = 1;
 export const TERRAIN_PITCH = 55;
 
 /**
+ * Zoom the locate button flies to.
+ *
+ * Close enough that the path you are standing on is a distinguishable line rather than
+ * part of a road network, which is the question the button is usually being asked.
+ */
+export const FOLLOW_ZOOM = 16;
+
+/**
+ * How long that flight takes, and why tracking waits for it.
+ *
+ * Tracking recentres at whatever zoom the camera is at when a fix arrives, so arming it
+ * before the flight lands locks the camera at some half-finished zoom — fixes arrive
+ * about once a second and the flight takes less than that.
+ */
+export const FLY_MS = 600;
+
+/**
  * Elevation tiles, for hillshading.
  *
  * AWS's Open Data programme hosts Mapzen/Terrarium-encoded terrain tiles as a

@@ -25,6 +25,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import {
   Attribution,
+  FLY_MS,
+  FOLLOW_ZOOM,
   ReliefLayer,
   TERRAIN_PITCH,
   Terrain3D,
@@ -57,23 +59,6 @@ const PEEK_LIVE = 196;
 /** An optional line ("Finding you…") must not push the control toward the edge. */
 const PEEK_HINT = 30;
 
-/**
- * Zoom the locate button flies to.
- *
- * Close enough that the path you are standing on is a distinguishable line rather than
- * part of a road network, which is the question the button is usually being asked.
- */
-const FOLLOW_ZOOM = 16;
-
-/**
- * How long that flight takes, and why tracking waits for it.
- *
- * MapLibre's tracking recentres at *whatever zoom the camera is at* when a fix arrives
- * (`getUserLocationUpdateCameraPosition` takes the live camera zoom). Arming it before
- * the flight lands would therefore lock the camera at some half-finished zoom, because
- * fixes arrive about once a second and the flight takes less than that.
- */
-const FLY_MS = 600;
 
 export default function FreeroamScreen() {
   const insets = useSafeAreaInsets();
@@ -213,6 +198,27 @@ export default function FreeroamScreen() {
   // Hoisted because the peek height has to account for it, not just render it.
   const showHint = !!permission?.granted && !position && !live && !recovering;
 
+  /**
+   * Tilt after the map exists, not as a prop.
+   *
+   * Two ways to get this wrong, and this screen hit both. A loose `pitch` prop is folded
+   * into a CameraStop carrying *only* pitch — no centre, no zoom — and the native side
+   * fills the gaps from nothing, which opened the map on the equator at the right
+   * longitude. Keying the Camera to remount instead was worse: `defaultSettings` is the
+   * camera for when the *map* first loads, so remounting after that applied neither the
+   * pitch nor the position.
+   *
+   * So pitch ships twice: inside `defaultSettings`, which is a complete stop and is
+   * correct at first load, and through the ref afterwards, where a partial stop updates
+   * the live camera without disturbing where the user has panned to.
+   */
+  useEffect(() => {
+    cameraRef.current?.setCamera({
+      pitch: pitch3d === 'on' ? TERRAIN_PITCH : 0,
+      animationDuration: 400,
+    });
+  }, [pitch3d]);
+
   const onLayout = (e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height);
 
   return (
@@ -230,14 +236,12 @@ export default function FreeroamScreen() {
         scaleBarEnabled={false}>
         <Camera
           ref={cameraRef}
-          defaultSettings={
-            lastFix
+          defaultSettings={{
+            ...(lastFix
               ? { centerCoordinate: lastFix, zoomLevel: 15 }
-              : { centerCoordinate: [120.957, 23.47], zoomLevel: 8 }
-          }
-          // Live rather than in defaultSettings, so flipping the switch in Profile tilts
-          // the map already on screen instead of waiting for the next time it mounts.
-          pitch={pitch3d === 'on' ? TERRAIN_PITCH : 0}
+              : { centerCoordinate: [120.957, 23.47] as [number, number], zoomLevel: 8 }),
+            pitch: pitch3d === 'on' ? TERRAIN_PITCH : 0,
+          }}
           // Driven entirely by the button. Compass mode rotates the map and is never
           // reached without two deliberate presses — see MapControls for why the app
           // does not rotate the map on its own.

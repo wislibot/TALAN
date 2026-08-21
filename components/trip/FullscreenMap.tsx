@@ -124,7 +124,10 @@ function RealMap({ trailId }: { trailId: string }) {
       {/* Declarative, not a `fitBounds` call in an effect — the effect runs before
           the native map surface exists and the camera never receives it. */}
       <Camera
+        // Pitch inside the stop, never as a loose prop — see choosing.tsx. No live
+        // update needed here: this screen is entered fresh each time.
         defaultSettings={{
+          pitch: pitch3d === 'on' ? TERRAIN_PITCH : 0,
           bounds: {
             ...toCameraBounds(bounds),
             paddingTop: 96,
@@ -134,7 +137,6 @@ function RealMap({ trailId }: { trailId: string }) {
           },
         }}
         maxZoomLevel={16}
-        pitch={pitch3d === 'on' ? TERRAIN_PITCH : 0}
       />
       {pitch3d === 'on' ? <Terrain3D /> : null}
       {/* Relief first, so it sits under the route and the markers.

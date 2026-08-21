@@ -155,6 +155,39 @@ export const TRAIL_INDEX: TrailSummary[] = trailFile.trails
   }))
   .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
 
+/**
+ * One point per trail, for the picker's map.
+ *
+ * Built from a regex over the WKT string rather than by parsing it. The 202 geometries
+ * are 916 KB of coordinate text between them, and a full parse would allocate roughly
+ * fifty thousand coordinate pairs at mount to use two hundred of them. The first pair is
+ * all a marker needs, and it is the trailhead as the feed draws the route.
+ *
+ * Shipped as a ready-made FeatureCollection because that is what a `ShapeSource` wants,
+ * and building it once at module scope keeps it off every render.
+ */
+const FIRST_COORD = /\(\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/;
+
+export const TRAIL_POINTS: GeoJSON.FeatureCollection<GeoJSON.Point> = {
+  type: 'FeatureCollection',
+  features: trailFile.trails.flatMap((t) => {
+    const m = FIRST_COORD.exec(t.geom ?? '');
+    if (!m) return [];
+    const lng = Number(m[1]);
+    const lat = Number(m[2]);
+    if (!Number.isFinite(lng) || !Number.isFinite(lat)) return [];
+    return [
+      {
+        type: 'Feature' as const,
+        // The id doubles as what a tap hands back, so the marker and the list row agree
+        // on which trail was picked.
+        properties: { id: t.id, name: t.name },
+        geometry: { type: 'Point' as const, coordinates: [lng, lat] },
+      },
+    ];
+  }),
+};
+
 // ── Facilities (cheap: just points) ────────────────────────────────────────
 
 const facilitiesByTrailId = new Map<string, FacilityPoint[]>();
