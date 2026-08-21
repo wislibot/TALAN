@@ -82,7 +82,8 @@ export function RouteMiniMap({ trailId, style }: RouteMiniMapProps) {
         // sit under the overlay chrome.
         attributionEnabled={false}
         logoEnabled={false}
-        compassEnabled={false}>
+        compassEnabled={false}
+        scaleBarEnabled={false}>
         {/* Framed declaratively rather than through a `fitBounds` call in an effect:
             the effect runs before the native map surface exists, so the camera never
             receives it and the card opens on a whole-world view. `initialViewState`

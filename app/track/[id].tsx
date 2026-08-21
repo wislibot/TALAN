@@ -196,7 +196,8 @@ function TrackMapCard({ sessionId, bounds }: { sessionId: string; bounds: TrackB
         {...mapEvents}
         attributionEnabled={false}
         logoEnabled={false}
-        compassEnabled={false}>
+        compassEnabled={false}
+        scaleBarEnabled={false}>
         {/* Declarative, not a `fitBounds` effect: the effect would run before the
             native surface exists and the card would open on a whole-world view. */}
         <Camera

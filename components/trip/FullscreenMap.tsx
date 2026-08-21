@@ -117,7 +117,8 @@ function RealMap({ trailId }: { trailId: string }) {
       styleURL={mapStyle}
       {...mapEvents}
       attributionEnabled={false}
-      logoEnabled={false}>
+      logoEnabled={false}
+      scaleBarEnabled={false}>
       {/* Declarative, not a `fitBounds` call in an effect — the effect runs before
           the native map surface exists and the camera never receives it. */}
       <Camera

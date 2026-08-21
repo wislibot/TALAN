@@ -216,7 +216,12 @@ export default function FreeroamScreen() {
         styleURL={mapStyle}
         attributionEnabled={false}
         logoEnabled={false}
-        compassEnabled={false}>
+        compassEnabled={false}
+        // rnmapbox draws a scale bar by default and MapLibre did not. Off for the same
+        // reason the logo and attribution badge are: this screen renders its own credit
+        // and its own chrome. It also defaults to miles, which is wrong everywhere Talan
+        // operates.
+        scaleBarEnabled={false}>
         <Camera
           ref={cameraRef}
           defaultSettings={
@@ -228,8 +233,16 @@ export default function FreeroamScreen() {
           // reached without two deliberate presses — see MapControls for why the app
           // does not rotate the map on its own.
           followUserLocation={follow !== 'off'}
+          // Undefined while not following, not merely unused. Passing a mode with
+          // `followUserLocation={false}` still arms the native follow machinery, and with
+          // no fix to follow it dragged the camera off `defaultSettings` — the map opened
+          // on the equator at the right longitude instead of on Taiwan.
           followUserMode={
-            follow === 'heading' ? UserTrackingMode.FollowWithHeading : UserTrackingMode.Follow
+            follow === 'off'
+              ? undefined
+              : follow === 'heading'
+                ? UserTrackingMode.FollowWithHeading
+                : UserTrackingMode.Follow
           }
           // The map is the authority on whether it is still locked on. The native
           // location component releases tracking itself as soon as a gesture moves the
