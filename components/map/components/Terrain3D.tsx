@@ -7,10 +7,13 @@
  * Terrain-RGB tileset where the height lives in the channel values. Mapbox's global DEM
  * is what makes this possible, and it is the reason the app is on Mapbox at all.
  *
- * **Exaggeration is 1.0 and should stay there.** Every 3D map demo ships 1.5 because it
- * photographs well. On a map people use to judge whether a slope is walkable, inflating
- * the slope is not a style choice — it is telling them the mountain is steeper than it
- * is. The terrain is dramatic enough at true scale.
+ * **Exaggeration is ramped by zoom, not fixed** — 1.6 across the island, 1.0 at trail
+ * zoom. A flat 1.0 was the first attempt and made the feature invisible: Taiwan's relief
+ * is under 1% of a whole-island frame, so true scale there is indistinguishable from
+ * flat. A flat 1.4 would have been worse in the other direction — Strava's stylised
+ * prominence is a standing complaint among backcountry users precisely because it makes
+ * slope angle harder to judge. The ramp keeps the exaggeration where nobody reads
+ * gradient and drops it before the zoom where they do. See TERRAIN_EXAGGERATION.
  *
  * Full-screen surfaces only. On a 172pt trip card a pitched camera spends most of the
  * frame on sky and horizon, which is the opposite of what a thumbnail is for.

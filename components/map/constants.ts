@@ -75,12 +75,40 @@ export const MAPBOX_DEM_SOURCE = 'mapbox://mapbox.terrain-rgb';
 export const MAPBOX_DEM_TILE_SIZE = 512;
 
 /**
- * Vertical exaggeration. 1.0 means true scale, and it should stay there.
+ * Vertical exaggeration, ramped by zoom rather than fixed.
  *
- * Demos ship 1.5 because it photographs well. On a map someone uses to judge whether a
- * slope is walkable, inflating the slope is not a style choice.
+ * A flat 1.0 was the first attempt, on the reasoning that inflating a slope on a map used
+ * to judge walkability is a lie about the mountain. That reasoning survives, but only for
+ * *close* views — as a single number it made the feature invisible, which is its own kind
+ * of wrong. A "3D terrain" switch that produces no visible terrain is a broken switch.
+ *
+ * The cartographic literature is clear that this is scale-dependent, not a constant:
+ * shadedrelief.com's terrain-mapping guidance says small-scale (wide) maps need more
+ * exaggeration than large-scale (close) ones, and that going below 100% has no purpose at
+ * all. The arithmetic agrees — Taiwan's 3,952 m of relief across a 400 km island view is
+ * under 1% of the frame, so at true scale a whole-island 3D view is indistinguishable
+ * from a flat one.
+ *
+ * The counter-example is just as concrete. Strava's stylised prominence draws sustained
+ * complaints from backcountry users that it makes slope angle harder to judge, and people
+ * have cancelled over it. That is exactly the failure this ramp avoids: the exaggeration
+ * is gone by the zoom where anyone would actually be judging a slope.
+ *
+ *   z8  (the island)      1.6   nobody reads gradient from this; without it, nothing shows
+ *   z11 (a mountain area) 1.35  in between, and ramping rather than stepping
+ *   z14+(a trail)         1.0   true scale, where the judgement actually happens
  */
-export const TERRAIN_EXAGGERATION = 1;
+export const TERRAIN_EXAGGERATION: [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+] = ['interpolate', ['linear'], ['zoom'], 8, 1.6, 11, 1.35, 14, 1];
 
 /**
  * Camera pitch in degrees when 3D is on.

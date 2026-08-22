@@ -153,7 +153,7 @@ export const en = {
     pitch3dOn: 'Tilted',
     pitch3dOff: 'Flat',
     pitch3dHint:
-      'Tilts full-screen maps so ridges and valleys stand up. Heights are shown at true scale, never exaggerated. Uses more battery and data, and a tilted map makes distances harder to judge — flat is the safer default.',
+      'Tilts full-screen maps so ridges and valleys stand up. Heights are raised on wide views, where true scale would show almost nothing, and settle back to true scale as you zoom in to a trail — so what you judge a slope from is never exaggerated. Uses more battery and data, and a tilted map makes distances harder to judge, so flat is the default.',
     storage: 'Map storage',
     clearCache: 'Clear cached map tiles',
     clearCacheHint:
@@ -553,7 +553,7 @@ export const zh: Strings = {
     pitch3dOn: '傾斜',
     pitch3dOff: '平面',
     pitch3dHint:
-      '讓全螢幕地圖傾斜，稜線與山谷會立體呈現。高度為實際比例，不會誇大。比較耗電也比較耗流量，而且傾斜後較難判斷距離，平面是比較安全的預設。',
+      '讓全螢幕地圖傾斜，稜線與山谷會立體呈現。大範圍檢視時高度會適度放大，否則幾乎看不出起伏；放大到步道時會回到實際比例，所以你用來判斷坡度的畫面不會被誇大。比較耗電也比較耗流量，而且傾斜後較難判斷距離，因此預設為平面。',
     storage: '地圖儲存空間',
     clearCache: '清除地圖暫存',
     clearCacheHint: '釋放僅瀏覽過的地圖範圍所佔用的空間。已下載的離線地圖會保留。',
