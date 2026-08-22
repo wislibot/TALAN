@@ -8,10 +8,43 @@ knows you came back.
 
 Built with Expo (SDK 54) and expo-router, targeting iOS, Android, and web.
 
+Maps are Mapbox (Outdoors and Satellite) with Taiwan's NLSC relief, contours and
+orthophoto layered over them where that data is better — see `MAP_STACK.md` for why the
+app moved off MapLibre/OpenFreeMap and what the trade-offs were.
+
 ## Running it
 
-The app renders real maps through `@maplibre/maplibre-react-native`, which is a native
-module. **Expo Go cannot load it** — you need a development build:
+The app renders real maps through `@rnmapbox/maps`, which is a native module.
+**Expo Go cannot load it** — you need a development build.
+
+### Mapbox tokens (do this first, or the build fails)
+
+Two tokens, and they are not interchangeable. Both are free — create a Mapbox account and
+make them at <https://account.mapbox.com/access-tokens/>.
+
+**1. The public token** (`pk.…`), for the app at runtime. Put it in `.env` at the repo
+root — the file is gitignored and each of us keeps our own:
+
+```
+EXPO_PUBLIC_MAPBOX_TOKEN=pk.your_token_here
+```
+
+Your default public token works. `EXPO_PUBLIC_*` values are compiled into the binary and
+are meant to be public — restrict it by app signature in the dashboard rather than by
+hiding it.
+
+**2. The secret download token** (`sk.…`), which only lets Gradle fetch the Mapbox Android
+SDK at build time. Create a new token with the **`DOWNLOADS:READ`** scope ticked, and put
+it in your **user-level** Gradle properties — never in this repo:
+
+```bash
+mkdir -p ~/.gradle && printf 'MAPBOX_DOWNLOADS_TOKEN=sk.your_token_here\n' >> ~/.gradle/gradle.properties
+```
+
+On Windows that file is `C:\Users\<you>\.gradle\gradle.properties`. Without it the build
+fails with a 401 while resolving `com.mapbox.maps:android`.
+
+### Build
 
 ```bash
 npm ci
