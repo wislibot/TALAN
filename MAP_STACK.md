@@ -222,12 +222,21 @@ different product from "202 vetted trails with permits, difficulty and facilitie
 
 The basemap switch is a week. The trail data question is the actual product.
 
-## Sequence
+## Sequence — done
 
-1. **Run the airplane-mode test on the current offline pack first** (task #27, still
-   pending). Migrating an unverified feature means never knowing which side broke it.
-2. Switch the engine and basemap, keeping NLSC layered over Taiwan.
-3. Re-run the same airplane-mode test as the acceptance gate.
+1. ~~Airplane-mode test on the MapLibre pack~~ — passed before migrating, so a later
+   offline break would be attributable.
+2. ~~Switch the engine and basemap, keeping NLSC layered over Taiwan.~~
+3. ~~Re-run the airplane-mode test as the acceptance gate.~~ — passed on the Mapbox packs.
+
+Also shipped on top of it: 3D terrain with zoom-ramped exaggeration, directions to the
+trailhead handed to the platform maps app, a real map on the trail picker with the 202
+trails clustered, and worldwide place search.
+
+**Confirmed working end to end**: a place search for "Yushan" in Jiangxi flies the camera
+there and renders Mapbox's own hillshade and contours, with the NLSC rasters correctly
+absent. That is the case the whole migration existed for — before it, everywhere outside
+Taiwan was a street map.
 
 ## Accept going in
 
