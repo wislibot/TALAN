@@ -20,7 +20,7 @@
 import { Camera, MapView } from '@rnmapbox/maps';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
@@ -34,6 +34,7 @@ import { useMapStyle } from '@/hooks/use-map-style';
 import { useStrings } from '@/i18n';
 import {
   deleteSession,
+  renameSession,
   getPointsSince,
   getSessionExtent,
   getSessionStats,
@@ -70,6 +71,7 @@ export default function TrackDetailScreen() {
   const [session, setSession] = useState<TrackSession | null>(null);
   const [bounds, setBounds] = useState<TrackBounds | null>(null);
   const [degradedPct, setDegradedPct] = useState(0);
+  const [name, setName] = useState('');
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -78,6 +80,7 @@ export default function TrackDetailScreen() {
       const [row, extent] = await Promise.all([getSessionStats(id), getSessionExtent(id)]);
       if (!alive) return;
       setSession(row);
+      setName(row?.name ?? '');
       setBounds(extent.bounds);
       setDegradedPct(
         extent.pointCount > 0 ? Math.round((extent.invalidCount / extent.pointCount) * 100) : 0,
@@ -88,6 +91,20 @@ export default function TrackDetailScreen() {
       alive = false;
     };
   }, [id]);
+
+  /**
+   * Persist the name when the field loses focus.
+   *
+   * Skips the write when nothing changed, so tapping into the field and out again does
+   * not touch the row. An empty string clears the name — `renameSession` stores null
+   * rather than "", so the date takes over again.
+   */
+  const onCommitName = useCallback(async () => {
+    if (!session || name.trim() === (session.name ?? '')) return;
+    await renameSession(id, name);
+    setSession({ ...session, name: name.trim() || null });
+    toast(s.track.nameSaved);
+  }, [id, name, session, toast, s.track.nameSaved]);
 
   const onDelete = useCallback(async () => {
     await deleteSession(id);
@@ -137,12 +154,27 @@ export default function TrackDetailScreen() {
           </View>
         </View>
 
-        <Text style={styles.title}>
-          {session ? session.name || formatSessionDate(session.started_at) : ''}
+        {/* The title is the name field. A separate "rename" control would be one more
+            thing to find for what is a single line of text, and every track starts
+            unnamed — so the affordance has to be where the name already is.
+
+            Committed on blur rather than on every keystroke: one write per edit instead
+            of one per character, and no half-typed name persisted if the app dies. */}
+        <TextInput
+          value={name}
+          onChangeText={setName}
+          onBlur={() => void onCommitName()}
+          placeholder={s.track.namePlaceholder}
+          placeholderTextColor={c.tmut}
+          style={styles.title}
+          returnKeyType="done"
+          maxLength={80}
+          accessibilityLabel={s.track.namePlaceholder}
+          accessibilityHint={s.track.nameHint}
+        />
+        <Text style={styles.subtitle}>
+          {session ? formatSessionDate(session.started_at) : ''}
         </Text>
-        {session?.name ? (
-          <Text style={styles.subtitle}>{formatSessionDate(session.started_at)}</Text>
-        ) : null}
 
         <TrackMapCard sessionId={id} bounds={bounds} />
 

@@ -19,7 +19,21 @@
  * able to adopt or recover the same session. This reads the database and nothing else.
  * That also means it survives the app being killed mid-recording: the row is still open
  * and the service is still running, so the bar reappears on launch with no handshake.
+ *
+ * **An open row is not proof of recording, though**, and that distinction is the whole
+ * reason this bar can be trusted. The row stays open whether the service is alive or the
+ * app was force-stopped and took it down with it. Reporting the second case as
+ * "Recording", with a clock counting up, is the exact defect the scroll rule above guards
+ * against — a safety indicator asserting something untrue.
+ *
+ * `hasStartedLocationUpdatesAsync` is not enough to tell them apart. Measured on a device:
+ * force-stop the app, relaunch, and it still answers **true** with no foreground service
+ * and no notification anywhere in the system — it reports a persisted intent to record,
+ * not a running task. So liveness is judged on `last_batch_at`, the heartbeat stamped on
+ * every delivered batch whether or not any fix survived the jitter gate. That measures
+ * delivery rather than intent, which is the thing actually being claimed.
  */
+import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, Text, View } from 'react-native';
@@ -28,6 +42,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { formatDistance, formatDuration } from '@/components/record/RecordStats';
 import { useStrings } from '@/i18n';
+import { TRACK_TASK } from '@/lib/tracking/constants';
 import { getOpenSession, type TrackSession } from '@/lib/tracking/db';
 import { makeStyles, useColors } from '@/state/ThemeContext';
 import { TAB_BAR_CLEARANCE, TAB_BAR_HEIGHT, radius, tint } from '@/theme/tokens';
@@ -43,6 +58,16 @@ import { type } from '@/theme/typography';
  */
 const POLL_MS = 4_000;
 
+/**
+ * How stale the heartbeat may get before the bar stops claiming to record.
+ *
+ * Deliberately generous. `deferredUpdatesInterval` is 15 s, so a healthy service stamps
+ * far inside this even standing still, and three minutes of genuine silence is worth
+ * surfacing whatever caused it. Short thresholds would cry wolf in a tunnel; this one only
+ * fires when something is actually wrong.
+ */
+const HEARTBEAT_STALE_MS = 180_000;
+
 export function RecordingBar() {
   const s = useStrings();
   const c = useColors();
@@ -50,6 +75,8 @@ export function RecordingBar() {
   const insets = useSafeAreaInsets();
 
   const [session, setSession] = useState<TrackSession | null>(null);
+  /** Whether the background task is genuinely running behind that open row. */
+  const [live, setLive] = useState(true);
   const [now, setNow] = useState(() => Date.now());
   const appState = useRef(AppState.currentState);
 
@@ -59,7 +86,20 @@ export function RecordingBar() {
 
     const poll = async () => {
       const row = await getOpenSession().catch(() => null);
-      if (alive) setSession(row);
+      if (!alive) return;
+      setSession(row);
+      if (!row) return;
+
+      // Both signals, and the weaker one cannot rescue the stronger. The OS flag alone
+      // survives a force-stop; the heartbeat alone would be absent for the first few
+      // seconds of a genuine recording, before any batch has landed.
+      const registered = await Location.hasStartedLocationUpdatesAsync(TRACK_TASK).catch(
+        () => true,
+      );
+      const beat = row.last_batch_at;
+      const fresh = beat == null ? Date.now() - row.started_at < HEARTBEAT_STALE_MS
+        : Date.now() - beat < HEARTBEAT_STALE_MS;
+      if (alive) setLive(registered && fresh);
     };
 
     const start = () => {
@@ -99,7 +139,11 @@ export function RecordingBar() {
 
   const paused = session.status === 'paused';
   const elapsedMs = Math.max(0, now - session.started_at);
-  const label = paused ? s.record.barPaused : s.record.barRecording;
+  const label = !live
+    ? s.record.barStopped
+    : paused
+      ? s.record.barPaused
+      : s.record.barRecording;
 
   return (
     <View
@@ -125,12 +169,17 @@ export function RecordingBar() {
         style={styles.bar}>
         {/* Hollow when paused, filled when running — the same language as the controls
             on the record screen, so the two never disagree about what is happening. */}
-        <View style={[styles.dot, paused && styles.dotPaused]} />
+        {/* Filled while running, hollow when paused, muted when the session is orphaned —
+            three states because the bar now reports three. */}
+        <View style={[styles.dot, (paused || !live) && styles.dotPaused, !live && styles.dotDead]} />
         <Text style={styles.label} numberOfLines={1}>
           {label}
         </Text>
         <Text style={styles.value} numberOfLines={1}>
-          {formatDistance(session.distance_m)} · {formatDuration(elapsedMs)}
+          {/* No clock on a dead session: it would keep counting time nobody walked. */}
+          {live
+            ? `${formatDistance(session.distance_m)} · ${formatDuration(elapsedMs)}`
+            : formatDistance(session.distance_m)}
         </Text>
         <Icon name="chevronRight" size={15} color={c.tmut} />
       </Pressable>
@@ -165,6 +214,7 @@ const useStyles = makeStyles((c) => ({
   },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.danger },
   dotPaused: { backgroundColor: 'transparent', borderWidth: 2, borderColor: c.danger },
+  dotDead: { borderColor: c.tmut },
   label: { ...type.captionMedium, color: c.tprim },
   value: { ...type.caption, color: c.tsec, flex: 1, textAlign: 'right' },
 }));

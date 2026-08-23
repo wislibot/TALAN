@@ -205,6 +205,26 @@ export async function getSessionExtent(sessionId: string): Promise<TrackExtent> 
   };
 }
 
+/**
+ * Give a track a name, or clear it back to unnamed.
+ *
+ * Separate from `finishSession` because naming does not have to happen at the moment of
+ * saving. The build brief put it in the summary step, but a name you think of a day later
+ * is worth as much as one you type while still catching your breath — and every track
+ * saved before this existed is unnamed and deserves the same chance.
+ *
+ * An empty string clears rather than storing "", so `name || date` in the UI keeps
+ * working and there is one representation of "no name" instead of two.
+ */
+export async function renameSession(sessionId: string, name: string): Promise<void> {
+  const db = await getDb();
+  const trimmed = name.trim();
+  await db.runAsync(`update track_sessions set name = ? where id = ?`, [
+    trimmed.length > 0 ? trimmed : null,
+    sessionId,
+  ]);
+}
+
 /** Remove one track and, by cascade, its points. */
 export async function deleteSession(sessionId: string): Promise<void> {
   const db = await getDb();

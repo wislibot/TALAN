@@ -377,6 +377,8 @@ export const en = {
 
     /** The bar above the tab bar while a recording runs elsewhere in the app. */
     barRecording: 'Recording',
+    /** Row still open, but the OS is no longer running the task behind it. */
+    barStopped: 'Recording stopped',
     barPaused: 'Paused',
     barReturn: 'Tap to return',
 
@@ -403,6 +405,9 @@ export const en = {
     listEmptyTitle: 'No tracks yet',
     listEmptyBody: 'Record one and it will be kept here, on this device.',
     unnamed: 'Untitled track',
+    namePlaceholder: 'Name this track',
+    nameHint: 'Where you went, or what it was for. Leave it blank to keep the date.',
+    nameSaved: 'Name saved',
     detailTitle: 'Recorded track',
     delete: 'Delete this track',
     deleted: 'Track deleted',
@@ -746,6 +751,7 @@ export const zh: Strings = {
     points: '點數',
 
     barRecording: '記錄中',
+    barStopped: '記錄已中斷',
     barPaused: '已暫停',
     barReturn: '點擊返回',
 
@@ -768,6 +774,9 @@ export const zh: Strings = {
     listEmptyTitle: '還沒有軌跡',
     listEmptyBody: '記錄一段之後就會保存在這裡，只存在這台裝置上。',
     unnamed: '未命名軌跡',
+    namePlaceholder: '為這條軌跡命名',
+    nameHint: '去了哪裡，或這趟是為了什麼。留空就沿用日期。',
+    nameSaved: '名稱已儲存',
     detailTitle: '記錄的軌跡',
     delete: '刪除這條軌跡',
     deleted: '軌跡已刪除',
