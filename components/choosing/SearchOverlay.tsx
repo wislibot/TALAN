@@ -17,7 +17,8 @@ import { makeStyles, useColors } from '@/state/ThemeContext';
 import { Icon } from '@/components/Icon';
 import { TrailRow } from '@/components/choosing/TrailRow';
 import { useToast } from '@/components/ui/Toast';
-import { PLACES, RECENT, SAVED, type Trail } from '@/data/mock';
+import { RECENT, SAVED, type Trail } from '@/data/mock';
+import { searchPlaces, type PlaceHit } from '@/lib/geocode';
 import { useStrings } from '@/i18n';
 import { radius, tint } from '@/theme/tokens';
 import { fonts } from '@/theme/typography';
@@ -31,7 +32,18 @@ interface SearchOverlayProps {
   topOffset: number;
   onDismiss: () => void;
   onSelectTrail: (trail: Trail) => void;
+  /** Move the map to a geocoded place. Places are looked at, not planned around. */
+  onSelectPlace: (place: PlaceHit) => void;
 }
+
+/**
+ * Wait this long after the last keystroke before asking Mapbox.
+ *
+ * Geocoding is billed per request, so firing on every character would bill a word eight
+ * times to show the result of the eighth. Long enough to skip the middle of a word, short
+ * enough that the list feels like it is keeping up.
+ */
+const DEBOUNCE_MS = 300;
 
 /**
  * Fades + slides its children, with separate in/out delays so the sections cascade
@@ -62,7 +74,14 @@ function Staggered({
   );
 }
 
-export function SearchOverlay({ visible, query, topOffset, onDismiss, onSelectTrail }: SearchOverlayProps) {
+export function SearchOverlay({
+  visible,
+  query,
+  topOffset,
+  onDismiss,
+  onSelectTrail,
+  onSelectPlace,
+}: SearchOverlayProps) {
   const colors = useColors();
   const styles = useStyles();
   const s = useStrings();
@@ -83,12 +102,34 @@ export function SearchOverlay({ visible, query, topOffset, onDismiss, onSelectTr
     return () => clearTimeout(t);
   }, [visible, mounted, scrim]);
 
-  if (!mounted) return null;
-
   const typing = query.trim().length > 0;
-  const hits = typing
-    ? PLACES.filter((p) => (p.name + ' ' + p.sub).toLowerCase().includes(query.trim().toLowerCase())).slice(0, 8)
-    : [];
+  const [hits, setHits] = useState<PlaceHit[]>([]);
+
+  /**
+   * Ask Mapbox for places, debounced and abortable.
+   *
+   * Above the `!mounted` early return because hooks cannot live below one. The abort is
+   * what stops a slow request for "yu" landing after a fast one for "yushan" and
+   * replacing the better list with the worse.
+   */
+  useEffect(() => {
+    if (!visible || !typing) {
+      setHits([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void searchPlaces(query, process.env.EXPO_PUBLIC_MAPBOX_TOKEN, controller.signal).then(
+        setHits,
+      );
+    }, DEBOUNCE_MS);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, visible, typing]);
+
+  if (!mounted) return null;
 
   return (
     <>
@@ -114,9 +155,9 @@ export function SearchOverlay({ visible, query, topOffset, onDismiss, onSelectTr
           {typing ? (
             hits.length > 0 ? (
               hits.map((p, i) => (
-                <Staggered key={p.name} open={visible} inDelay={0} outDelay={i * 30}>
+                <Staggered key={p.id} open={visible} inDelay={0} outDelay={i * 30}>
                   <Pressable
-                    onPress={() => toast(`Open “${p.name}” — coming soon`)}
+                    onPress={() => onSelectPlace(p)}
                     accessibilityRole="button"
                     style={styles.result}>
                     <View style={styles.resultIc}>

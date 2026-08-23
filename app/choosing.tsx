@@ -47,6 +47,7 @@ import {
 } from '@/components/map';
 import { SORTS, type Trail } from '@/data/mock';
 import { searchTrails, trailByFeedId } from '@/data/trails';
+import type { PlaceHit } from '@/lib/geocode';
 import { useMapStyle } from '@/hooks/use-map-style';
 import { useStrings } from '@/i18n';
 import { makeStyles, useColors, useTheme } from '@/state/ThemeContext';
@@ -67,6 +68,15 @@ import { type } from '@/theme/typography';
  * misfire — badly, with cold or gloved hands.
  */
 type Density = 'photo' | 'list';
+
+/**
+ * Zoom a picked place lands at.
+ *
+ * Wider than the locate button's, because a place is a destination you are looking at
+ * rather than a spot you are standing on — you want the valley around it, not the car
+ * park you are in.
+ */
+const PLACE_ZOOM = 12;
 
 export default function ChoosingScreen() {
   const insets = useSafeAreaInsets();
@@ -102,10 +112,10 @@ export default function ChoosingScreen() {
     [setTrail],
   );
 
-  const dismissSearch = () => {
+  const dismissSearch = useCallback(() => {
     setSearching(false);
     setQuery('');
-  };
+  }, []);
 
   const handleBack = () => {
     if (searching) dismissSearch();
@@ -139,6 +149,27 @@ export default function ChoosingScreen() {
     }
     setFollow(next);
   }, [follow, position, toast, s.map.noFix]);
+
+  /**
+   * A geocoded place moves the camera; it does not start a trip.
+   *
+   * The wizard needs a route — length, high point, geometry — and a place has none of
+   * those. Synthesising them to make the flow uniform would put invented figures in front
+   * of someone deciding what to walk, which is the same reason a recorded track never
+   * became a `SavedTrip`.
+   */
+  const onSelectPlace = useCallback(
+    (place: PlaceHit) => {
+      dismissSearch();
+      setSheetState('peek');
+      cameraRef.current?.setCamera({
+        centerCoordinate: place.center,
+        zoomLevel: PLACE_ZOOM,
+        animationDuration: FLY_MS,
+      });
+    },
+    [dismissSearch],
+  );
 
   const onBasemapPress = useCallback(() => {
     const next = basemap === 'satellite' ? 'terrain' : 'satellite';
@@ -332,6 +363,7 @@ export default function ChoosingScreen() {
         topOffset={topBarTop + 58}
         onDismiss={dismissSearch}
         onSelectTrail={openTrail}
+        onSelectPlace={onSelectPlace}
       />
 
       {/* Top bar sits above the search scrim so it stays interactive */}
