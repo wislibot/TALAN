@@ -20,13 +20,22 @@
 import { Camera, MapView } from '@rnmapbox/maps';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
-import { ReliefLayer, toCameraBounds, type BoundingBox, type RouteTrack } from '@/components/map';
+import {
+  Attribution,
+  ReliefLayer,
+  TERRAIN_PITCH,
+  Terrain3D,
+  toCameraBounds,
+  type BoundingBox,
+  type RouteTrack,
+} from '@/components/map';
 import { LiveTrackLayer } from '@/components/record/LiveTrackLayer';
-import { StatGrid, formatSessionDate } from '@/components/record/RecordStats';
+import { StatGrid, formatDistance, formatDuration, formatSessionDate } from '@/components/record/RecordStats';
+import { TrackProfileCard } from '@/components/record/TrackProfileCard';
 import { RouteSketch } from '@/components/trip/RouteSketch';
 import { useToast } from '@/components/ui/Toast';
 import { useMapReady } from '@/hooks/use-map-ready';
@@ -72,6 +81,7 @@ export default function TrackDetailScreen() {
   const [bounds, setBounds] = useState<TrackBounds | null>(null);
   const [degradedPct, setDegradedPct] = useState(0);
   const [name, setName] = useState('');
+  const [fullscreen, setFullscreen] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -105,6 +115,28 @@ export default function TrackDetailScreen() {
     setSession({ ...session, name: name.trim() || null });
     toast(s.track.nameSaved);
   }, [id, name, session, toast, s.track.nameSaved]);
+
+  /**
+   * Hand the track to the system share sheet as text.
+   *
+   * Text, not a file: GPX export is out of scope for this build, and a half-built export
+   * that produced an unopenable file would be worse than none. Text is the honest version
+   * of "tell someone where I went" — it lands in LINE, which is how this gets shared in
+   * Taiwan anyway.
+   */
+  const onShare = useCallback(async () => {
+    if (!session) return;
+    const title = session.name || formatSessionDate(session.started_at);
+    // Derived here rather than reusing the screen's `elapsedMs`, which is declared
+    // further down past the not-found early return.
+    const elapsed = session.ended_at != null ? Math.max(0, session.ended_at - session.started_at) : 0;
+    const parts = [
+      title,
+      `${formatDistance(session.distance_m)} · ${formatDuration(elapsed)}`,
+    ];
+    if (session.ascent_m > 0) parts.push(`↑${Math.round(session.ascent_m)} m`);
+    await Share.share({ message: parts.join('\n') }).catch(() => {});
+  }, [session]);
 
   const onDelete = useCallback(async () => {
     await deleteSession(id);
@@ -176,9 +208,13 @@ export default function TrackDetailScreen() {
           {session ? formatSessionDate(session.started_at) : ''}
         </Text>
 
-        <TrackMapCard sessionId={id} bounds={bounds} />
+        <TrackMapCard sessionId={id} bounds={bounds} onExpand={() => setFullscreen(true)} />
 
         <StatGrid session={session} elapsedMs={elapsedMs} />
+
+        {/* The chart is what the space under the stats is actually for — see
+            TrackProfileCard. It renders nothing when the device logged no altitude. */}
+        <TrackProfileCard sessionId={id} />
 
         {/* Only worth saying when it is enough of the track to change how it reads. */}
         {degradedPct >= 5 ? (
@@ -190,10 +226,22 @@ export default function TrackDetailScreen() {
           </View>
         ) : null}
 
+        <Pressable onPress={() => void onShare()} accessibilityRole="button" style={styles.secondary}>
+          <Icon name="share" size={17} color={c.tprim} />
+          <Text style={styles.secondaryText}>{s.track.share}</Text>
+        </Pressable>
+
         <Pressable onPress={() => void onDelete()} accessibilityRole="button" style={styles.danger}>
           <Text style={styles.dangerText}>{s.track.delete}</Text>
         </Pressable>
       </ScrollView>
+
+      <TrackFullscreen
+        visible={fullscreen}
+        onClose={() => setFullscreen(false)}
+        sessionId={id}
+        bounds={bounds}
+      />
     </View>
   );
 }
@@ -205,11 +253,22 @@ export default function TrackDetailScreen() {
  * rather than one field of a plan, and a day's wandering needs the height to read as a
  * shape at all.
  */
-function TrackMapCard({ sessionId, bounds }: { sessionId: string; bounds: TrackBounds | null }) {
+function TrackMapCard({
+  sessionId,
+  bounds,
+  onExpand,
+}: {
+  sessionId: string;
+  bounds: TrackBounds | null;
+  onExpand: () => void;
+}) {
   const styles = useStyles();
   const { scheme, terrain, basemap } = useTheme();
   const mapStyle = useMapStyle();
   const { failed, attempt, mapEvents } = useMapReady();
+
+  const c = useColors();
+  const s = useStrings();
 
   if (failed) {
     return (
@@ -255,7 +314,99 @@ function TrackMapCard({ sessionId, bounds }: { sessionId: string; bounds: TrackB
             would query forever for rows that never change. */}
         <LiveTrackLayer sessionId={sessionId} live={false} />
       </MapView>
+
+      {/* On the map rather than under it, which is where every mapping app puts its map
+          chrome — and it keeps the card's whole area meaning "the map" rather than
+          splitting it between a picture and a button. */}
+      <Pressable
+        onPress={onExpand}
+        accessibilityRole="button"
+        accessibilityLabel={s.track.expand}
+        style={styles.expand}>
+        <Icon name="expand" size={18} color={c.tprim} />
+      </Pressable>
     </View>
+  );
+}
+
+/**
+ * The same track, given the whole screen.
+ *
+ * Local rather than a second mode on `FullscreenMap`: that one is built around a trail —
+ * its route geometry, its facilities, its attribution rules — and none of that applies to
+ * a recording. Sharing the modal chrome is not worth branching two different data paths
+ * through one component.
+ *
+ * Mounted only while open. A map surface holds a GL context and a tile cache, and this
+ * screen already keeps one alive in the card behind it.
+ */
+function TrackFullscreen({
+  visible,
+  onClose,
+  sessionId,
+  bounds,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  sessionId: string;
+  bounds: TrackBounds | null;
+}) {
+  const c = useColors();
+  const s = useStrings();
+  const styles = useStyles();
+  const insets = useSafeAreaInsets();
+  const mapStyle = useMapStyle();
+  const { scheme, terrain, basemap, pitch3d } = useTheme();
+
+  return (
+    <Modal visible={visible} animationType="fade" onRequestClose={onClose} presentationStyle="fullScreen">
+      <View style={styles.screen}>
+        {visible ? (
+          <MapView
+            style={StyleSheet.absoluteFill}
+            styleURL={mapStyle}
+            attributionEnabled={false}
+            logoEnabled={false}
+            compassEnabled={false}
+            scaleBarEnabled={false}>
+            <Camera
+              defaultSettings={{
+                pitch: pitch3d === 'on' ? TERRAIN_PITCH : 0,
+                ...(bounds
+                  ? {
+                      bounds: {
+                        ...toCameraBounds(toPaddedBox(bounds)),
+                        paddingTop: insets.top + 64,
+                        paddingRight: 32,
+                        paddingBottom: insets.bottom + 48,
+                        paddingLeft: 32,
+                      },
+                    }
+                  : { centerCoordinate: [120.957, 23.47] as [number, number], zoomLevel: 8 }),
+              }}
+              maxZoomLevel={17}
+            />
+            {pitch3d === 'on' ? <Terrain3D /> : null}
+            {terrain === 'on' ? (
+              <ReliefLayer dark={scheme === 'dark'} satellite={basemap === 'satellite'} />
+            ) : null}
+            <LiveTrackLayer sessionId={sessionId} live={false} />
+          </MapView>
+        ) : null}
+
+        <Pressable
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel={s.common.close}
+          style={[styles.close, { top: insets.top + 8 }]}>
+          <Icon name="x" size={22} color={c.tprim} />
+        </Pressable>
+
+        <View style={[styles.fullCredit, { bottom: insets.bottom + 16 }]} pointerEvents="none">
+          <Attribution />
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -372,6 +523,9 @@ const useStyles = makeStyles((c) => ({
     minHeight: 44,
     paddingHorizontal: 20,
     borderRadius: radius.pill,
+    // Row, so the share icon sits beside its label rather than above it.
+    flexDirection: 'row',
+    gap: 8,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
@@ -379,4 +533,36 @@ const useStyles = makeStyles((c) => ({
     backgroundColor: c.card,
   },
   secondaryText: { ...type.labelSemibold, color: c.tprim },
+
+  expand: {
+    position: 'absolute',
+    right: 10,
+    bottom: 10,
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: c.raised,
+    borderWidth: 1,
+    borderColor: c.line,
+    shadowColor: '#000',
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+  },
+  close: {
+    position: 'absolute',
+    left: 16,
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: c.raised,
+    borderWidth: 1,
+    borderColor: c.line,
+  },
+  fullCredit: { position: 'absolute', left: 16 },
 }));

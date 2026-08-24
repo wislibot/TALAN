@@ -206,6 +206,62 @@ export async function getSessionExtent(sessionId: string): Promise<TrackExtent> 
 }
 
 /**
+ * How many samples an elevation profile is drawn from.
+ *
+ * The chart is a few hundred pixels wide, so more points than this cannot be seen and
+ * would only cost rows to read. Sampling happens in SQL rather than by pulling every row
+ * and throwing most away — a six-hour walk is ~21,600 points and this screen has no
+ * reason to touch them all.
+ */
+const PROFILE_SAMPLES = 120;
+
+export interface TrackProfile {
+  /** Heights normalised 0..1 across the session's own range, start to end. */
+  samples: number[];
+  minM: number;
+  maxM: number;
+}
+
+/**
+ * Altitude across the track, ready to draw.
+ *
+ * Only `valid` points contribute, for the same reason they are the only ones counted in
+ * distance: a multipath fix that jumps across a ridge takes its altitude with it, and one
+ * bad sample would set the range for the whole chart.
+ *
+ * Returns null when there is nothing to draw — fewer than two heights, or a session whose
+ * device reported no altitude at all. A flat line is a claim about the ground; absence is
+ * the honest rendering of "not measured".
+ */
+export async function getSessionProfile(sessionId: string): Promise<TrackProfile | null> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ alt_m: number }>(
+    `select alt_m from track_points
+      where session_id = ? and valid = 1 and alt_m is not null
+        and seq % max(1, (
+          select count(*) / ? from track_points
+            where session_id = ? and valid = 1 and alt_m is not null
+        )) = 0
+      order by seq`,
+    [sessionId, PROFILE_SAMPLES, sessionId],
+  );
+  if (rows.length < 2) return null;
+
+  const heights = rows.map((r) => r.alt_m);
+  const minM = Math.min(...heights);
+  const maxM = Math.max(...heights);
+  const span = maxM - minM;
+
+  return {
+    // A dead-flat walk has span 0, and dividing by it would be NaN across the board. Half
+    // height draws the flat line it actually was rather than a chart full of holes.
+    samples: heights.map((h) => (span > 0 ? (h - minM) / span : 0.5)),
+    minM,
+    maxM,
+  };
+}
+
+/**
  * Give a track a name, or clear it back to unnamed.
  *
  * Separate from `finishSession` because naming does not have to happen at the moment of
