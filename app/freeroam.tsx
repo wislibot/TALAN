@@ -359,6 +359,21 @@ export default function FreeroamScreen() {
                     <Text style={styles.secondaryText}>{s.record.recoverSave}</Text>
                   </Pressable>
                 </View>
+                {/* The third option the brief asked for, and the one that was missing:
+                    without it, a recovered track you do not want has to be saved and then
+                    deleted from the Tracks tab. Some recoveries are a phone that spent an
+                    hour in a bag — offering only "keep it" makes the app argue with you
+                    about your own data.
+
+                    Muted rather than danger-coloured. It is a legitimate choice among
+                    three, not a destructive escape hatch, and it sits on its own row so
+                    it is never the button your thumb lands on by accident. */}
+                <Pressable
+                  onPress={() => void rec.closeRecovered(false)}
+                  accessibilityRole="button"
+                  style={styles.recoverDiscard}>
+                  <Text style={styles.recoverDiscardText}>{s.record.recoverDiscard}</Text>
+                </Pressable>
               </>
             ) : !live ? (
               <Pressable
@@ -468,6 +483,14 @@ const useStyles = makeStyles((c) => ({
     backgroundColor: c.card,
   },
   secondaryText: { ...type.bodySemibold, color: c.tprim },
+
+  recoverDiscard: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 8,
+  },
+  recoverDiscardText: { ...type.caption, color: c.tmut },
   // flex 2 against the pause button's 1: finishing is the bigger commitment and
   // deserves the bigger target, and HoldButton's own minHeight is 56.
   finish: { flex: 2, marginTop: 0 },
