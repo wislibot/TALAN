@@ -132,9 +132,20 @@ export const en = {
   stub: {
     cameraTitle: 'Camera',
     cameraBody: 'Plant & wildlife ID lands in a later pass.',
-    profileTitle: 'Profile',
-    profileBody: 'Your activity and saved routes will live here.',
     comingSoon: 'Coming soon',
+  },
+  /**
+   * Everything that used to be the Profile tab.
+   *
+   * Moved wholesale the day Profile became a record of what someone has actually
+   * walked. A theme picker and a person's climbing total are different kinds of thing,
+   * and every comparable app agrees on which one gets the screen: settings go behind a
+   * gear, the record goes in front of it.
+   */
+  settings: {
+    title: 'Settings',
+    /** Accessibility label on the gear, whose visible form is an icon. */
+    open: 'Settings',
     appearance: 'Appearance',
     /** Follows the phone's own dark-mode setting. */
     themeSystem: 'Auto',
@@ -160,6 +171,110 @@ export const en = {
       'Frees space used by map areas you have only looked at. Downloaded offline maps are kept.',
     cacheCleared: 'Cached map tiles cleared',
     language: 'Language',
+  },
+  /**
+   * Turning the phone-only account into one that can move to another phone.
+   *
+   * Every string here has to carry one idea: this is an offer, not a requirement.
+   * Talan signs everybody in anonymously on first launch and every screen works that
+   * way forever — a registration wall between somebody and the screen that tells
+   * their family where they are is the wrong trade. So the copy says what is gained,
+   * never what is withheld, and there is no word for "required" anywhere in it.
+   */
+  account: {
+    title: 'Account',
+    anonTitle: 'This record lives on this phone',
+    anonBody:
+      'Add an email and your trips, tracks and saved trails follow you to a new phone. Nothing you have already recorded changes, and you can keep using Talan without one.',
+    anonCta: 'Add an email',
+    emailLabel: 'Email address',
+    emailPlaceholder: 'you@example.com',
+    sendCode: 'Send me a code',
+    codeLabel: 'Verification code',
+    codeSent: 'Code sent to {email}',
+    codeHint: 'Check your inbox and type the code. Nothing on this phone is waiting on it.',
+    verify: 'Confirm',
+    verified: 'Email confirmed',
+    resend: 'Send another code',
+    existsTitle: 'That email already has an account',
+    existsBody:
+      'Sign in to it instead. What you have recorded on this phone stays on this phone, and gets pushed up to that account.',
+    passwordLabel: 'Password',
+    signIn: 'Sign in',
+    setPasswordTitle: 'Set a password',
+    setPasswordBody:
+      'Optional. It lets you sign in without waiting for a code. Skip it and a code works every time.',
+    savePassword: 'Save password',
+    passwordSaved: 'Password saved',
+    skip: 'Not now',
+    signedInAs: 'Signed in as {email}',
+    signOut: 'Sign out',
+    signOutHint: 'You can sign back in with this email on any phone.',
+    /** Shown instead of Sign out while the account is still phone-only. */
+    signOutBlocked:
+      'Add an email before signing out. A phone-only account cannot be signed back in to, so signing out would end it.',
+    emailFailed: 'That did not work. Check the address and try again.',
+    /**
+     * The server took the address and then could not send to it.
+     *
+     * Deliberately does not mention the address. A real tester hit this with a
+     * perfectly good email and was told to check it, which is a loop with no exit —
+     * the fault was entirely server-side (SMTP), and the copy has to say so.
+     */
+    mailerFailed:
+      'Talan could not send the email just now. Nothing is wrong with your address — try again in a few minutes.',
+    rateLimited: 'Too many attempts. Wait a few minutes and try again.',
+    codeFailed: 'That code was not accepted. Check it, or ask for a new one.',
+    passwordFailed: 'That password was not accepted. Try a longer one.',
+    signInFailed: 'That email and password did not match an account.',
+    unavailable: 'Accounts are not set up in this build.',
+  },
+  /**
+   * The Profile tab proper: who you are, and what you have walked.
+   *
+   * Every figure here is measured rather than set — distance, climbing and moving time
+   * come from recorded tracks, safe returns from completed trips. Nothing on this screen
+   * is a goal or a streak, because missing a target is not a thing this app should ever
+   * say to someone about a mountain.
+   */
+  profile: {
+    /** Stands in for a name until someone signs in. */
+    guest: 'Guest',
+    sinceUnknown: 'Welcome to Talan',
+    thisYear: 'This year',
+    lifetime: 'All time',
+    records: 'Personal bests',
+    safety: 'Safety record',
+    recent: 'Recent activity',
+    seeAll: 'See all',
+    saved: 'Saved trails',
+    statDistance: 'Distance',
+    statTime: 'Moving time',
+    statAscent: 'Ascent',
+    statTracks: 'Tracks',
+    recordLongest: 'Longest walk',
+    recordClimb: 'Biggest climb',
+    recordDuration: 'Longest time out',
+    safeReturns: 'Safe returns',
+    safeReturnsBody: 'Trips you started and closed out.',
+    nextBadge: '{n} more to {badge}',
+    badgeMax: 'Every badge earned.',
+    emptyTitle: 'Nothing recorded yet',
+    emptyBody: 'Record a walk and your distance, climbing and time start adding up here.',
+    emptySaved: 'Trails you bookmark will be kept here.',
+    monthlySpark: 'Distance by month',
+    /**
+     * Durations on the stat cards. Split from `formatDuration`'s h:mm:ss, which is a
+     * clock and reads as one — a lifetime total rendered that way is `250:03:11`.
+     *
+     * The unit letters are here rather than in the formatter for two reasons: they were
+     * English in every locale, and `m` for minutes was landing beside `m` for metres in
+     * the same row. 分 and 公尺 are not confusable; `m` and `m` are.
+     */
+    spanHm: '{h}h {m}m',
+    spanM: '{m}m',
+    /** Spoken form of the section actions, which all read "See all" on their own. */
+    seeAllOf: 'See all {section}',
   },
   /** Controls that sit on a map, shared by every screen that shows one. */
   map: {
@@ -188,6 +303,13 @@ export const en = {
     importRoute: 'Import a route',
     recent: 'Recent',
     saved: 'Saved',
+    /** Spoken labels for the bookmark. It is an icon with no text beside it, so
+     *  the trail's name has to be carried in the label or the control announces
+     *  itself as "button" in a list of twenty identical buttons. */
+    closeSearch: 'Close search',
+    saveTrail: 'Save {name}',
+    unsaveTrail: 'Remove {name} from saved',
+    emptySaved: 'Trails you save will show up here.',
     /** Trip type. Kept in Chinese in both locales — these are the terms the
      *  Taiwanese outdoor community actually uses, English has no crisp equivalent. */
     kind: { hike: '登山', traverse: '縱走', river: '溯溪' },
@@ -542,9 +664,11 @@ export const zh: Strings = {
   stub: {
     cameraTitle: '相機',
     cameraBody: '植物與野生動物辨識將於後續版本推出。',
-    profileTitle: '個人',
-    profileBody: '你的活動紀錄與收藏路線會顯示在這裡。',
     comingSoon: '即將推出',
+  },
+  settings: {
+    title: '設定',
+    open: '設定',
     appearance: '外觀',
     themeSystem: '自動',
     themeLight: '日間',
@@ -567,6 +691,72 @@ export const zh: Strings = {
     clearCacheHint: '釋放僅瀏覽過的地圖範圍所佔用的空間。已下載的離線地圖會保留。',
     cacheCleared: '已清除地圖暫存',
     language: '語言',
+  },
+  account: {
+    title: '帳號',
+    anonTitle: '這些紀錄只存在這台手機',
+    anonBody:
+      '加上電子郵件，你的行程、軌跡與收藏路線就能跟著你換到新手機。已經記錄的內容不會有任何改變，不加也能繼續使用踏嵐。',
+    anonCta: '加入電子郵件',
+    emailLabel: '電子郵件',
+    emailPlaceholder: 'you@example.com',
+    sendCode: '寄驗證碼給我',
+    codeLabel: '驗證碼',
+    codeSent: '驗證碼已寄到 {email}',
+    codeHint: '請查看信箱並輸入驗證碼。這台手機上的資料不會等它。',
+    verify: '確認',
+    verified: '電子郵件已確認',
+    resend: '重寄驗證碼',
+    existsTitle: '這個電子郵件已經有帳號',
+    existsBody: '改用登入即可。這台手機上記錄的內容會留著，並上傳到那個帳號。',
+    passwordLabel: '密碼',
+    signIn: '登入',
+    setPasswordTitle: '設定密碼',
+    setPasswordBody: '選填。設定後就不用每次等驗證碼；不設定也可以一直用驗證碼登入。',
+    savePassword: '儲存密碼',
+    passwordSaved: '密碼已儲存',
+    skip: '暫時不用',
+    signedInAs: '已登入：{email}',
+    signOut: '登出',
+    signOutHint: '你可以用這個電子郵件在任何手機重新登入。',
+    signOutBlocked: '請先加入電子郵件再登出。只存在手機上的帳號無法重新登入，登出就會消失。',
+    emailFailed: '沒有成功。請確認電子郵件後再試一次。',
+    mailerFailed:
+      '現在無法寄出郵件。你的電子郵件沒有問題，請幾分鐘後再試。',
+    rateLimited: '嘗試次數過多。請幾分鐘後再試。',
+    codeFailed: '驗證碼不正確。請確認，或重新索取一組。',
+    passwordFailed: '這組密碼不被接受，請改用長一點的。',
+    signInFailed: '電子郵件與密碼不符合任何帳號。',
+    unavailable: '這個版本尚未設定帳號功能。',
+  },
+  profile: {
+    guest: '訪客',
+    sinceUnknown: '歡迎使用踏嵐',
+    thisYear: '今年',
+    lifetime: '累計',
+    records: '個人紀錄',
+    safety: '安全紀錄',
+    recent: '最近活動',
+    seeAll: '查看全部',
+    saved: '收藏路線',
+    statDistance: '距離',
+    statTime: '移動時間',
+    statAscent: '爬升',
+    statTracks: '軌跡',
+    recordLongest: '最長距離',
+    recordClimb: '最大爬升',
+    recordDuration: '最長時間',
+    safeReturns: '平安返回',
+    safeReturnsBody: '你開始並順利結束的行程。',
+    nextBadge: '再 {n} 次可得「{badge}」',
+    badgeMax: '所有徽章都已取得。',
+    emptyTitle: '還沒有紀錄',
+    emptyBody: '記錄一段路程，距離、爬升與時間就會從這裡開始累積。',
+    emptySaved: '你收藏的路線會保存在這裡。',
+    monthlySpark: '每月距離',
+    spanHm: '{h} 小時 {m} 分',
+    spanM: '{m} 分',
+    seeAllOf: '查看全部{section}',
   },
   map: {
     locate: '定位到我的位置',
@@ -592,6 +782,10 @@ export const zh: Strings = {
     importRoute: '匯入路線',
     recent: '最近瀏覽',
     saved: '已收藏',
+    closeSearch: '關閉搜尋',
+    saveTrail: '收藏{name}',
+    unsaveTrail: '將{name}從收藏中移除',
+    emptySaved: '你收藏的步道會顯示在這裡。',
     kind: { hike: '登山', traverse: '縱走', river: '溯溪' },
     permitPark: '入園證',
     permitMountain: '入山證',

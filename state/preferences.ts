@@ -34,6 +34,18 @@ export function writePreference(key: string, value: string): void {
   Storage.setItem(key, value).catch(() => {});
 }
 
+/**
+ * The bookmarked trails, and the account whose set this device has reconciled with.
+ *
+ * They live here rather than beside the trips in `TripContext` because `state/tripSync`
+ * has to write both, and importing them from `TripContext` would close a cycle:
+ * TripContext → useTripSync → tripSync → TripContext. This module imports nothing but
+ * the store, so it can be the shared bottom for both sides.
+ */
+export const SAVED_TRAILS_KEY = 'talan.savedTrails.v1';
+/** See `adoptRemoteSavedTrails` — this is a claim of ownership, not a sync cursor. */
+export const SAVED_TRAILS_OWNER_KEY = 'talan.savedTrails.owner.v1';
+
 export const THEME_KEY = 'talan.theme.v1';
 export const LANG_KEY = 'talan.lang.v1';
 /**

@@ -10,7 +10,7 @@
  * overlay. They share a data model, so a change lands in all of them at once.
  */
 import { LinearGradient } from 'expo-linear-gradient';
-import { Fragment, useState } from 'react';
+import { Fragment } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { ElevationSpark } from '@/components/ElevationSpark';
@@ -18,6 +18,7 @@ import { Icon } from '@/components/Icon';
 import type { Trail } from '@/data/mock';
 import { useStrings } from '@/i18n';
 import { makeStyles, useColors } from '@/state/ThemeContext';
+import { useTrip } from '@/state/TripContext';
 import { difficultyColorFor, tint } from '@/theme/tokens';
 import { type } from '@/theme/typography';
 
@@ -31,11 +32,19 @@ interface TrailRowProps {
 }
 
 export function TrailRow({ trail, onPress, compact, dense }: TrailRowProps) {
-  const [saved, setSaved] = useState(false);
+  const { savedTrailIds, toggleSaved } = useTrip();
   const c = useColors();
   const s = useStrings();
   const styles = useStyles();
   const diff = difficultyColorFor(c)[trail.diff];
+
+  // The bookmark is keyed on the Forestry Agency TrailID, and `trailId` is optional:
+  // the mock rows carry none. Rather than save such a row under its name — which
+  // would collide the day two trails share one — the control is not offered at all.
+  // It used to be a `useState(false)` that forgot on unmount, so a bookmark that is
+  // simply absent is now the honest state rather than the broken one.
+  const savable = trail.trailId;
+  const saved = savable ? savedTrailIds.includes(savable) : false;
 
   const permitLabel =
     trail.permit === 'park' ? s.choosing.permitPark
@@ -95,17 +104,26 @@ export function TrailRow({ trail, onPress, compact, dense }: TrailRowProps) {
       style={[styles.row, compact && styles.rowCompact]}>
       <View style={styles.media}>
         <LinearGradient colors={trail.grad} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.photo}>
-          <Pressable
-            onPress={() => setSaved((v) => !v)}
-            accessibilityRole="button"
-            accessibilityLabel={saved ? `Remove ${trail.name} from saved` : `Save ${trail.name}`}
-            accessibilityState={{ selected: saved }}
-            hitSlop={10}
-            style={styles.save}>
-            <Icon name="bookmark" size={15} color={saved ? c.acc : '#fff'} />
-          </Pressable>
           {trail.peakM ? <Text style={styles.peak}>{trail.peakM.toLocaleString()}m</Text> : null}
         </LinearGradient>
+        {/* A sibling of the photo rather than a child of it, and that is the whole
+            point: `photo` sets overflow: 'hidden', and on Android that clips a child's
+            hitSlop along with its pixels — the nominal 46pt target measured about 42.
+            `media` clips nothing, so the slop extends properly past the artwork. */}
+        {savable ? (
+          <Pressable
+            onPress={() => toggleSaved(savable)}
+            accessibilityRole="button"
+            accessibilityLabel={(saved ? s.choosing.unsaveTrail : s.choosing.saveTrail).replace(
+              '{name}',
+              trail.name,
+            )}
+            accessibilityState={{ selected: saved }}
+            hitSlop={12}
+            style={styles.saveOutside}>
+            <Icon name="bookmark" size={15} color={saved ? c.acc : '#fff'} />
+          </Pressable>
+        ) : null}
         {trail.profile ? (
           <View style={styles.spark}>
             <ElevationSpark profile={trail.profile} width={104} height={20} color={c.acc} fill={tint(c.acc, 0.16)} />
@@ -182,7 +200,9 @@ const useStyles = makeStyles((c) => ({
 
   media: { width: 104 },
   photo: { width: 104, height: 82, borderRadius: 14, overflow: 'hidden' },
-  save: {
+  // 26pt of visible chip plus 12pt of slop on every side — 50pt of target, and it now
+  // actually resolves to that, because nothing above it hides overflow.
+  saveOutside: {
     position: 'absolute', top: 6, right: 6, width: 26, height: 26, borderRadius: 13,
     backgroundColor: 'rgba(11,13,12,0.5)', alignItems: 'center', justifyContent: 'center',
   },

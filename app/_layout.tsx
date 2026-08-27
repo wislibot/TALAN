@@ -110,6 +110,10 @@ function RootShell() {
                       name="freeroam"
                       options={{ animation: 'slide_from_bottom', gestureEnabled: false }}
                     />
+                    {/* Settings slides in from the side like any detail screen: it is a
+                        push off the Profile tab, not a modal over the whole app. */}
+                    <Stack.Screen name="settings" />
+                    <Stack.Screen name="account" />
                   </Stack>
                 </ToastProvider>
                 {/* 'auto' picks light text on dark backgrounds and vice versa. */}

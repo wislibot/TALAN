@@ -14,10 +14,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { makeStyles, useColors } from '@/state/ThemeContext';
+import { useTrip } from '@/state/TripContext';
 import { Icon } from '@/components/Icon';
 import { TrailRow } from '@/components/choosing/TrailRow';
 import { useToast } from '@/components/ui/Toast';
-import { RECENT, SAVED, type Trail } from '@/data/mock';
+import { RECENT, type Trail } from '@/data/mock';
+import { trailByFeedId } from '@/data/trails';
 import { searchPlaces, type PlaceHit } from '@/lib/geocode';
 import { useStrings } from '@/i18n';
 import { radius, tint } from '@/theme/tokens';
@@ -86,6 +88,14 @@ export function SearchOverlay({
   const styles = useStyles();
   const s = useStrings();
   const toast = useToast();
+  const { savedTrailIds } = useTrip();
+
+  // Resolved here rather than stored: bookmarks are ids, and the trail behind an id
+  // comes from the bundled catalogue, which can change under them between releases.
+  const saved = savedTrailIds
+    .map(trailByFeedId)
+    .filter((t): t is NonNullable<typeof t> => t != null);
+
   // Keep the tree mounted through the close so the exit cascade can play.
   const [mounted, setMounted] = useState(visible);
   const scrim = useRef(new Animated.Value(0)).current;
@@ -134,7 +144,7 @@ export function SearchOverlay({
   return (
     <>
       <Animated.View style={[styles.scrim, { opacity: scrim }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onDismiss} accessibilityLabel="Close search">
+        <Pressable style={StyleSheet.absoluteFill} onPress={onDismiss} accessibilityLabel={s.choosing.closeSearch}>
           {/* `experimentalBlurMethod` is required for a real blur on Android; without it
               expo-blur only dims, and the sheet behind stays legible. No-op on iOS. */}
           <BlurView
@@ -207,7 +217,17 @@ export function SearchOverlay({
                   <Text style={styles.secLabel}>{s.choosing.recent}</Text>
                   {RECENT.map((t) => <TrailRow key={t.name} trail={t} onPress={onSelectTrail} compact />)}
                   <Text style={styles.secLabel}>{s.choosing.saved}</Text>
-                  {SAVED.map((t) => <TrailRow key={t.name} trail={t} onPress={onSelectTrail} compact />)}
+                  {/* The real set now, not the hardcoded `SAVED` array this used to
+                      render. Ids that no longer resolve are dropped rather than
+                      shown as a broken row: the catalogue ships in the bundle, so a
+                      trail can leave the feed while a bookmark for it survives. */}
+                  {saved.length === 0 ? (
+                    <Text style={styles.secEmpty}>{s.choosing.emptySaved}</Text>
+                  ) : (
+                    saved.map((t) => (
+                      <TrailRow key={t.trailId ?? t.name} trail={t} onPress={onSelectTrail} compact />
+                    ))
+                  )}
                 </View>
               </Staggered>
             </>
@@ -223,6 +243,7 @@ const useStyles = makeStyles((c) => ({
   scrim: { ...StyleSheet.absoluteFillObject, zIndex: 5 },
   scrimTint: { ...StyleSheet.absoluteFillObject, backgroundColor: tint(c.bg, 0.66) },
   panel: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 6 },
+  secEmpty: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: c.tmut, marginLeft: 2 },
   panelContent: { paddingHorizontal: 16, paddingBottom: 40 },
 
   or: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6, marginBottom: 18 },

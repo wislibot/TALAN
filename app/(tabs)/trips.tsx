@@ -7,8 +7,8 @@
  * anything else. Otherwise it lists what has been planned and what has been done,
  * split Upcoming / Past — the shape every trip-bearing app converges on.
  */
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -34,6 +34,33 @@ export default function TripsScreen() {
   const { activeTrip, trips } = useTrip();
   const [segment, setSegment] = useState<Segment>('upcoming');
   const [tracks, setTracks] = useState<TrackSession[]>([]);
+
+  // Deep-link steering — Profile lists only the newest few tracks, and its "see all"
+  // lands here as ?segment=tracks.
+  //
+  // The param is consumed, not merely read: it is wiped the moment it is applied, and
+  // that wipe is the whole reconciliation. Seeding `useState` would fire on the first
+  // mount only — a tab is never unmounted — so arriving from Profile while sitting on
+  // Past would do nothing at all. Steering on the value alone overshoots the other way:
+  // the param then outlives the arrival, so every later focus drags the user back to
+  // Tracks after they have tapped Upcoming, and a second "see all" is a silent no-op
+  // because 'tracks' → 'tracks' is not a change. Clearing it makes the param a one-shot
+  // instruction — it steers on arrival, then stops existing.
+  //
+  // Above the early return because it has to be, like the focus effect below.
+  const { segment: segmentParam } = useLocalSearchParams<{ segment?: string | string[] }>();
+  useEffect(() => {
+    // URL params arrive as string | string[] — a key repeated in the query gives the array.
+    const raw = Array.isArray(segmentParam) ? segmentParam[0] : segmentParam;
+    if (raw == null) return;
+    // An unrecognised segment is the caller's mistake and the user should not pay for it
+    // with a screen that lists nothing, so it degrades to the default rather than to a
+    // segment that renders neither list.
+    setSegment(SEGMENTS.find((seg) => seg === raw) ?? 'upcoming');
+    // `undefined` drops the key: React Navigation merges params, so the next read finds
+    // nothing and this effect's own re-run takes the early return above.
+    router.setParams({ segment: undefined });
+  }, [segmentParam]);
 
   // Re-read on focus, not on mount. Finishing a recording lands on the track's own
   // screen and the user comes back here expecting to find it; this tab is never

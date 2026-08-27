@@ -20,18 +20,11 @@ import { Icon } from '@/components/Icon';
 import { daysBetween } from '@/components/trip/DatePickerSheet';
 import { useToast } from '@/components/ui/Toast';
 import { useStrings } from '@/i18n';
+import { badgeProgress } from '@/lib/badges';
 import { makeStyles, useColors } from '@/state/ThemeContext';
 import { useTrip } from '@/state/TripContext';
 import { radius, tint } from '@/theme/tokens';
 import { type } from '@/theme/typography';
-
-/** Safe-return counts that earn a badge. */
-const BADGES: { at: number; name: string }[] = [
-  { at: 1, name: '初登' },
-  { at: 5, name: '常客' },
-  { at: 10, name: '山友' },
-  { at: 25, name: '縱走者' },
-];
 
 export default function TripCompleteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -44,13 +37,12 @@ export default function TripCompleteScreen() {
 
   const trip = trips.find((t) => t.id === id);
   const completed = trips.filter((t) => t.status === 'completed');
-  const safeReturns = completed.length;
 
-  const next = BADGES.find((b) => b.at > safeReturns);
-  const earned = BADGES.find((b) => b.at === safeReturns);
-  const prevAt = [...BADGES].reverse().find((b) => b.at <= safeReturns)?.at ?? 0;
-  const toNext = next ? next.at - safeReturns : 0;
-  const progress = next ? (safeReturns - prevAt) / (next.at - prevAt) : 1;
+  // The ladder maths lives in lib/badges, not here — the profile tab shows the same
+  // record, and two copies that can disagree about someone's safety record is the bug
+  // worth spending a module on. `prevAt` is deliberately left undestructured — the bar
+  // animates straight to `progress`, so this screen never needs the origin itself.
+  const { safeReturns, next, earned, toNext, progress } = badgeProgress(completed.length);
 
   // The seal lands with a spring, then the bar fills — the order reads as
   // "you're back" first, "and here's what it counted toward" second.

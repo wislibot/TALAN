@@ -21,6 +21,7 @@ import Storage from 'expo-sqlite/kv-store';
 import { formatDate } from '@/components/trip/DatePickerSheet';
 import { SAVED, TRAILS, type Trail } from '@/data/mock';
 import { trailByFeedId } from '@/data/trails';
+import { SAVED_TRAILS_KEY, SAVED_TRAILS_OWNER_KEY } from '@/state/preferences';
 import { useTripSync } from '@/state/useTripSync';
 
 export interface AlertPrefs {
@@ -102,6 +103,15 @@ export interface TripState {
   graceHours: number;
   /** every committed trip, newest first */
   trips: SavedTrip[];
+  /**
+   * Forestry Agency TrailIDs the user has bookmarked.
+   *
+   * Ids rather than `Trail` objects: the catalogue ships in the bundle and is
+   * resolved on device by `trailByFeedId`, so storing a copy of the trail would
+   * freeze a snapshot of the feed into someone's saved list and quietly go stale
+   * the next time the bundled data is updated.
+   */
+  savedTrailIds: string[];
 }
 
 export interface TripActions {
@@ -122,6 +132,14 @@ export interface TripActions {
   extendDeadline: (hours: number) => void;
   /** Close out the running trip — it moves to Past. */
   finishTrip: () => void;
+  /**
+   * Bookmark a trail, or remove the bookmark.
+   *
+   * Only meaningful for a trail carrying a `trailId`. `Trail.trailId` is optional —
+   * the mock rows have none — and callers must not offer the control without one,
+   * because a set keyed on names would collide the day two trails share one.
+   */
+  toggleSaved: (trailId: string) => void;
   reset: () => void;
 }
 
@@ -238,6 +256,30 @@ function loadTrips(): SavedTrip[] {
   }
 }
 
+/**
+ * Bookmarks, read back synchronously for the same reason the trips are: the search
+ * overlay and every trail row render a filled or hollow icon on the first frame, and
+ * a bookmark that appears empty and then fills reads as "it forgot".
+ */
+function loadSavedTrails(): string[] {
+  try {
+    const raw = Storage.getItemSync(SAVED_TRAILS_KEY);
+    if (raw === null) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    // Filtered rather than trusted: this array is fed straight into a PostgREST
+    // filter by the sync layer, and a non-string in it would land there as one.
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+  } catch {
+    // An unreadable store gives back the same `[]` as "nothing saved", and the sync
+    // layer cannot tell those apart — it would read the empty set as an instruction to
+    // delete every bookmark on the account. Dropping the ownership claim makes the next
+    // push adopt the account's set before it is allowed to prune anything, which turns a
+    // silent wipe into a silent recovery. See `adoptRemoteSavedTrails`.
+    Storage.removeItem(SAVED_TRAILS_OWNER_KEY).catch(() => {});
+    return [];
+  }
+}
+
 const initialState = (): TripState => ({
   trail: null,
   tripName: '',
@@ -248,6 +290,7 @@ const initialState = (): TripState => ({
   partnerIds: [],
   graceHours: 3,
   trips: loadTrips(),
+  savedTrailIds: loadSavedTrails(),
 });
 
 const TripContext = createContext<TripValue | null>(null);
@@ -258,7 +301,17 @@ export function TripProvider({ children }: { children: ReactNode }) {
   // Mirror the list to Supabase when there is a Supabase to mirror it to. Local
   // storage above stays the source of truth: this never reads back, so a stale
   // server row can never overwrite a trip somebody is currently on.
-  useTripSync(state.trips);
+  // The third argument is not optional in effect: without it, signing in to an
+  // account that already had bookmarks would delete them. See adoptRemoteSavedTrails.
+  //
+  // Unioned against current state rather than assigned over it. `ids` was snapshotted
+  // before two network round trips, so a trail bookmarked while they were in flight is
+  // missing from it — and a wholesale assignment would silently un-bookmark it, then
+  // push that removal. Adoption only ever means "and also these", so a union is both
+  // the safe merge and the honest one.
+  useTripSync(state.trips, state.savedTrailIds, (ids) =>
+    setState((s) => ({ ...s, savedTrailIds: [...new Set([...s.savedTrailIds, ...ids])] })),
+  );
 
   // Write on change, skipping the initial render — that first value is what we just
   // read back, so persisting it again would only rewrite the file on every launch.
@@ -273,6 +326,18 @@ export function TripProvider({ children }: { children: ReactNode }) {
       // session, so failing loudly here would cost more than it saves.
     });
   }, [state.trips]);
+
+  // Its own effect and its own hydration guard: bookmarks change far more often
+  // than trips do, and sharing one effect would rewrite the whole trip list every
+  // time somebody tapped a bookmark icon.
+  const savedHydrated = useRef(false);
+  useEffect(() => {
+    if (!savedHydrated.current) {
+      savedHydrated.current = true;
+      return;
+    }
+    Storage.setItem(SAVED_TRAILS_KEY, JSON.stringify(state.savedTrailIds)).catch(() => {});
+  }, [state.savedTrailIds]);
 
   const actions = useMemo<TripActions>(
     () => ({
@@ -370,6 +435,14 @@ export function TripProvider({ children }: { children: ReactNode }) {
           trips: s.trips.map((t) =>
             t.status === 'active' ? { ...t, status: 'completed' as const, completedAt: Date.now() } : t
           ),
+        })),
+
+      toggleSaved: (trailId) =>
+        setState((s) => ({
+          ...s,
+          savedTrailIds: s.savedTrailIds.includes(trailId)
+            ? s.savedTrailIds.filter((id) => id !== trailId)
+            : [trailId, ...s.savedTrailIds],
         })),
 
       reset: () => setState(initialState()),

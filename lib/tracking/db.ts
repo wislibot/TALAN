@@ -261,6 +261,173 @@ export async function getSessionProfile(sessionId: string): Promise<TrackProfile
   };
 }
 
+/** Lifetime or year-to-date — the same four numbers either way. */
+export interface TrackTotalGroup {
+  distanceM: number;
+  movingMs: number;
+  ascentM: number;
+  count: number;
+}
+
+export interface TrackTotals {
+  lifetime: TrackTotalGroup;
+  /** The current calendar year in the device's own local time — see `getTrackTotals`. */
+  year: TrackTotalGroup;
+  records: {
+    longestDistanceM: number;
+    biggestAscentM: number;
+    /**
+     * First fix to last fix — not moving time, and deliberately not `ended_at`.
+     *
+     * `finishSession` stamps `ended_at` with `Date.now()` at the moment somebody taps
+     * Finish, which for a session recovered after a crash is whenever they next opened
+     * the app. A three-hour walk saved the following morning would post a fourteen-hour
+     * personal best. `last_at` is the last fix the recorder accepted, which is the last
+     * moment anyone was demonstrably out there.
+     */
+    longestDurationMs: number;
+  };
+  /**
+   * Metres walked per calendar month of the current year, index 0 = January.
+   *
+   * ALWAYS length 12, zeros included. It feeds a sparkline, and a sparse array would
+   * make the x-axis mean one thing in January and another in December — the same
+   * twelve slots every month of the year is the only way the shape is readable.
+   */
+  monthly: number[];
+}
+
+/** Column shape the lifetime and year aggregates share. */
+interface TotalsRow {
+  distance_m: number;
+  moving_ms: number;
+  ascent_m: number;
+  session_count: number;
+}
+
+/**
+ * The four aggregates both total groups need.
+ *
+ * One string, used twice, because a lifetime figure and a year figure that were
+ * summed by two slightly different expressions is a bug nobody would ever look for.
+ */
+const TOTALS_SELECT = `coalesce(sum(distance_m), 0) as distance_m,
+            coalesce(sum(moving_ms), 0)  as moving_ms,
+            coalesce(sum(ascent_m), 0)   as ascent_m,
+            count(*)                     as session_count`;
+
+/** `getFirstAsync` is typed nullable, but an aggregate over zero rows still returns a row. */
+function toGroup(row: TotalsRow | null): TrackTotalGroup {
+  return {
+    distanceM: row?.distance_m ?? 0,
+    movingMs: row?.moving_ms ?? 0,
+    ascentM: row?.ascent_m ?? 0,
+    count: row?.session_count ?? 0,
+  };
+}
+
+/**
+ * Everything the profile screen shows about a walking life: totals, records, a year.
+ *
+ * Aggregated by SQLite, not by reducing sessions in JS. The screen wants eleven numbers
+ * and twelve buckets; reading every saved session across the bridge to produce them
+ * costs a list that only ever grows, and it grows for the user who walks the most —
+ * exactly the person this screen exists for. `getSessionProfile` samples in SQL for the
+ * same reason.
+ *
+ * Only `status = 'saved'` counts. A discarded track was thrown away on purpose, and a
+ * recording or paused one has not finished happening — neither is part of anyone's
+ * record. A lifetime total that quietly includes the walk you are still on is a number
+ * the user cannot reconcile with anything.
+ *
+ * SUM over zero rows is NULL in SQLite, not 0, so a fresh install would render blanks
+ * where it owes the user zeros. Every sum and max is coalesced here rather than at each
+ * call site, because one forgotten `?? 0` in the UI shows an empty stat card.
+ */
+export async function getTrackTotals(): Promise<TrackTotals> {
+  const db = await getDb();
+
+  // Year bounds come from JS Date arithmetic rather than SQLite's date functions.
+  // `started_at` is epoch MILLIseconds, so every SQLite route would have to divide it,
+  // declare it 'unixepoch', then convert to 'localtime' — three chances to file a
+  // 1 January hike under the previous year on a device that is not on UTC, which here
+  // is every device: Taiwan is UTC+8.
+  const year = new Date().getFullYear();
+  const yearStart = new Date(year, 0, 1).getTime();
+  const yearEnd = new Date(year + 1, 0, 1).getTime();
+
+  const lifetime = await db.getFirstAsync<
+    TotalsRow & {
+      longest_distance_m: number;
+      biggest_ascent_m: number;
+      longest_duration_ms: number;
+    }
+  >(
+    // Records ride along with the lifetime sums: same rows, same scan, one round trip.
+    //
+    // `last_at` first, `ended_at` only as a fallback. `ended_at` is stamped when the
+    // user taps Finish, so a session recovered after a crash carries every hour the app
+    // spent closed — a three-hour walk saved the next morning would take the record at
+    // fourteen. `last_at` is the last fix the recorder accepted and cannot outrun the
+    // walk. The fallback covers a session that produced no usable fix at all.
+    //
+    // The `> started_at` comparisons guard two cases at once: an unfinished or fixless
+    // session, where comparing against NULL is not true so the CASE yields NULL and MAX
+    // skips the row; and a clock that jumped backwards mid-hike, which would otherwise
+    // post a negative duration as somebody's personal best.
+    `select ${TOTALS_SELECT},
+            coalesce(max(distance_m), 0) as longest_distance_m,
+            coalesce(max(ascent_m), 0)   as biggest_ascent_m,
+            coalesce(max(case when last_at  > started_at then last_at  - started_at
+                              when ended_at > started_at then ended_at - started_at end), 0)
+              as longest_duration_ms
+       from track_sessions
+      where status = 'saved'`,
+  );
+
+  const ytd = await db.getFirstAsync<TotalsRow>(
+    `select ${TOTALS_SELECT}
+       from track_sessions
+      where status = 'saved' and started_at >= ? and started_at < ?`,
+    [yearStart, yearEnd],
+  );
+
+  // Month edges from the same clock as the year window above — bucket boundaries and
+  // the year filter cannot disagree if they were computed by the same arithmetic. Rows
+  // are already inside the year, so eleven boundaries separate twelve months and
+  // anything past the last one is December.
+  const monthStarts = Array.from({ length: 12 }, (_, m) => new Date(year, m, 1).getTime());
+  const buckets = monthStarts
+    .slice(1)
+    .map((_, i) => `when started_at < ? then ${i}`)
+    .join('\n                 ');
+
+  const months = await db.getAllAsync<{ month: number; distance_m: number }>(
+    `select case ${buckets} else 11 end as month,
+            coalesce(sum(distance_m), 0) as distance_m
+       from track_sessions
+      where status = 'saved' and started_at >= ? and started_at < ?
+      group by month`,
+    [...monthStarts.slice(1), yearStart, yearEnd],
+  );
+
+  // A month with nothing recorded produces no group at all, which is why the array is
+  // filled with zeros first and the rows are scattered into it rather than collected.
+  const monthly = new Array<number>(12).fill(0);
+  for (const m of months) monthly[m.month] = m.distance_m;
+
+  return {
+    lifetime: toGroup(lifetime),
+    year: toGroup(ytd),
+    records: {
+      longestDistanceM: lifetime?.longest_distance_m ?? 0,
+      biggestAscentM: lifetime?.biggest_ascent_m ?? 0,
+      longestDurationMs: lifetime?.longest_duration_ms ?? 0,
+    },
+    monthly,
+  };
+}
+
 /**
  * Give a track a name, or clear it back to unnamed.
  *
