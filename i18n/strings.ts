@@ -187,6 +187,12 @@ export const en = {
     anonBody:
       'Add an email and your trips, tracks and saved trails follow you to a new phone. Nothing you have already recorded changes, and you can keep using Talan without one.',
     anonCta: 'Add an email',
+    /**
+     * The Google branch. Linking, not signing in — the distinction is the feature.
+     */
+    google: 'Continue with Google',
+    googleFailed: 'Google sign-in did not finish. Try again, or use an email instead.',
+    googleExists: 'That Google account already belongs to another Talan account. Sign in to it with its email instead.',
     emailLabel: 'Email address',
     emailPlaceholder: 'you@example.com',
     sendCode: 'Send me a code',
@@ -698,6 +704,9 @@ export const zh: Strings = {
     anonBody:
       '加上電子郵件，你的行程、軌跡與收藏路線就能跟著你換到新手機。已經記錄的內容不會有任何改變，不加也能繼續使用踏嵐。',
     anonCta: '加入電子郵件',
+    google: '使用 Google 繼續',
+    googleFailed: 'Google 登入未完成。請再試一次，或改用電子郵件。',
+    googleExists: '這個 Google 帳號已經屬於另一個踏嵐帳號。請改用那個帳號的電子郵件登入。',
     emailLabel: '電子郵件',
     emailPlaceholder: 'you@example.com',
     sendCode: '寄驗證碼給我',

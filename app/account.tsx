@@ -12,9 +12,19 @@
  * it stays exactly where it is. That is the whole upgrade: nothing moves, nothing is
  * re-uploaded, an address is simply added.
  *
- * The flow is three steps and the third is optional:
+ * Two ways in, and both attach to the SAME anonymous user rather than creating a new
+ * one:
  *
- *   email → code → (password)
+ *   Google  one tap, no code, no password
+ *   Email   email → code → (password), the third step optional
+ *
+ * Google goes through the web OAuth flow rather than a native sign-in module, and that
+ * is a cost decision rather than a taste one: the redirect comes back through the
+ * `talan://` scheme the app already registers, so it needs no new native dependency, no
+ * Android OAuth client and no signing fingerprint in the Google console. A native module
+ * would buy the system account picker instead of a browser sheet; it can be swapped in
+ * later without touching the server side, because the Web client ID this uses is the
+ * same one a native flow needs as its ID-token audience.
  *
  * A typed code rather than a magic link, deliberately. A link has to come back into the
  * app through a deep link — a scheme, a router entry, and a cold-start case to get wrong
@@ -45,7 +55,9 @@
  *     address change, so the mail it triggers is the email-change template, and the
  *     stock version of it carries a link and no code for the user to type.
  */
-import { router } from 'expo-router';
+import * as Linking from 'expo-linking';
+import { router, useLocalSearchParams } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -54,10 +66,12 @@ import { Icon } from '@/components/Icon';
 import { useToast } from '@/components/ui/Toast';
 import { useStrings } from '@/i18n';
 import {
+  completeOAuth,
   isSupabaseConfigured,
   linkEmail,
   setPassword,
   signInExisting,
+  startGoogleLink,
   verifyEmailOtp,
 } from '@/lib/supabase';
 import { makeStyles, useColors } from '@/state/ThemeContext';
@@ -110,6 +124,19 @@ export default function AccountScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * An error handed back by `app/auth-callback.tsx`.
+   *
+   * The OAuth redirect can arrive while this screen is unmounted — the deep link routes
+   * to the callback screen, which sends the user back here — so state set before the
+   * browser opened is gone by the time there is something to say. The reason travels as
+   * a route param instead. Without it the failure is silent, which is exactly what a
+   * tester hit: a 404 page, and no explanation anywhere.
+   */
+  const { oauthError } = useLocalSearchParams<{ oauthError?: string }>();
+  const bounced =
+    oauthError === 'exists' ? s.account.googleExists : oauthError ? s.account.googleFailed : null;
+
   // Trimmed everywhere it is used: a keyboard that capitalises and appends a space is
   // the normal case on a phone, and `" You@Example.com "` is not an address.
   const address = email.trim().toLowerCase();
@@ -145,6 +172,51 @@ export default function AccountScreen() {
           ? s.account.rateLimited
           : s.account.emailFailed,
     );
+  };
+
+  /**
+   * The Google branch: open the consent screen, then trade what comes back for a session.
+   *
+   * `openAuthSessionAsync` rather than `openBrowserAsync` — it knows the redirect scheme
+   * it is waiting for, closes itself when that arrives, and hands the URL straight back.
+   * Opening a plain browser would leave the app waiting on a deep link it might never be
+   * told about if the user swiped the tab away.
+   *
+   * A cancel is not an error. Backing out of a consent screen is a decision, and showing
+   * somebody a red message for changing their mind is the wrong response to it.
+   */
+  const onGoogle = async () => {
+    setBusy(true);
+    setError(null);
+
+    // `talan://auth-callback` in a real build; Expo Go gets its own proxy scheme. Either
+    // way it matches what `openAuthSessionAsync` is told to wait for, which is what makes
+    // the two agree without a constant to keep in sync.
+    const redirectTo = Linking.createURL('auth-callback');
+    const url = await startGoogleLink(redirectTo);
+    if (!url) {
+      setBusy(false);
+      setError(s.account.googleFailed);
+      return;
+    }
+
+    const outcome = await WebBrowser.openAuthSessionAsync(url, redirectTo);
+    if (outcome.type !== 'success') {
+      setBusy(false);
+      return;
+    }
+
+    const result = await completeOAuth(outcome.url);
+    setBusy(false);
+
+    if (!result.ok) {
+      setError(result.reason === 'exists' ? s.account.googleExists : s.account.googleFailed);
+      return;
+    }
+    // Permanent now, and with no password to set — Google is the credential. Nothing is
+    // left to ask for, so the screen is done.
+    toast(s.account.verified);
+    router.back();
   };
 
   const onVerify = async () => {
@@ -231,6 +303,26 @@ export default function AccountScreen() {
             <View style={styles.card}>
               <Text style={styles.heading}>{s.account.anonTitle}</Text>
               <Text style={styles.body}>{s.account.anonBody}</Text>
+
+              {/* First, because it is one tap against three steps. The email form stays
+                  directly below rather than behind a toggle — somebody who does not want
+                  to involve Google should not have to hunt for the alternative. */}
+              <Pressable
+                onPress={onGoogle}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: busy, busy }}
+                style={[styles.google, busy && styles.ctaOff]}>
+                <Icon name="mail" size={17} color={c.tprim} />
+                <Text style={styles.googleText}>{s.account.google}</Text>
+              </Pressable>
+
+              <View style={styles.dividerRow}>
+                <View style={styles.divider} />
+                <Text style={styles.dividerText}>{s.common.or}</Text>
+                <View style={styles.divider} />
+              </View>
+
               <Field
                 label={s.account.emailLabel}
                 value={email}
@@ -322,10 +414,10 @@ export default function AccountScreen() {
             </View>
           ) : null}
 
-          {error ? (
+          {error ?? bounced ? (
             <View style={styles.error} accessibilityLiveRegion="polite">
               <Icon name="alertTriangle" size={15} color={c.danger} />
-              <Text style={styles.errorText}>{error}</Text>
+              <Text style={styles.errorText}>{error ?? bounced}</Text>
             </View>
           ) : null}
         </>
@@ -431,6 +523,25 @@ const useStyles = makeStyles((c) => ({
   },
   ctaOff: { opacity: 0.5 },
   ctaText: { ...type.bodySemibold, color: c.accInk },
+
+  // Outlined rather than filled: the accent is spent on the primary action of whatever
+  // step you are on, and on this step that is still the email form below.
+  google: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    minHeight: 48,
+    borderRadius: radius.md,
+    backgroundColor: c.raised,
+    borderWidth: 1,
+    borderColor: c.line,
+  },
+  googleText: { ...type.bodySemibold, color: c.tprim },
+
+  dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  divider: { flex: 1, height: 1, backgroundColor: c.line },
+  dividerText: { ...type.caption, color: c.tmut },
 
   ghost: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   ghostText: { ...type.labelSemibold, color: c.tsec },

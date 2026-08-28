@@ -329,6 +329,122 @@ export async function verifyEmailOtp(email: string, token: string): Promise<bool
   }
 }
 
+
+/**
+ * Begin linking a Google identity, and hand the URL back rather than opening it.
+ *
+ * Split in two deliberately. Opening a browser is a UI act and belongs to the screen;
+ * this module has no UI dependencies and is the poorer for gaining one. So this returns
+ * the URL, `app/account.tsx` opens it, and `completeOAuth` below finishes the job with
+ * whatever comes back.
+ *
+ * `linkIdentity`, not `signInWithOAuth`. The difference is the whole point of the
+ * feature: signing in would mint a *new* user and strand every trip already keyed to the
+ * anonymous one. Linking attaches Google to the id that already exists, so the ten trips
+ * on the phone stay exactly where they are. It requires "Allow manual linking", the same
+ * setting `linkEmail` needs.
+ *
+ * `skipBrowserRedirect` because there is no browser here to redirect — supabase-js would
+ * try `window.location` on a platform that has no `window`.
+ */
+export async function startGoogleLink(redirectTo: string): Promise<string | null> {
+  if (!supabase) return null;
+  try {
+    const { data, error } = await supabase.auth.linkIdentity({
+      provider: 'google',
+      options: { redirectTo, skipBrowserRedirect: true },
+    });
+    if (error) {
+      trace('startGoogleLink refused — is manual linking enabled?', error.message);
+      return null;
+    }
+    return data?.url ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The last redirect handled, and what it produced.
+ *
+ * A single OAuth redirect can be delivered twice — `openAuthSessionAsync` resolves with
+ * it AND expo-router routes to `app/auth-callback.tsx` — and on Android which of those
+ * happens is not the app's decision. Rather than nominating one owner and hoping the
+ * platform agrees, both call `completeOAuth` and the second call returns the first
+ * call's answer.
+ *
+ * Memoised on the URL rather than on "do we have a session", because a session already
+ * existing is not evidence: linking Google to an account that already had an email is
+ * the normal case, and it starts and ends with a permanent session either way. Under
+ * PKCE the difference is not cosmetic — an authorization code is single-use, so a second
+ * exchange would fail and report a failure for a link that had already succeeded.
+ */
+let lastRedirect: { url: string; result: { ok: true } | { ok: false; reason: 'exists' | 'failed' } } | null =
+  null;
+
+/**
+ * Read whatever the OAuth redirect brought back and turn it into a session.
+ *
+ * Both shapes are handled because which one arrives is not this app's choice. supabase-js
+ * defaults to the implicit flow, which returns tokens in the URL *fragment*; PKCE returns
+ * a `code` in the *query*. The flow can be switched in one line of client config by
+ * someone who has no reason to know this function exists, so it reads both and does not
+ * care which it got.
+ *
+ * Errors also come back in the URL rather than as a thrown exception — an OAuth provider
+ * reports failure by redirecting, so a redirect is not the same thing as a success.
+ */
+export async function completeOAuth(
+  url: string,
+): Promise<{ ok: true } | { ok: false; reason: 'exists' | 'failed' }> {
+  if (!supabase) return { ok: false, reason: 'failed' };
+  if (lastRedirect && lastRedirect.url === url) return lastRedirect.result;
+
+  const remember = (result: { ok: true } | { ok: false; reason: 'exists' | 'failed' }) => {
+    lastRedirect = { url, result };
+    return result;
+  };
+
+  try {
+    const hash = url.includes('#') ? url.slice(url.indexOf('#') + 1) : '';
+    const query = url.includes('?') ? url.slice(url.indexOf('?') + 1).split('#')[0] : '';
+    const params = new URLSearchParams(`${query}&${hash}`);
+
+    const failure = params.get('error_description') ?? params.get('error');
+    if (failure) {
+      trace('completeOAuth: provider returned an error', failure);
+      // The one failure worth naming: that Google account's address already belongs to
+      // somebody. Nothing the user can retry their way out of, so say which it is.
+      return remember({
+        ok: false,
+        reason: /already|exists|taken/i.test(failure) ? 'exists' : 'failed',
+      });
+    }
+
+    const accessToken = params.get('access_token');
+    const refreshToken = params.get('refresh_token');
+    if (accessToken && refreshToken) {
+      const { error } = await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      });
+      return remember(error ? { ok: false, reason: 'failed' } : { ok: true });
+    }
+
+    const code = params.get('code');
+    if (code) {
+      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      return remember(error ? { ok: false, reason: 'failed' } : { ok: true });
+    }
+
+    // A redirect carrying neither tokens, nor a code, nor an error. Nothing happened.
+    trace('completeOAuth: redirect carried no credential', url.slice(0, 120));
+    return remember({ ok: false, reason: 'failed' });
+  } catch {
+    return { ok: false, reason: 'failed' };
+  }
+}
+
 /**
  * Set a password so the account can be signed back into.
  *

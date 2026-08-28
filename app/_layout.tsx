@@ -114,6 +114,14 @@ function RootShell() {
                         push off the Profile tab, not a modal over the whole app. */}
                     <Stack.Screen name="settings" />
                     <Stack.Screen name="account" />
+                    {/* Where an OAuth redirect lands. No animation and no gesture: it is
+                        on screen for a few hundred milliseconds between a browser
+                        closing and a destination opening, and a back swipe onto a
+                        finished flow's spinner is not a state worth reaching. */}
+                    <Stack.Screen
+                      name="auth-callback"
+                      options={{ animation: 'none', gestureEnabled: false }}
+                    />
                   </Stack>
                 </ToastProvider>
                 {/* 'auto' picks light text on dark backgrounds and vice versa. */}
