@@ -22,7 +22,7 @@
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TrackServiceProbe } from '@/components/dev/TrackServiceProbe';
@@ -31,9 +31,10 @@ import { clearAmbientCache } from '@/components/map';
 import { useToast } from '@/components/ui/Toast';
 import { useLanguage, useStrings } from '@/i18n';
 import type { Language } from '@/i18n/strings';
+import { getDisplayName, setDisplayName } from '@/lib/feed';
 import { getAuthState, signOutPermanent } from '@/lib/supabase';
 import { makeStyles, useColors, useTheme, type ThemePreference } from '@/state/ThemeContext';
-import { tint } from '@/theme/tokens';
+import { radius, tint } from '@/theme/tokens';
 import { type } from '@/theme/typography';
 
 const LANGUAGES: { id: Language; label: string }[] = [
@@ -60,6 +61,15 @@ export default function SettingsScreen() {
   } = useTheme();
   const [clearing, setClearing] = useState(false);
   const [auth, setAuth] = useState<Awaited<ReturnType<typeof getAuthState>> | null>(null);
+  /**
+   * The name on this person's trip reports.
+   *
+   * `saved` is what the server holds; `name` is what the field shows. Keeping both is
+   * what lets the Save button know whether there is anything to save — without it the
+   * button is always live and always writes, including when nothing changed.
+   */
+  const [name, setName] = useState('');
+  const [savedName, setSavedName] = useState('');
 
   // A Stack screen, pushed fresh each time, so mount is the right moment — unlike the
   // tabs, which stay mounted and have to re-read on focus.
@@ -70,10 +80,26 @@ export default function SettingsScreen() {
         if (alive) setAuth(a);
       })
       .catch(() => {});
+    void getDisplayName()
+      .then((n) => {
+        if (!alive) return;
+        setName(n ?? '');
+        setSavedName(n ?? '');
+      })
+      .catch(() => {});
     return () => {
       alive = false;
     };
   }, []);
+
+  const onSaveName = async () => {
+    const next = name.trim();
+    if (!next || next === savedName) return;
+    if (await setDisplayName(next)) {
+      setSavedName(next);
+      toast(s.report.nameSaved);
+    }
+  };
 
   const onSignOut = async () => {
     // `signOutPermanent` refuses for an anonymous user and the button below is not
@@ -129,6 +155,35 @@ export default function SettingsScreen() {
               <Text style={styles.value}>
                 {s.account.signedInAs.replace('{email}', auth.email)}
               </Text>
+              <Text style={styles.fieldLabel}>{s.report.displayName}</Text>
+              <View style={styles.nameRow}>
+                <TextInput
+                  value={name}
+                  onChangeText={setName}
+                  onBlur={() => void onSaveName()}
+                  placeholder={s.report.namePlaceholder}
+                  placeholderTextColor={c.tmut}
+                  accessibilityLabel={s.report.displayName}
+                  maxLength={40}
+                  style={styles.input}
+                />
+                {/* Committed on blur as well as by the button — the same pattern the
+                    track title uses — so a name typed and then navigated away from is
+                    not quietly lost. The button exists because on-blur alone gives no
+                    sign that anything was saved. */}
+                <Pressable
+                  onPress={() => void onSaveName()}
+                  disabled={!name.trim() || name.trim() === savedName}
+                  accessibilityRole="button"
+                  style={[
+                    styles.save,
+                    (!name.trim() || name.trim() === savedName) && styles.pillDisabled,
+                  ]}>
+                  <Text style={styles.saveText}>{s.report.save}</Text>
+                </Pressable>
+              </View>
+              <Text style={styles.hint}>{s.report.displayNameHint}</Text>
+
               <Pressable onPress={onSignOut} accessibilityRole="button" style={styles.pill}>
                 <Text style={styles.pillText}>{s.account.signOut}</Text>
               </Pressable>
@@ -313,6 +368,17 @@ const useStyles = makeStyles((c) => ({
   sectionLabel: { ...type.overline, color: c.tmut, marginLeft: 2 },
   hint: { ...type.caption, lineHeight: 17, color: c.tmut, marginLeft: 2 },
   value: { ...type.body, color: c.tprim, marginLeft: 2 },
+  fieldLabel: { ...type.overline, color: c.tmut, marginLeft: 2, marginTop: 4 },
+  nameRow: { flexDirection: 'row', gap: 10 },
+  input: {
+    flex: 1, height: 48, paddingHorizontal: 14, borderRadius: radius.md,
+    backgroundColor: c.raised, borderWidth: 1, borderColor: c.line, ...type.body, color: c.tprim,
+  },
+  save: {
+    height: 48, paddingHorizontal: 18, borderRadius: radius.md,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: c.acc,
+  },
+  saveText: { ...type.labelSemibold, color: c.accInk },
 
   pillRow: { flexDirection: 'row', gap: 10 },
   // 48pt tall so the whole row clears the touch-target floor with gloves on.

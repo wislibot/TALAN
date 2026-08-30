@@ -18,6 +18,7 @@
  */
 
 const ENDPOINT = 'https://api.mapbox.com/search/geocode/v6/forward';
+const REVERSE_ENDPOINT = 'https://api.mapbox.com/search/geocode/v6/reverse';
 
 /** Enough to choose from, few enough to read in a sheet — and few enough to bill for. */
 const LIMIT = 6;
@@ -91,5 +92,48 @@ export async function searchPlaces(
     });
   } catch {
     return [];
+  }
+}
+
+/**
+ * What to call the place a recording started in.
+ *
+ * A freeroam walk has no trail, so a report from one has nothing to name it — the app
+ * knows a line of coordinates and nothing else. This turns the first fix into something
+ * a reader recognises: "Yangmingshan" rather than an unnamed shape.
+ *
+ * `types` is narrowed on purpose, and it is the important line. The default reverse
+ * response leads with the nearest ADDRESS, and a trip report headed with somebody's
+ * street number is exactly the leak the route trimming exists to prevent. Asking only
+ * for neighbourhood and upward means the coarsest useful answer is the only one on
+ * offer — verified against the live API, which answers a Taipei coordinate with a
+ * neighbourhood name rather than a building.
+ *
+ * The result is a suggestion, not a fact: the author edits it before publishing, because
+ * a geocoder knows the administrative name and locals know what the place is called.
+ *
+ * Returns `null` on any failure, as `searchPlaces` returns `[]` — a walk finished out of
+ * signal must still be shareable once signal comes back, and a missing place name is a
+ * blank field rather than an error.
+ */
+export async function reversePlace(
+  lng: number,
+  lat: number,
+  token: string | undefined,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  if (!token) return null;
+
+  const url =
+    `${REVERSE_ENDPOINT}?longitude=${lng}&latitude=${lat}` +
+    `&types=neighborhood,locality,place,district,region&limit=1&access_token=${token}`;
+
+  try {
+    const res = await fetch(url, { signal });
+    if (!res.ok) return null;
+    const body: { features?: GeocodeFeature[] } = await res.json();
+    return body.features?.[0]?.properties?.name ?? null;
+  } catch {
+    return null;
   }
 }

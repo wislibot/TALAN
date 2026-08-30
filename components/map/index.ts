@@ -5,6 +5,7 @@
  */
 /** Exposed so the trip screens can draw a route inside their own small map card. */
 export { RouteLayer } from './components/RouteLayer';
+export { boundsOf, SavedRouteLayer } from './components/SavedRouteLayer';
 export { FacilityMarkers } from './components/FacilityMarkers';
 /**
  * Taiwan relief and contours from NLSC — what the app draws terrain with. See the file
@@ -53,6 +54,7 @@ export type {
 
 export { useOfflineRegion, type OfflineRegionController } from './hooks/useOfflineRegion';
 export {
+  getCachedFix,
   useUserLocation,
   type UserLocationOptions,
   type UserLocationState,

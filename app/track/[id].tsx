@@ -20,7 +20,7 @@
 import { Camera, MapView } from '@rnmapbox/maps';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
@@ -34,7 +34,7 @@ import {
   type RouteTrack,
 } from '@/components/map';
 import { LiveTrackLayer } from '@/components/record/LiveTrackLayer';
-import { StatGrid, formatDistance, formatDuration, formatSessionDate } from '@/components/record/RecordStats';
+import { StatGrid, formatSessionDate } from '@/components/record/RecordStats';
 import { TrackProfileCard } from '@/components/record/TrackProfileCard';
 import { RouteSketch } from '@/components/trip/RouteSketch';
 import { useToast } from '@/components/ui/Toast';
@@ -124,18 +124,14 @@ export default function TrackDetailScreen() {
    * of "tell someone where I went" — it lands in LINE, which is how this gets shared in
    * Taiwan anyway.
    */
-  const onShare = useCallback(async () => {
+  /**
+   * Was `Share.share({ message })` — three lines of text, because a file share needs a
+   * rasteriser and there was none. There is now: the composer renders the real 1080x1920
+   * card and hands the PNG to the share sheet.
+   */
+  const onShare = useCallback(() => {
     if (!session) return;
-    const title = session.name || formatSessionDate(session.started_at);
-    // Derived here rather than reusing the screen's `elapsedMs`, which is declared
-    // further down past the not-found early return.
-    const elapsed = session.ended_at != null ? Math.max(0, session.ended_at - session.started_at) : 0;
-    const parts = [
-      title,
-      `${formatDistance(session.distance_m)} · ${formatDuration(elapsed)}`,
-    ];
-    if (session.ascent_m > 0) parts.push(`↑${Math.round(session.ascent_m)} m`);
-    await Share.share({ message: parts.join('\n') }).catch(() => {});
+    router.push(`/track/share?id=${session.id}`);
   }, [session]);
 
   const onDelete = useCallback(async () => {
@@ -225,6 +221,20 @@ export default function TrackDetailScreen() {
             </Text>
           </View>
         ) : null}
+
+        {/* Publishing, above the share card on purpose. This puts the walk — and
+            optionally the line itself — where the next party will actually look for it,
+            with conditions attached and a route somebody can follow. The card below goes
+            outward instead, to people who are not on Talan yet. The two are different
+            enough that stacking them by importance is the honest ordering rather than a
+            visual preference. */}
+        <Pressable
+          onPress={() => router.push({ pathname: '/trip/report', params: { sessionId: id } })}
+          accessibilityRole="button"
+          style={styles.publish}>
+          <Icon name="broadcast" size={17} color={c.accInk} />
+          <Text style={styles.publishText}>{s.track.publish}</Text>
+        </Pressable>
 
         <Pressable onPress={() => void onShare()} accessibilityRole="button" style={styles.secondary}>
           <Icon name="share" size={17} color={c.tprim} />
@@ -505,6 +515,11 @@ const useStyles = makeStyles((c) => ({
   },
   noteText: { ...type.caption, color: c.tsec, flex: 1 },
 
+  publish: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    minHeight: 48, borderRadius: radius.md, backgroundColor: c.acc,
+  },
+  publishText: { ...type.bodySemibold, color: c.accInk },
   danger: {
     marginTop: 20,
     minHeight: 48,

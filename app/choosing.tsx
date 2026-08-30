@@ -38,6 +38,7 @@ import { TrailRow } from '@/components/choosing/TrailRow';
 import { MapControls, nextFollowMode, type FollowMode } from '@/components/ui/MapControls';
 import { useToast } from '@/components/ui/Toast';
 import {
+  getCachedFix,
   FLY_MS,
   FOLLOW_ZOOM,
   ReliefLayer,
@@ -124,7 +125,7 @@ export default function ChoosingScreen() {
 
   const mapStyle = useMapStyle();
   const { scheme, terrain, basemap, setBasemap, pitch3d } = useTheme();
-  const { position, permission } = useUserLocation({ request: false });
+  const { position, lastKnown, permission } = useUserLocation({ request: false });
   const cameraRef = useRef<Camera>(null);
   const [follow, setFollow] = useState<FollowMode>('off');
 
@@ -132,15 +133,20 @@ export default function ChoosingScreen() {
    * Same three-state cycle as the record screen, and the same rule: the map is the
    * authority on whether it is still locked on, so a pan drops it back to off.
    */
-  const onFollowPress = useCallback(() => {
-    if (!position) {
+  const onFollowPress = useCallback(async () => {
+    // Same fallback chain as the record screen. This screen never stands its watch down,
+    // so `position` is only missing before the first fix — but that is precisely when
+    // somebody opens the picker and reaches for the button, and the OS usually has a
+    // cached fix from whatever asked for one last.
+    const fix = position ?? lastKnown ?? (await getCachedFix());
+    if (!fix) {
       toast(s.map.noFix);
       return;
     }
     const next = nextFollowMode(follow);
     if (follow === 'off') {
       cameraRef.current?.setCamera({
-        centerCoordinate: position,
+        centerCoordinate: fix,
         zoomLevel: FOLLOW_ZOOM,
         animationDuration: FLY_MS,
       });
@@ -148,7 +154,7 @@ export default function ChoosingScreen() {
       return;
     }
     setFollow(next);
-  }, [follow, position, toast, s.map.noFix]);
+  }, [follow, position, lastKnown, toast, s.map.noFix]);
 
   /**
    * A geocoded place moves the camera; it does not start a trip.

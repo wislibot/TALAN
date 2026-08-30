@@ -19,7 +19,7 @@
 import { Camera, MapView, UserLocation, UserTrackingMode } from '@rnmapbox/maps';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
@@ -30,10 +30,15 @@ import {
   ReliefLayer,
   TERRAIN_PITCH,
   Terrain3D,
+  boundsOf,
+  getCachedFix,
+  SavedRouteLayer,
   useUserLocation,
+  type LngLat,
 } from '@/components/map';
 import { GpsHalo } from '@/components/record/GpsHalo';
 import { LiveTrackLayer } from '@/components/record/LiveTrackLayer';
+import { getSavedRoutes, type SavedRoute } from '@/lib/feed';
 import { PrimaryStat, StatGrid, formatDistance } from '@/components/record/RecordStats';
 import { HoldButton } from '@/components/trip/HoldButton';
 import { DraggableSheet, type SheetState } from '@/components/ui/DraggableSheet';
@@ -59,6 +64,30 @@ const PEEK_LIVE = 196;
 /** An optional line ("Finding you…") must not push the control toward the edge. */
 const PEEK_HINT = 30;
 
+/**
+ * Extra map, as a share of the route's own height, left below a framed route.
+ *
+ * The stats sheet stands on the lower part of the screen, so a route fitted to the whole
+ * map is half hidden behind it. Growing the box southward lifts the line into the band
+ * above the sheet: with a growth of k the route's southern edge lands at
+ * `1 - k / (1.18 + k)` of the way down the screen, so 1.2 puts it at 0.50 — exactly on the
+ * sheet's edge, which is where it was measured sitting on the device. 1.5 gives 0.44,
+ * clearing the sheet by about a tenth of the screen.
+ *
+ * A knob, not a derivation: the sheet's resting height comes from its own content, so this
+ * wants re-measuring rather than re-deriving if that content changes.
+ */
+const SHEET_SHARE = 1.5;
+
+
+/**
+ * How long the saved-confirmation stays before the summary replaces it.
+ *
+ * Long enough to read "Track saved" and see the distance, short enough that it
+ * does not feel like the app is deciding what to do next. `replace`, not `push`:
+ * a back gesture from the summary belongs on Trips, not on a finished recorder.
+ */
+const SUMMARY_DELAY_MS = 900;
 
 export default function FreeroamScreen() {
   const insets = useSafeAreaInsets();
@@ -99,7 +128,7 @@ export default function FreeroamScreen() {
    * stored track and the puck, so the foreground watch is redundant — and two
    * consumers is double the drain for the same fixes on a multi-day trip.
    */
-  const { position, accuracyMeters, permission, requestPermission } = useUserLocation({
+  const { position, lastKnown, accuracyMeters, permission, requestPermission } = useUserLocation({
     request: false,
     enabled: !live,
   });
@@ -126,12 +155,36 @@ export default function FreeroamScreen() {
     () =>
       rec.stats?.last_lat != null && rec.stats?.last_lng != null
         ? [rec.stats.last_lng, rec.stats.last_lat]
-        : position,
-    [rec.stats?.last_lat, rec.stats?.last_lng, position],
+        : (position ?? lastKnown),
+    [rec.stats?.last_lat, rec.stats?.last_lng, position, lastKnown],
   );
 
   const cameraRef = useRef<Camera>(null);
   const [follow, setFollow] = useState<FollowMode>('off');
+
+  /**
+   * A route this walk is following, if any.
+   *
+   * Chosen before starting and then fixed for the session — its id goes into
+   * `track_sessions.reference_track_id`, which has existed since the recorder was built
+   * and has never been given a value by anything. Swapping it mid-recording would make
+   * that column a lie about the walk it describes.
+   */
+  const [followRoute, setFollowRoute] = useState<SavedRoute | null>(null);
+  const [routes, setRoutes] = useState<SavedRoute[]>([]);
+  const [picking, setPicking] = useState(false);
+
+  // Read once on mount rather than when the picker opens: it is a handful of rows, and
+  // the button should already know whether it has anything to offer.
+  useEffect(() => {
+    let alive = true;
+    void getSavedRoutes().then((r) => {
+      if (alive) setRoutes(r);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   /**
    * Engage, or advance to heading-up if already engaged.
@@ -140,15 +193,67 @@ export default function FreeroamScreen() {
    * already locked on skips the fly entirely: the camera is by definition already there,
    * and a 600ms animation to where you are is a flinch, not feedback.
    */
-  const onFollowPress = useCallback(() => {
-    if (!lastFix) {
+  /**
+   * Point the camera at a route the moment it is chosen.
+   *
+   * Without this the map stays wherever it was — usually the whole-island default, where
+   * a 2 km line is a few pixels wide. Choosing a route to follow and being shown no route
+   * reads as the feature having silently failed, and the person's next move is to press
+   * the button again.
+   *
+   * `bounds` rather than a centre and a zoom: the framing has to hold for a 700 m stroll
+   * and a 40 km ridge traverse, and only the bounding box knows which it is being given.
+   */
+  const frameRoute = useCallback((r: SavedRoute) => {
+    const b = boundsOf(r.coords);
+    if (!b) return;
+    const [east, north] = b.ne;
+    const [west, south] = b.sw;
+
+    /**
+     * The box is grown rather than padded.
+     *
+     * Both of rnmapbox's padding routes were tried on the device first: the one nested in
+     * `bounds` is kept only for backwards compatibility and is ignored here, and the root
+     * `padding` moved the camera without changing the fit. Either way the route landed
+     * half under the sheet.
+     *
+     * Growing the box needs nothing from the library beyond the fit it already does. The
+     * sheet covers the lower part of the screen, so the extra room goes on the south side
+     * — that lifts the whole route into the band the user can actually see — and a even
+     * margin goes on the rest so the line is not welded to an edge.
+     *
+     * MIN_SPAN keeps a route that runs dead straight east-west from collapsing to a zero
+     * height box, which fits at maximum zoom and shows a street corner.
+     */
+    const MIN_SPAN = 0.002; // ~220 m, so a straight line still gets a sane zoom
+    const latSpan = Math.max(north - south, MIN_SPAN);
+    const lngSpan = Math.max(east - west, MIN_SPAN);
+
+    cameraRef.current?.setCamera({
+      bounds: {
+        ne: [east + lngSpan * 0.12, north + latSpan * 0.18] as LngLat,
+        sw: [west - lngSpan * 0.12, south - latSpan * SHEET_SHARE] as LngLat,
+      },
+      animationDuration: 700,
+    });
+    // Whatever the camera was doing for the user is over — it is looking at the route now.
+    setFollow('off');
+  }, []);
+
+  const onFollowPress = useCallback(async () => {
+    // Last resort: the OS's own cached fix. Reached when a recording was started before
+    // this app ever saw a position of its own, so there is nothing to remember — and it
+    // is the one source that still answers while the background task owns the receiver.
+    const fix = lastFix ?? (await getCachedFix());
+    if (!fix) {
       toast(s.map.noFix);
       return;
     }
     const next = nextFollowMode(follow);
     if (follow === 'off') {
       cameraRef.current?.setCamera({
-        centerCoordinate: lastFix,
+        centerCoordinate: fix,
         zoomLevel: FOLLOW_ZOOM,
         animationDuration: FLY_MS,
       });
@@ -167,7 +272,9 @@ export default function FreeroamScreen() {
   }, [basemap, setBasemap, toast, s.map.satelliteOn, s.map.terrainOn]);
 
   const onStart = async () => {
-    const outcome = await rec.start();
+    // The parameter has been on `start()` since the recorder was written and no caller
+    // ever supplied one. This is it.
+    const outcome = await rec.start(followRoute?.id ?? null);
     if (!outcome.ok) {
       toast(s.record.noPermission);
       return;
@@ -178,10 +285,23 @@ export default function FreeroamScreen() {
 
   const onFinish = async () => {
     const id = await rec.finish();
-    if (id) toast(s.record.savedToast);
-    // Half, not peek: the summary's figures and the way to the saved track both live
-    // above the fold at this height.
+    if (!id) {
+      // Nothing was saved — a session with no usable points. The sheet stays put so the
+      // figures explaining why are still on screen.
+      setSheetState('half');
+      return;
+    }
+    toast(s.record.savedToast);
+    // Half, not peek: the figures are worth a beat before the screen changes under them.
     setSheetState('half');
+    // Then the summary, the way Strava and AllTrails both end a recording — the map of
+    // where you went is the thing you want immediately, not a link to it. The delay is
+    // the toast's own reading time; navigating instantly would swap the screen out from
+    // under the confirmation that it saved.
+    setTimeout(
+      () => router.replace({ pathname: '/track/[id]', params: { id } }),
+      SUMMARY_DELAY_MS,
+    );
   };
 
   /**
@@ -277,9 +397,15 @@ export default function FreeroamScreen() {
         ) : null}
         {/* 'summary' included deliberately. Finishing used to unmount this, so the
             track vanished at the exact moment the user wanted to look at it. */}
-        {drawnSessionId ? (
-          <LiveTrackLayer sessionId={drawnSessionId} live={live} />
+        {/* Before the live track, so the line you are drawing sits on top of the one you
+            are following. Outside the session check on purpose: a route picked while
+            idle has to be visible while deciding whether to walk it, not only once
+            recording has already started. Dashed and muted rather than solid — see
+            SavedRouteLayer for why the two must never be confusable. */}
+        {followRoute ? (
+          <SavedRouteLayer coords={followRoute.coords} id={`follow-${followRoute.id}`} />
         ) : null}
+        {drawnSessionId ? <LiveTrackLayer sessionId={drawnSessionId} live={live} /> : null}
         {/* Only from the foreground watch, which is disabled while recording — the
             halo would otherwise sit frozen at the last pre-recording fix. */}
         <GpsHalo center={position} accuracyMeters={accuracyMeters} />
@@ -376,13 +502,34 @@ export default function FreeroamScreen() {
                 </Pressable>
               </>
             ) : !live ? (
-              <Pressable
-                onPress={permission?.granted ? onStart : () => void requestPermission()}
-                accessibilityRole="button"
-                style={styles.start}>
-                <View style={styles.dot} />
-                <Text style={styles.startText}>{s.record.start}</Text>
-              </Pressable>
+              <>
+                <Pressable
+                  onPress={permission?.granted ? onStart : () => void requestPermission()}
+                  accessibilityRole="button"
+                  style={styles.start}>
+                  <View style={styles.dot} />
+                  <Text style={styles.startText}>{s.record.start}</Text>
+                </Pressable>
+
+                {/* Only when there is something to follow. An empty picker is a button
+                    that teaches people the feature does not work. */}
+                {routes.length > 0 ? (
+                  <Pressable
+                    onPress={() => (followRoute ? setFollowRoute(null) : setPicking(true))}
+                    accessibilityRole="button"
+                    style={styles.followRoute}>
+                    <Icon name="compass" size={16} color={followRoute ? c.acc : c.tsec} />
+                    <Text
+                      style={[styles.followRouteText, followRoute && styles.followRouteTextOn]}
+                      numberOfLines={1}>
+                      {followRoute
+                        ? s.record.followingRoute.replace('{name}', followRoute.name)
+                        : s.record.followRoute}
+                    </Text>
+                    {followRoute ? <Icon name="x" size={15} color={c.tmut} /> : null}
+                  </Pressable>
+                ) : null}
+              </>
             ) : (
               <View style={styles.controlRow}>
                 <Pressable
@@ -423,11 +570,68 @@ export default function FreeroamScreen() {
           ) : null}
         </View>
       </DraggableSheet>
+
+      {/* A plain list rather than a map picker. The decision here is "which of the walks
+          I kept", and their names answer that faster than five thumbnails would. */}
+      <Modal visible={picking} transparent animationType="slide" onRequestClose={() => setPicking(false)}>
+        <Pressable style={styles.pickerScrim} onPress={() => setPicking(false)} />
+        <View style={[styles.picker, { paddingBottom: insets.bottom + 20 }]}>
+          <Text style={styles.pickerTitle}>{s.record.followRoute}</Text>
+          <ScrollView style={styles.pickerList}>
+            {routes.map((r) => (
+              <Pressable
+                key={r.id}
+                onPress={() => {
+                  setFollowRoute(r);
+                  setPicking(false);
+                  frameRoute(r);
+                }}
+                accessibilityRole="button"
+                style={styles.pickerRow}>
+                <Icon name="compass" size={17} color={c.acc} />
+                <View style={styles.pickerText}>
+                  <Text style={styles.pickerName} numberOfLines={1}>
+                    {r.name}
+                  </Text>
+                  <Text style={styles.pickerSub} numberOfLines={1}>
+                    {formatDistance(r.distanceM ?? 0)}
+                  </Text>
+                </View>
+                <Icon name="chevronRight" size={15} color={c.tmut} />
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      </Modal>
     </View>
   );
 }
 
 const useStyles = makeStyles((c) => ({
+  followRoute: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10,
+    minHeight: 48, paddingHorizontal: 16, borderRadius: radius.md,
+    backgroundColor: c.card, borderWidth: 1, borderColor: c.line,
+  },
+  followRouteText: { ...type.label, color: c.tsec, flex: 1 },
+  followRouteTextOn: { color: c.acc },
+
+  pickerScrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
+  picker: {
+    backgroundColor: c.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl,
+    paddingHorizontal: 20, paddingTop: 20, gap: 12, maxHeight: '70%',
+  },
+  pickerTitle: { ...type.heading, color: c.tprim },
+  pickerList: { flexGrow: 0 },
+  pickerRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56,
+    paddingHorizontal: 14, marginBottom: 8, borderRadius: radius.md,
+    backgroundColor: c.card, borderWidth: 1, borderColor: c.line,
+  },
+  pickerText: { flex: 1, gap: 2 },
+  pickerName: { ...type.bodySemibold, color: c.tprim },
+  pickerSub: { ...type.caption, color: c.tmut },
+
   screen: { flex: 1, backgroundColor: c.bg },
 
   exit: {

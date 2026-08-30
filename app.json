@@ -28,6 +28,9 @@
       "package": "com.tuanmudawisli.talan",
       "permissions": [
         "android.permission.POST_NOTIFICATIONS"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
@@ -58,6 +61,32 @@
           "isIosBackgroundLocationEnabled": true,
           "locationAlwaysAndWhenInUsePermission": "Talan records your track while your phone is in your pocket, so you have a route back and a record of where you went. Everything stays on your device.",
           "locationWhenInUsePermission": "Talan shows your position on the trail map."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Talan uses a photo you choose as the background of a share card. The photo stays on your device — only the card you export is shared."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "Talan saves the share card you made to your photos.",
+          "photosPermission": "Talan saves the share card you made to your photos.",
+          "granularPermissions": [
+            "photo"
+          ]
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": false,
+            "extraProguardRules": "# ── Expo headless task execution ────────────────────────────────────────────\n# expo-task-manager resolves this loader BY NAME to start the JS engine when the OS\n# delivers a background location update to a dead process. R8 sees no reference and\n# strips it, and nothing fails loudly: recording works in the foreground and stops\n# silently once Android kills the process, which on a multi-day walk is the feature.\n# Verified on device: without this the release build logs ClassNotFoundException for\n# RNHeadlessAppLoader; the unminified build logs it zero times.\n-keep class expo.modules.adapters.react.apploader.** { *; }\n-keep class expo.modules.core.interfaces.** { *; }\n-keep class expo.modules.taskManager.** { *; }\n-keep class expo.modules.location.** { *; }\n-keep class expo.modules.** { *; }\n-keep class * implements expo.modules.core.interfaces.Package { *; }\n\n# ── Skia (the share card) ───────────────────────────────────────────────────\n# Skia ships no consumer proguard rules. The offscreen render path survived R8\n# without this in testing, but the documented failure is a NoSuchMethodError on\n# PlatformContext at export time, and a keep is cheaper than that bug reaching a user.\n-keep class com.shopify.reactnative.skia.** { *; }\n\n# ── Mapbox ──────────────────────────────────────────────────────────────────\n# @rnmapbox/maps ships a proguard file that is entirely comments and is not wired up\n# as consumerProguardFiles, so Mapbox gets no keeps from the library at all.\n-keep class com.mapbox.** { *; }\n-keep class com.rnmapbox.rnmbx.** { *; }\n-dontwarn com.mapbox.**\n\n# ── Reanimated / worklets ───────────────────────────────────────────────────\n-keep class com.swmansion.reanimated.** { *; }\n-keep class com.swmansion.worklets.** { *; }\n-keep class com.facebook.react.turbomodule.** { *; }\n\n# ── Readable crash reports ──────────────────────────────────────────────────\n# There is no symbol-upload pipeline here, so without these every stack trace from a\n# user is permanently unreadable. Keep android/app/build/outputs/mapping/release/\n# mapping.txt for each release you hand out.\n-keepattributes SourceFile,LineNumberTable\n-renamesourcefileattribute SourceFile"
+          }
         }
       ]
     ],

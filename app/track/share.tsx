@@ -1,0 +1,382 @@
+/**
+ * The share composer — where a recorded track becomes an image somebody posts.
+ *
+ * The preview is not a mock-up of the card. It IS the card: the screen renders the real
+ * 1080x1920 PNG and displays that file. A separately laid-out preview would be a second
+ * implementation of the design, and the two would drift in exactly the way that is invisible
+ * until somebody has already posted the wrong one.
+ *
+ * The trim control is here rather than buried in settings for a reason worth stating. A route
+ * published to the feed can have its privacy changed afterwards; an image cannot. Once the PNG
+ * is in a Story or forwarded through LINE it is beyond recall, and no later change to a setting
+ * touches it. So the trim is on screen, at its safe default, at the moment of sharing.
+ */
+import * as ImagePicker from 'expo-image-picker';
+import * as MediaLibrary from 'expo-media-library';
+import * as Sharing from 'expo-sharing';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Icon } from '@/components/Icon';
+import { formatDistance, formatDuration, formatSessionDate } from '@/components/record/RecordStats';
+import { useToast } from '@/components/ui/Toast';
+import { useStrings } from '@/i18n';
+import { renderShareCard } from '@/lib/share/card';
+import { getPointsSince, getSessionProfile, getSessionStats, type TrackSession } from '@/lib/tracking/db';
+import { boundsOfCoords } from '@/lib/tracking/project';
+import { DEFAULT_TRIM_M, prepareRoute, type Coord } from '@/lib/tracking/simplify';
+import { makeStyles, useColors } from '@/state/ThemeContext';
+import { radius, tint } from '@/theme/tokens';
+import { type } from '@/theme/typography';
+
+/** The same choices the publish flow offers, so the two never disagree about a walk. */
+const TRIM_CHOICES = [0, 100, 200, 500];
+
+type Background = 'photo' | 'elevation';
+
+export default function ShareCardScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
+  const s = useStrings();
+  const c = useColors();
+  const styles = useStyles();
+  const toast = useToast();
+
+  const [session, setSession] = useState<TrackSession | null>(null);
+  const [rawCoords, setRawCoords] = useState<Coord[]>([]);
+  const [profile, setProfile] = useState<number[] | null>(null);
+  const [trimM, setTrimM] = useState(DEFAULT_TRIM_M);
+  const [background, setBackground] = useState<Background>('elevation');
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+
+  const [cardUri, setCardUri] = useState<string | null>(null);
+  const [rendering, setRendering] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!id) return;
+    let alive = true;
+
+    void (async () => {
+      const [stats, points, prof] = await Promise.all([
+        getSessionStats(id).catch(() => null),
+        getPointsSince(id, -1).catch(() => []),
+        getSessionProfile(id).catch(() => null),
+      ]);
+      if (!alive) return;
+      setSession(stats);
+      // Flagged fixes are dropped, matching `RouteSketch` and the publish flow: a line
+      // somebody looks at should not bend through a fix the recorder distrusted.
+      setRawCoords(points.filter((pt) => pt.valid === 1).map((pt) => [pt.lng, pt.lat] as Coord));
+      if (prof && prof.samples.length > 1) setProfile(prof.samples);
+    })();
+
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+
+  /** Exactly what will be drawn — the same `prepareRoute` the feed publishes through. */
+  const route = useMemo(
+    () => (rawCoords.length > 1 ? prepareRoute(rawCoords, trimM) : null),
+    [rawCoords, trimM],
+  );
+
+  const elapsedMs =
+    session?.ended_at != null ? Math.max(0, session.ended_at - session.started_at) : 0;
+
+  const stats = useMemo(
+    () => [
+      { value: formatDistance(session?.distance_m ?? 0), label: s.record.distance },
+      { value: `${Math.round(session?.ascent_m ?? 0)} m`, label: s.record.ascent },
+      { value: formatDuration(elapsedMs), label: s.record.elapsed },
+    ],
+    [session, elapsedMs, s.record.distance, s.record.ascent, s.record.elapsed],
+  );
+
+  const title = session?.name || (session ? formatSessionDate(session.started_at) : '');
+  const subtitle = session ? formatSessionDate(session.started_at) : '';
+
+  // Re-rendered whenever anything that appears on the card changes. The render is the preview,
+  // so there is nothing else to keep in step.
+  useEffect(() => {
+    if (!session) return;
+    let alive = true;
+    setRendering(true);
+
+    void (async () => {
+      const coords = route?.coords ?? [];
+      const bounds = boundsOfCoords(coords);
+      try {
+        const uri = await renderShareCard({
+          coords,
+          bounds: bounds ?? [0, 0, 0, 0],
+          title,
+          subtitle,
+          stats,
+          photoUri: background === 'photo' ? photoUri : null,
+          profile: background === 'elevation' ? profile : null,
+        });
+        if (alive) setCardUri(uri);
+      } catch {
+        if (alive) toast(s.shareCard.renderFailed);
+      } finally {
+        if (alive) setRendering(false);
+      }
+    })();
+
+    return () => {
+      alive = false;
+    };
+    // `stats` and `route` are memoised, so this runs on real changes rather than every render.
+  }, [session, route, stats, title, subtitle, background, photoUri, profile, toast, s.shareCard.renderFailed]);
+
+  const onPickPhoto = useCallback(async () => {
+    // The out-of-process picker, not full library access: it returns one image without the app
+    // ever holding permission to read the rest, which is both the privacy answer and what
+    // Apple's data-minimisation guideline asks for.
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 1,
+      exif: false,
+    });
+    if (res.canceled || !res.assets[0]) return;
+    setPhotoUri(res.assets[0].uri);
+    setBackground('photo');
+  }, []);
+
+  const onShare = useCallback(async () => {
+    if (!cardUri) return;
+    setBusy(true);
+    try {
+      // Our render, never the picked photo. Re-encoding is what dropped the original's GPS
+      // EXIF, so this file is the only copy that is safe to hand to another app.
+      await Sharing.shareAsync(cardUri, {
+        mimeType: 'image/png',
+        dialogTitle: s.shareCard.share,
+      });
+    } catch {
+      toast(s.shareCard.shareFailed);
+    } finally {
+      setBusy(false);
+    }
+  }, [cardUri, toast, s.shareCard.share, s.shareCard.shareFailed]);
+
+  const onSave = useCallback(async () => {
+    if (!cardUri) return;
+    setBusy(true);
+    try {
+      const perm = await MediaLibrary.requestPermissionsAsync();
+      if (!perm.granted) {
+        toast(s.shareCard.noPhotoAccess);
+        return;
+      }
+      await MediaLibrary.saveToLibraryAsync(cardUri);
+      toast(s.shareCard.saved);
+    } catch {
+      toast(s.shareCard.saveFailed);
+    } finally {
+      setBusy(false);
+    }
+  }, [cardUri, toast, s.shareCard.noPhotoAccess, s.shareCard.saved, s.shareCard.saveFailed]);
+
+  const hasRoute = (route?.coords.length ?? 0) > 1;
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 32 },
+        ]}>
+        <View style={styles.bar}>
+          <Pressable
+            onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel={s.common.back}
+            hitSlop={12}>
+            <Icon name="back" size={22} color={c.tprim} />
+          </Pressable>
+          <View style={styles.pill}>
+            <Text style={styles.pillText}>{s.shareCard.heading}</Text>
+          </View>
+        </View>
+
+        <View style={styles.preview}>
+          {cardUri ? (
+            <Image source={{ uri: cardUri }} style={styles.previewImage} resizeMode="contain" />
+          ) : null}
+          {rendering ? (
+            <View style={styles.previewBusy}>
+              <ActivityIndicator color={c.acc} />
+            </View>
+          ) : null}
+        </View>
+
+        {!hasRoute ? <Text style={styles.warn}>{s.shareCard.noRoute}</Text> : null}
+
+        <Text style={styles.label}>{s.shareCard.background}</Text>
+        <View style={styles.segmented} accessibilityRole="radiogroup">
+          {(['photo', 'elevation'] as Background[]).map((b) => {
+            const active = background === b;
+            return (
+              <Pressable
+                key={b}
+                onPress={() => (b === 'photo' && !photoUri ? void onPickPhoto() : setBackground(b))}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
+                style={[styles.segment, active && styles.segmentOn]}>
+                <Text style={[styles.segmentText, active && styles.segmentTextOn]}>
+                  {b === 'photo' ? s.shareCard.photo : s.shareCard.elevation}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {background === 'photo' ? (
+          <Pressable onPress={() => void onPickPhoto()} accessibilityRole="button" style={styles.secondary}>
+            <Icon name="camera" size={17} color={c.tprim} />
+            <Text style={styles.secondaryText}>{s.shareCard.choosePhoto}</Text>
+          </Pressable>
+        ) : null}
+
+        {hasRoute ? (
+          <>
+            <Text style={styles.label}>{s.report.trimLabel}</Text>
+            <Text style={styles.hint}>{s.report.trimHint}</Text>
+            <View style={styles.trimRow} accessibilityRole="radiogroup">
+              {TRIM_CHOICES.map((m) => {
+                const active = trimM === m;
+                return (
+                  <Pressable
+                    key={m}
+                    onPress={() => setTrimM(m)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: active }}
+                    style={[styles.trim, active && styles.trimOn]}>
+                    <Text style={[styles.trimText, active && styles.trimTextOn]}>
+                      {m === 0 ? s.report.trimOff : `${m}m`}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text style={styles.warn}>{s.shareCard.permanent}</Text>
+          </>
+        ) : null}
+
+        <Pressable
+          onPress={() => void onShare()}
+          disabled={!cardUri || busy}
+          accessibilityRole="button"
+          style={[styles.primary, (!cardUri || busy) && styles.disabled]}>
+          <Icon name="share" size={17} color={c.accInk} />
+          <Text style={styles.primaryText}>{s.shareCard.share}</Text>
+        </Pressable>
+
+        <Pressable
+          onPress={() => void onSave()}
+          disabled={!cardUri || busy}
+          accessibilityRole="button"
+          style={[styles.secondary, (!cardUri || busy) && styles.disabled]}>
+          <Icon name="download" size={17} color={c.tprim} />
+          <Text style={styles.secondaryText}>{s.shareCard.save}</Text>
+        </Pressable>
+      </ScrollView>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  screen: { flex: 1, backgroundColor: c.bg },
+  content: { paddingHorizontal: 16, gap: 12 },
+
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
+  pill: {
+    height: 24,
+    paddingHorizontal: 10,
+    borderRadius: radius.round,
+    backgroundColor: tint(c.tmut, 0.14),
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pillText: { ...type.captionMedium, color: c.tsec },
+
+  // 9:16, so the preview is the exported file's own shape rather than a crop of it.
+  preview: {
+    aspectRatio: 9 / 16,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    backgroundColor: c.card,
+    borderWidth: 1,
+    borderColor: c.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewImage: { width: '100%', height: '100%' },
+  previewBusy: { position: 'absolute' },
+
+  label: { ...type.labelSemibold, color: c.tprim, marginTop: 4 },
+  hint: { ...type.caption, color: c.tmut },
+  warn: { ...type.caption, color: c.warning },
+
+  segmented: { flexDirection: 'row', gap: 8 },
+  segment: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: c.card,
+    borderWidth: 1,
+    borderColor: c.line,
+  },
+  segmentOn: { backgroundColor: tint(c.acc), borderColor: c.acc },
+  segmentText: { ...type.label, color: c.tsec },
+  segmentTextOn: { color: c.acc },
+
+  trimRow: { flexDirection: 'row', gap: 8 },
+  trim: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: c.card,
+    borderWidth: 1,
+    borderColor: c.line,
+  },
+  trimOn: { backgroundColor: tint(c.acc), borderColor: c.acc },
+  trimText: { ...type.label, color: c.tsec },
+  trimTextOn: { color: c.acc },
+
+  primary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 48,
+    borderRadius: radius.md,
+    backgroundColor: c.acc,
+    marginTop: 8,
+  },
+  primaryText: { ...type.bodySemibold, color: c.accInk },
+
+  secondary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 44,
+    borderRadius: radius.pill,
+    backgroundColor: c.card,
+    borderWidth: 1,
+    borderColor: c.line,
+  },
+  secondaryText: { ...type.labelSemibold, color: c.tprim },
+
+  disabled: { opacity: 0.5 },
+}));

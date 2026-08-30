@@ -18,7 +18,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
 import { daysBetween } from '@/components/trip/DatePickerSheet';
-import { useToast } from '@/components/ui/Toast';
 import { useStrings } from '@/i18n';
 import { badgeProgress } from '@/lib/badges';
 import { makeStyles, useColors } from '@/state/ThemeContext';
@@ -32,7 +31,6 @@ export default function TripCompleteScreen() {
   const s = useStrings();
   const c = useColors();
   const styles = useStyles();
-  const toast = useToast();
   const { trips } = useTrip();
 
   const trip = trips.find((t) => t.id === id);
@@ -109,7 +107,7 @@ export default function TripCompleteScreen() {
           <Text style={styles.shareHead}>{s.complete.shareHead}</Text>
           <Text style={styles.shareBody}>{s.complete.shareBody}</Text>
           <Pressable
-            onPress={() => toast(s.active.sosToast)}
+            onPress={() => router.push({ pathname: '/trip/report', params: { id } })}
             accessibilityRole="button"
             style={styles.shareCta}>
             <Icon name="clipboard" size={17} color={c.accInk} />

@@ -5,36 +5,6 @@
 
 export type Difficulty = 'Easy' | 'Moderate' | 'Hard';
 
-export interface Post {
-  name: string;
-  initials: string;
-  meta: string;
-  title: string;
-  loc: string;
-  dist: string;
-  date: string;
-  difficulty: Difficulty;
-  grad: [string, string];
-  avatar: string;
-  /** rendered as "found useful" — the feed rewards beta, not vanity */
-  likes: string;
-  comments: string;
-  /** the trip closed out with a check-in rather than going overdue */
-  safe?: boolean;
-  /** time spent on trail, pre-formatted */
-  onTrail?: string;
-  /** total ascent in metres */
-  gainM?: number;
-  /** how many times they checked in during the trip */
-  checkIns?: number;
-  /**
-   * Conditions worth passing on — water, hazards, closures. This is what Taiwanese
-   * hiking groups actually trade in, and it is the reason to open the feed.
-   */
-  headsUp?: string;
-  peakM?: number;
-}
-
 /** 登山 day hike · 縱走 multi-day traverse · 溯溪 river tracing */
 export type TrailKind = 'hike' | 'traverse' | 'river';
 
@@ -95,19 +65,6 @@ export interface LearnTopic {
   s: string;
   icon: 'cloud' | 'waves' | 'compass' | 'firstAid' | 'leaf';
 }
-
-export const POSTS: Post[] = [
-  { name: 'Chen Wei', initials: 'CW', meta: '2h ago · Yangmingshan', title: 'Qixing Main Peak sunrise push', loc: 'Yangmingshan NP, New Taipei', dist: '8.4 km', date: 'Jun 28', difficulty: 'Moderate', likes: '128', comments: '24', grad: ['#24413A', '#0E1A16'], avatar: '#3FA35A',
-    safe: true, onTrail: '6h', gainM: 720, checkIns: 3, peakM: 1120, headsUp: 'Summit wind was brutal after 09:00 — bring a shell even in June.' },
-  { name: 'Mei-Ling', initials: 'ML', meta: '5h ago · Pingxi', title: 'Golden Grass season at Caoling', loc: 'Caoling Trail, New Taipei', dist: '6.1 km', date: 'Jun 24', difficulty: 'Easy', likes: '96', comments: '12', grad: ['#4A3B1E', '#171208'], avatar: '#E0A64B',
-    safe: true, onTrail: '3h 20m', gainM: 340, checkIns: 2, peakM: 616 },
-  { name: 'Aboud R.', initials: 'AR', meta: '1d ago · Ruifang', title: 'Sandiaoling waterfall river-trace 溯溪', loc: 'Sandiaoling, Ruifang', dist: '4.7 km', date: 'Jun 19', difficulty: 'Hard', likes: '204', comments: '41', grad: ['#20323F', '#0A1116'], avatar: '#2FA0C4',
-    safe: true, onTrail: '5h 40m', gainM: 410, checkIns: 4, headsUp: 'Third waterfall pool is deeper than last season — rope up, do not free-climb the left wall.' },
-  { name: 'Yuki T.', initials: 'YT', meta: '2d ago · Nantou', title: 'Hehuan North Peak stargazing camp', loc: 'Hehuanshan, Nantou', dist: '5.2 km', date: 'Jun 15', difficulty: 'Moderate', likes: '312', comments: '58', grad: ['#2A2340', '#0D0B16'], avatar: '#8B6FE0',
-    safe: true, onTrail: '2 days', gainM: 560, checkIns: 5, peakM: 3422 },
-  { name: 'Dawa', initials: 'DA', meta: '3d ago · Jinguashi', title: 'Teapot Mountain ridge loop', loc: 'Jinguashi, New Taipei', dist: '3.3 km', date: 'Jun 11', difficulty: 'Easy', likes: '77', comments: '9', grad: ['#243C2C', '#0C1510'], avatar: '#4FB477',
-    safe: true, onTrail: '2h 10m', gainM: 280, checkIns: 2, peakM: 580 },
-];
 
 // Elevation/permit values below are plausible placeholders for the prototype, not
 // surveyed data. Replace them with the real figures when a backend lands.

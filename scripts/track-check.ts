@@ -18,6 +18,16 @@ import { DatabaseSync } from 'node:sqlite';
 import { ASCENT_HYST_M, MIN_MOVE_M, WARMUP_MS } from '../lib/tracking/constants';
 import type { RawFix } from '../lib/tracking/filter';
 import { foldBatch, type FoldState } from '../lib/tracking/fold';
+import {
+  DEFAULT_TRIM_M,
+  MAX_ROUTE_POINTS,
+  prepareRoute,
+  simplify,
+  simplifyToBudget,
+  trimEnds,
+  type Coord,
+} from '../lib/tracking/simplify';
+import { boundsOfCoords, projectTrack } from '../lib/tracking/project';
 import { smoothTrack } from '../lib/tracking/smooth';
 import { ADDED_COLUMNS, CREATE_SQL, EXTENT_SQL } from '../lib/tracking/schema';
 import { haversineM } from '../lib/tracking/stats';
@@ -486,6 +496,269 @@ console.log('\nInsert cost — same schema and statement as db.ts, via node:sqli
     `first 5k ${first.toFixed(2)} ms/1k → last 5k ${last.toFixed(2)} ms/1k over ${rows.c} rows`,
   );
   db.close();
+}
+
+// ── Route preparation — the real functions, not a copy ─────────────────────────
+//
+// These run on every published route and decide two things nobody can check by eye: what
+// a follower will actually be walking, and how much of the author's start point was
+// removed before it left the phone.
+console.log('\nRoute preparation — the shipped simplify/trim, on known geometry');
+{
+  /** Metres east of a fixed origin, as a lng/lat pair. Flat enough at this scale. */
+  const M_PER_DEG_LAT_LOCAL = 111_320;
+  const at = (eastM: number, northM: number): Coord => [
+    LNG0 + eastM / (M_PER_DEG_LAT_LOCAL * Math.cos((LAT0 * Math.PI) / 180)),
+    LAT0 + northM / M_PER_DEG_LAT_LOCAL,
+  ];
+
+  // A dead-straight 1 km line sampled every 10 m. Every interior point sits ON the line
+  // between the two ends, so a correct implementation keeps exactly the two endpoints.
+  const straight: Coord[] = [];
+  for (let m = 0; m <= 1000; m += 10) straight.push(at(m, 0));
+  const straightOut = simplify(straight);
+  check(
+    'a straight line collapses to its two endpoints',
+    straightOut.length === 2,
+    `${straight.length} points in, ${straightOut.length} out`,
+  );
+
+  // An L-shape: 500 m east, then 500 m north. The corner is 250 m from the chord joining
+  // the ends, so no tolerance this code would ever use may discard it. Decimation could.
+  const corner: Coord[] = [];
+  for (let m = 0; m <= 500; m += 10) corner.push(at(m, 0));
+  for (let m = 10; m <= 500; m += 10) corner.push(at(500, m));
+  const cornerOut = simplify(corner);
+  const keptCorner = cornerOut.some((c) => {
+    const [lng, lat] = at(500, 0);
+    return Math.abs(c[0] - lng) < 1e-9 && Math.abs(c[1] - lat) < 1e-9;
+  });
+  check(
+    'a corner survives simplification',
+    keptCorner && cornerOut.length === 3,
+    `${corner.length} points in, ${cornerOut.length} out, corner kept: ${keptCorner}`,
+  );
+
+  // Endpoints are what a follower starts and finishes on. They must survive every pass.
+  check(
+    'endpoints are never dropped',
+    cornerOut[0][0] === corner[0][0] &&
+      cornerOut[cornerOut.length - 1][0] === corner[corner.length - 1][0],
+    'first and last coordinates preserved',
+  );
+
+  // A dense wiggle that no single tolerance would cut to size in one pass — the budget
+  // loop has to raise the tolerance until it fits.
+  const wiggly: Coord[] = [];
+  for (let i = 0; i < 6000; i += 1) wiggly.push(at(i * 2, Math.sin(i / 3) * 40));
+  const budgeted = simplifyToBudget(wiggly, MAX_ROUTE_POINTS);
+  check(
+    'simplifyToBudget respects the point ceiling',
+    budgeted.length <= MAX_ROUTE_POINTS && budgeted.length > 2,
+    `${wiggly.length} points in, ${budgeted.length} out (ceiling ${MAX_ROUTE_POINTS})`,
+  );
+
+  // ── trimming: the privacy half ──────────────────────────────────────────────
+  // 2 km straight, 200 m off each end. What is left must start at least 200 m along.
+  const walk: Coord[] = [];
+  for (let m = 0; m <= 2000; m += 10) walk.push(at(m, 0));
+  const trimmed = trimEnds(walk, DEFAULT_TRIM_M);
+  const startOffset = haversineM(walk[0][1], walk[0][0], trimmed[0][1], trimmed[0][0]);
+  const endOffset = haversineM(
+    walk[walk.length - 1][1],
+    walk[walk.length - 1][0],
+    trimmed[trimmed.length - 1][1],
+    trimmed[trimmed.length - 1][0],
+  );
+  check(
+    'trimming removes at least the requested distance from the start',
+    startOffset >= DEFAULT_TRIM_M - 0.5,
+    `first kept point is ${startOffset.toFixed(0)} m along (asked for ${DEFAULT_TRIM_M})`,
+  );
+  check(
+    'trimming removes at least the requested distance from the end',
+    endOffset >= DEFAULT_TRIM_M - 0.5,
+    `last kept point is ${endOffset.toFixed(0)} m from the finish`,
+  );
+
+  // A walk shorter than the trim from both ends has nothing publishable left. Returning
+  // the whole thing here would publish exactly the doorstep the trim exists to hide.
+  const stroll: Coord[] = [];
+  for (let m = 0; m <= 300; m += 10) stroll.push(at(m, 0));
+  check(
+    'a walk shorter than the trim yields nothing rather than everything',
+    trimEnds(stroll, DEFAULT_TRIM_M).length === 0,
+    `300 m walk, ${DEFAULT_TRIM_M} m trim per end -> ${trimEnds(stroll, DEFAULT_TRIM_M).length} points`,
+  );
+
+  // Order matters: trim the raw fixes, then simplify. Simplifying first would move the
+  // points the 200 m is measured along.
+  const prepared = prepareRoute(walk, DEFAULT_TRIM_M);
+  const preparedOffset = haversineM(
+    walk[0][1],
+    walk[0][0],
+    prepared.coords[0][1],
+    prepared.coords[0][0],
+  );
+  check(
+    'prepareRoute trims before it simplifies',
+    preparedOffset >= DEFAULT_TRIM_M - 0.5 && prepared.trimmedM === DEFAULT_TRIM_M,
+    `start ${preparedOffset.toFixed(0)} m in, ${prepared.pointCount} points, ~${prepared.distanceM.toFixed(0)} m`,
+  );
+
+  check(
+    'trimming off leaves the track alone',
+    trimEnds(walk, 0).length === walk.length,
+    'trim of 0 returns every point',
+  );
+}
+
+console.log('\nProjection — fitting a track into a rectangle without a map');
+{
+  // A wrong projection does not throw. It draws a line, and the line looks like a route. So
+  // every check below uses geometry whose correct answer is known in advance, rather than
+  // asserting that the output merely exists.
+
+  /** No padding, so the expected coordinates are arithmetic rather than approximate. */
+  const SQUARE = { width: 100, height: 100, padTop: 0, padRight: 0, padBottom: 0, padLeft: 0 };
+
+  // At the equator Mercator's latitude stretch is negligible, so a square of degrees really is
+  // a square. That is what gives this case an answer you can do in your head.
+  const square: Coord[] = [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+  ];
+  const squareBounds = boundsOfCoords(square)!;
+  const pts = projectTrack(square, squareBounds, SQUARE);
+
+  check(
+    'corners land on the corners',
+    Math.abs(pts[0].x) < 0.6 &&
+      Math.abs(pts[1].x - 100) < 0.6 &&
+      Math.abs(pts[2].y) < 0.6 &&
+      Math.abs(pts[0].y - 100) < 0.6,
+    `SW ${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)} to NE ${pts[2].x.toFixed(1)},${pts[2].y.toFixed(1)}`,
+  );
+
+  check(
+    'north is up',
+    pts[3].y < pts[0].y,
+    `lat 1 draws at y=${pts[3].y.toFixed(1)}, lat 0 at y=${pts[0].y.toFixed(1)}`,
+  );
+
+  // THE regression this module exists to prevent. An earlier RouteSketch took y from Mercator
+  // and x from raw degrees, which differ by 180/PI, so every route came out flattened into a
+  // horizontal streak. A wide track in a square box must stay wide.
+  const wide: Coord[] = [
+    [120.9, 23.47],
+    [121.1, 23.47],
+    [121.1, 23.52],
+    [120.9, 23.52],
+  ];
+  const wp = projectTrack(wide, boundsOfCoords(wide)!, SQUARE);
+  const drawnW = Math.max(...wp.map((q) => q.x)) - Math.min(...wp.map((q) => q.x));
+  const drawnH = Math.max(...wp.map((q) => q.y)) - Math.min(...wp.map((q) => q.y));
+  const aspect = drawnW / drawnH;
+  check(
+    'a wide track is not stretched to fill a square box',
+    aspect > 3.4 && aspect < 4.0,
+    `drawn ${aspect.toFixed(2)}:1 — 0.2 deg by 0.05 deg, less than 4:1 because latitude is the stretched axis`,
+  );
+
+  check(
+    'the wide track fills the axis it is widest on',
+    Math.abs(drawnW - 100) < 0.6,
+    `width ${drawnW.toFixed(1)} of 100`,
+  );
+
+  // Mercator stretches latitude by 1/cos(lat). At 23.47 deg that is about 1.09, so a box of
+  // equal degrees is NOT square on screen. This is what separates a real projection from a
+  // linear scale that happens to look plausible in Taiwan.
+  const degSquare: Coord[] = [
+    [120.9, 23.42],
+    [121.0, 23.42],
+    [121.0, 23.52],
+    [120.9, 23.52],
+  ];
+  const dp = projectTrack(degSquare, boundsOfCoords(degSquare)!, SQUARE);
+  const dw = Math.max(...dp.map((q) => q.x)) - Math.min(...dp.map((q) => q.x));
+  const dh = Math.max(...dp.map((q) => q.y)) - Math.min(...dp.map((q) => q.y));
+  const stretch = dh / dw;
+  const predicted = 1 / Math.cos((23.47 * Math.PI) / 180);
+  check(
+    'latitude is Mercator-stretched, not scaled linearly',
+    Math.abs(stretch - predicted) < 0.02,
+    `0.1 deg square draws ${stretch.toFixed(3)}:1, Mercator predicts ${predicted.toFixed(3)}:1`,
+  );
+
+  // Padding is where the share card puts its stats and the preview card puts its buttons. The
+  // drawing has to move away from that chrome, not merely shrink inside the whole rectangle.
+  const padded = projectTrack(square, squareBounds, {
+    width: 100,
+    height: 100,
+    padTop: 20,
+    padRight: 10,
+    padBottom: 0,
+    padLeft: 10,
+  });
+  const minX = Math.min(...padded.map((q) => q.x));
+  const maxX = Math.max(...padded.map((q) => q.x));
+  const minY = Math.min(...padded.map((q) => q.y));
+  const maxY = Math.max(...padded.map((q) => q.y));
+  check(
+    'padding is honoured on every edge',
+    minX >= 9.4 && maxX <= 90.6 && minY >= 19.4 && maxY <= 100.6,
+    `x ${minX.toFixed(1)}..${maxX.toFixed(1)} inside 10..90, y ${minY.toFixed(1)}..${maxY.toFixed(1)} inside 20..100`,
+  );
+
+  check(
+    'the drawing is centred in the padded box, not the whole rectangle',
+    Math.abs((minY + maxY) / 2 - 60) < 0.6,
+    `centre y ${((minY + maxY) / 2).toFixed(1)}, padded box spans 20..100`,
+  );
+
+  // A stationary recording: every fix rounds to one coordinate. A zero span would divide to
+  // NaN and draw nothing, which on screen is indistinguishable from a crash.
+  const still: Coord[] = [
+    [121.0, 23.5],
+    [121.0, 23.5],
+    [121.0, 23.5],
+  ];
+  const sp = projectTrack(still, boundsOfCoords(still)!, SQUARE);
+  check(
+    'a track that never moved projects to a finite point',
+    sp.every((q) => Number.isFinite(q.x) && Number.isFinite(q.y)),
+    `all three fixes at ${sp[0].x.toFixed(1)},${sp[0].y.toFixed(1)}`,
+  );
+
+  // Padding wider than the box would give a negative width, which silently mirrors the
+  // drawing rather than failing.
+  const crushed = projectTrack(square, squareBounds, {
+    width: 20,
+    height: 20,
+    padTop: 30,
+    padRight: 30,
+    padBottom: 30,
+    padLeft: 30,
+  });
+  check(
+    'padding wider than the box does not invert the drawing',
+    crushed[1].x >= crushed[0].x && crushed.every((q) => Number.isFinite(q.x)),
+    `east ${crushed[1].x.toFixed(1)} is not left of west ${crushed[0].x.toFixed(1)}`,
+  );
+
+  check(
+    'boundsOfCoords encloses every point',
+    (() => {
+      const b = boundsOfCoords(wide)!;
+      return wide.every(([lng, lat]) => lng >= b[0] && lng <= b[2] && lat >= b[1] && lat <= b[3]);
+    })(),
+    'west/south/east/north contain the whole track',
+  );
+
+  check('boundsOfCoords of nothing is null', boundsOfCoords([]) === null, 'empty input returns null');
 }
 
 console.log(`\n=== ${failures === 0 ? 'ALL CHECKS PASSED' : `${failures} CHECK(S) FAILED`} ===\n`);

@@ -39,6 +39,114 @@ export type Database = {
         }
         Relationships: []
       }
+      report_routes: {
+        Row: {
+          ascent_m: number | null
+          coords: Json
+          created_at: string
+          distance_m: number | null
+          point_count: number
+          report_id: string
+          trimmed_m: number
+        }
+        Insert: {
+          ascent_m?: number | null
+          coords: Json
+          created_at?: string
+          distance_m?: number | null
+          point_count: number
+          report_id: string
+          trimmed_m?: number
+        }
+        Update: {
+          ascent_m?: number | null
+          coords?: Json
+          created_at?: string
+          distance_m?: number | null
+          point_count?: number
+          report_id?: string
+          trimmed_m?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'report_routes_report_id_fkey'
+            columns: ['report_id']
+            isOneToOne: true
+            referencedRelation: 'trip_reports'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      report_useful: {
+        Row: {
+          created_at: string
+          report_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          report_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          report_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'report_useful_report_id_fkey'
+            columns: ['report_id']
+            isOneToOne: false
+            referencedRelation: 'trip_reports'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      saved_routes: {
+        Row: {
+          ascent_m: number | null
+          coords: Json
+          created_at: string
+          distance_m: number | null
+          id: string
+          name: string
+          point_count: number
+          source_report_id: string | null
+          user_id: string
+        }
+        Insert: {
+          ascent_m?: number | null
+          coords: Json
+          created_at?: string
+          distance_m?: number | null
+          id?: string
+          name: string
+          point_count: number
+          source_report_id?: string | null
+          user_id: string
+        }
+        Update: {
+          ascent_m?: number | null
+          coords?: Json
+          created_at?: string
+          distance_m?: number | null
+          id?: string
+          name?: string
+          point_count?: number
+          source_report_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'saved_routes_source_report_id_fkey'
+            columns: ['source_report_id']
+            isOneToOne: false
+            referencedRelation: 'trip_reports'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       saved_trails: {
         Row: {
           created_at: string
@@ -97,6 +205,80 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: 'trip_checkins_trip_id_fkey'
+            columns: ['trip_id']
+            isOneToOne: false
+            referencedRelation: 'trips'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      trip_reports: {
+        Row: {
+          ascent_m: number | null
+          body: string | null
+          check_ins: number
+          created_at: string
+          distance_m: number | null
+          has_route: boolean
+          heads_up: string | null
+          id: string
+          local_session_id: string | null
+          moving_ms: number | null
+          out_ms: number | null
+          place: string | null
+          safe: boolean
+          title: string
+          trail: Json | null
+          trail_id: string | null
+          trip_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          ascent_m?: number | null
+          body?: string | null
+          check_ins?: number
+          created_at?: string
+          distance_m?: number | null
+          has_route?: boolean
+          heads_up?: string | null
+          id?: string
+          local_session_id?: string | null
+          moving_ms?: number | null
+          out_ms?: number | null
+          place?: string | null
+          safe?: boolean
+          title: string
+          trail?: Json | null
+          trail_id?: string | null
+          trip_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          ascent_m?: number | null
+          body?: string | null
+          check_ins?: number
+          created_at?: string
+          distance_m?: number | null
+          has_route?: boolean
+          heads_up?: string | null
+          id?: string
+          local_session_id?: string | null
+          moving_ms?: number | null
+          out_ms?: number | null
+          place?: string | null
+          safe?: boolean
+          title?: string
+          trail?: Json | null
+          trail_id?: string | null
+          trip_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'trip_reports_trip_id_fkey'
             columns: ['trip_id']
             isOneToOne: false
             referencedRelation: 'trips'

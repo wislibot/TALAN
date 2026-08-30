@@ -22,6 +22,7 @@ import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 
 import type { RouteTrack } from '@/components/map';
+import { projectTrack } from '@/lib/tracking/project';
 import { useColors } from '@/state/ThemeContext';
 
 /** Fallback inset when a caller does not describe its own chrome. */
@@ -42,26 +43,6 @@ export interface SketchInsets {
   right: number;
   bottom: number;
   left: number;
-}
-
-/**
- * Web Mercator, so north–south is not stretched relative to east–west.
- *
- * Both axes have to come out of the *same* projection, which is the part an
- * earlier version got wrong: it took y from here but used raw degrees for x.
- * Those differ by 180/π ≈ 57, so the single shared scale below was matching a
- * radian-based height against a degree-based width and flattening every route
- * into a horizontal line. It looked plausible for a ridge walk and absurd for a
- * loop, and it was caught only by drawing a trail whose real shape was known.
- */
-function mercatorX(lng: number): number {
-  return (lng * Math.PI) / 180;
-}
-
-function mercatorY(lat: number): number {
-  const clamped = Math.max(-85.0511, Math.min(85.0511, lat));
-  const r = (clamped * Math.PI) / 180;
-  return Math.log(Math.tan(r) + 1 / Math.cos(r));
 }
 
 /** Every `[lng, lat]` in a Line or MultiLine geometry, in order. */
@@ -96,36 +77,19 @@ export function RouteSketch({
     const coords = coordsOf(track.geojson.geometry);
     if (coords.length < 2) return null;
 
-    const [west, south, east, north] = track.bounds;
-    const xLeft = mercatorX(west);
-    const yTop = mercatorY(north);
-
-    // Guard against a degenerate box — a trail whose points all round to one
-    // coordinate would otherwise divide by zero and render nothing.
-    const spanX = Math.max(mercatorX(east) - xLeft, 1e-12);
-    const spanY = Math.max(yTop - mercatorY(south), 1e-12);
-
-    // The box left over once each edge's chrome is accounted for. Floored so a
-    // small card with large insets still yields something drawable.
-    const boxW = Math.max(VIEW_W - insets.left - insets.right, 1);
-    const boxH = Math.max(VIEW_H - insets.top - insets.bottom, 1);
-
-    // One scale for both axes, so the route keeps its real shape rather than
-    // being stretched to fill the card. A distorted route is a misleading one.
-    const scale = Math.min(boxW / spanX, boxH / spanY);
-    // Centred within the usable box, not within the whole view, so the drawing
-    // sits away from the controls rather than merely being smaller.
-    const offsetX = insets.left + (boxW - spanX * scale) / 2;
-    const offsetY = insets.top + (boxH - spanY * scale) / 2;
-
-    const points = coords.map(([lng, lat]) => {
-      const x = offsetX + (mercatorX(lng) - xLeft) * scale;
-      const y = offsetY + (yTop - mercatorY(lat)) * scale;
-      return [x, y] as const;
+    // The projection is shared with the share card rather than written twice — see
+    // lib/tracking/project.ts for why both axes must come out of one Mercator.
+    const points = projectTrack(coords, track.bounds, {
+      width: VIEW_W,
+      height: VIEW_H,
+      padTop: insets.top,
+      padRight: insets.right,
+      padBottom: insets.bottom,
+      padLeft: insets.left,
     });
 
     return {
-      points: points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '),
+      points: points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '),
       start: points[0],
       end: points[points.length - 1],
       viewBox: `0 0 ${VIEW_W} ${VIEW_H}`,
@@ -156,8 +120,8 @@ export function RouteSketch({
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          <Circle cx={shape.start[0]} cy={shape.start[1]} r={5} fill={c.success} stroke={c.bg} strokeWidth={2} />
-          <Circle cx={shape.end[0]} cy={shape.end[1]} r={5} fill={c.danger} stroke={c.bg} strokeWidth={2} />
+          <Circle cx={shape.start.x} cy={shape.start.y} r={5} fill={c.success} stroke={c.bg} strokeWidth={2} />
+          <Circle cx={shape.end.x} cy={shape.end.y} r={5} fill={c.danger} stroke={c.bg} strokeWidth={2} />
         </Svg>
       ) : null}
     </View>

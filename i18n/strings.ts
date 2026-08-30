@@ -27,8 +27,33 @@ export const en = {
     brandWord: 'Talan',
     brandMark: '踏嵐',
     searchPlaceholder: 'Search trails, rivers, or trips',
-    tabs: ['For you', 'Following', 'Nearby'],
+    /**
+     * Two, not the three that were here.
+     *
+     * "Following" needs a follow graph that does not exist, and "Nearby" needs
+     * coordinates a report does not carry — `trail` holds a place *name*, not a
+     * position. A tab that is structurally incapable of returning anything reads as a
+     * broken app rather than a young one, so both come back when there is something for
+     * them to show.
+     */
+    tabs: ['Recent', 'Mine'],
     plan: 'Plan',
+    notifications: 'Notifications',
+    feedEmptyTitle: 'No reports yet',
+    feedEmptyBody:
+      'When somebody finishes a trip and writes up what the trail was like, it appears here.',
+    feedMineEmptyTitle: 'You have not written one yet',
+    feedMineEmptyBody:
+      'Finish a trip and Talan will offer you the chance to pass on the conditions.',
+    /**
+     * Home is the only screen in this app that genuinely needs a connection, so it is
+     * the only one that can fail this way. Saying so is kinder than a spinner, and it
+     * stops somebody concluding the app is broken when it is only this one screen.
+     */
+    feedErrorTitle: 'Could not load the feed',
+    feedErrorBody:
+      'This is the one screen that needs a connection. Your trips, tracks and maps all still work.',
+    retry: 'Try again',
   },
   post: {
     safe: 'Returned safely',
@@ -37,6 +62,18 @@ export const en = {
     checkIns: 'check-ins',
     headsUp: 'Heads-up:',
     useful: 'found useful',
+    /** Somebody who published before choosing a name. Rare, but not an error. */
+    someone: 'A Talan walker',
+    /** Badge on a report that carries a line somebody else can follow. */
+    route: 'Route',
+    distance: 'distance',
+    justNow: 'just now',
+    minutesAgo: '{n}m ago',
+    hoursAgo: '{n}h ago',
+    daysAgo: '{n}d ago',
+    /** Spoken form of the useful toggle, which is an icon and a number on screen. */
+    markUseful: 'Mark this report useful',
+    unmarkUseful: 'Remove your useful mark',
   },
   trips: {
     title: 'Trips',
@@ -142,6 +179,80 @@ export const en = {
    * and every comparable app agrees on which one gets the screen: settings go behind a
    * gear, the record goes in front of it.
    */
+  /**
+   * Writing up a trip for the people who go next.
+   *
+   * The copy leans on "the next party" throughout rather than on followers or an
+   * audience, because that is who this is actually for. A report is a favour, and the
+   * screen is skippable from every step.
+   */
+  /**
+   * One report on its own screen — the only place a shared route can be taken.
+   */
+  postDetail: {
+    missing: 'That report is no longer here',
+    save: 'Save this route',
+    savedLabel: 'Saved',
+    saved: 'Route saved',
+    saveFailed: 'Could not save that route. Try again in a moment.',
+    saveHint: '{n} points · {d}. Saved routes work offline once kept.',
+    /**
+     * Said plainly rather than implied by a line that starts nowhere in particular.
+     * Somebody deciding whether to follow this needs to know the beginning is missing
+     * before they are standing at what they think is the start.
+     */
+    trimmed: 'The first and last {n} m are hidden by the person who shared this.',
+  },
+  report: {
+    title: 'Share the conditions',
+    intro:
+      'What was it actually like? The next party reads this before they go, so the awkward details are the useful ones.',
+    titleLabel: 'Headline',
+    titlePlaceholder: 'Qixing main peak before sunrise',
+    bodyLabel: 'How it went',
+    bodyPlaceholder: 'Optional. Route finding, timings, whether it matched the map.',
+    headsUpLabel: 'Anything to warn people about?',
+    headsUpHint:
+      'Water, hazards, closures, a bridge that is out. This is shown in orange at the top of your report.',
+    headsUpPlaceholder: 'Optional',
+    placeLabel: 'Where was this?',
+    placeHint: 'Filled in from where you started. Change it to whatever people call it.',
+    placePlaceholder: 'Yangmingshan',
+    /**
+     * The route toggle and its trim.
+     *
+     * The copy names the risk rather than the feature. "Share your route" invites a yes;
+     * saying that a track starts where you set off is what lets somebody decide.
+     */
+    shareRoute: 'Share the route you walked',
+    shareRouteHint:
+      'Others can save your line and follow it. Your recording starts where you set off, so the ends are hidden by default.',
+    trimLabel: 'Hide from each end',
+    trimHint:
+      'Trimmed on this phone before anything is uploaded — the full track never leaves it.',
+    trimOff: 'None',
+    routeSummary: '{n} points · {d} shared',
+    routeTrimmedAway: 'Nothing left to share at this setting — the walk was shorter than the trim.',
+    publish: 'Publish',
+    published: 'Report published',
+    failed: 'Could not publish that. Try again in a moment.',
+    /**
+     * The one hard gate in the app, and it is enforced by the database rather than here.
+     * Reading conditions never needs an account; attaching your name to a claim does.
+     */
+    needsAccountTitle: 'Publishing needs an account',
+    needsAccountBody:
+      'Reading the feed never will — but a report carries your name, and a phone-only account has no name to carry.',
+    needsAccountCta: 'Set up an account',
+    nameLabel: 'What name should this appear under?',
+    nameHint: 'Shown on everything you publish. You can change it in Settings.',
+    namePlaceholder: 'Your name or trail name',
+    nameSaved: 'Name saved',
+    /** Settings → Account. */
+    displayName: 'Display name',
+    displayNameHint: 'The name on your trip reports.',
+    save: 'Save',
+  },
   settings: {
     title: 'Settings',
     /** Accessibility label on the gear, whose visible form is an icon. */
@@ -522,6 +633,9 @@ export const en = {
     recoverSave: "Save what's here",
     recoverDiscard: 'Discard',
 
+    /** Walking a line somebody else recorded. Chosen before starting, then fixed. */
+    followRoute: 'Follow a saved route',
+    followingRoute: 'Following {name}',
     savedToast: 'Track saved',
     discardedToast: 'Track discarded',
     /** The way out of the summary. Without it, finishing led nowhere. */
@@ -537,6 +651,8 @@ export const en = {
     nameHint: 'Where you went, or what it was for. Leave it blank to keep the date.',
     nameSaved: 'Name saved',
     elevation: 'Elevation',
+    /** Publishing to Talan's own feed, as opposed to the OS share sheet below it. */
+    publish: 'Share to the feed',
     share: 'Share this track',
     expand: 'Open the map full screen',
     detailTitle: 'Recorded track',
@@ -545,6 +661,32 @@ export const en = {
     /** Shown on a track whose points were partly unusable. */
     degradedNote:
       '{n}% of this track was recorded with a weak GPS fix. Those parts are drawn dashed and are not counted in the distance.',
+  },
+
+  /**
+   * The card people post to Instagram. It is the app's only outward-facing surface, so the
+   * copy is about what leaves the phone rather than about the controls.
+   */
+  shareCard: {
+    heading: 'Share',
+    background: 'Background',
+    photo: 'Your photo',
+    elevation: 'Elevation',
+    choosePhoto: 'Choose a photo',
+    noPhotoAccess: 'Talan needs permission to read your photos.',
+    share: 'Share',
+    save: 'Save image',
+    saved: 'Saved to your photos',
+    saveFailed: 'Could not save the image.',
+    shareFailed: 'Could not open the share sheet.',
+    rendering: 'Making your card…',
+    renderFailed: 'Could not make the card.',
+    noRoute: 'This track has no route to draw.',
+    /**
+     * Said before the share, not after. The trim on a published report can be changed later;
+     * an image in somebody else's feed cannot be, so this is the last honest moment to say so.
+     */
+    permanent: 'An image cannot be un-shared. Check the route before you send it.',
   },
 };
 
@@ -570,8 +712,16 @@ export const zh: Strings = {
     brandWord: 'Talan',
     brandMark: '踏嵐',
     searchPlaceholder: '搜尋步道、溪流或行程',
-    tabs: ['為你推薦', '追蹤中', '附近'],
+    tabs: ['最新', '我的'],
     plan: '規劃',
+    notifications: '通知',
+    feedEmptyTitle: '還沒有回報',
+    feedEmptyBody: '當有人完成行程並寫下路況，就會顯示在這裡。',
+    feedMineEmptyTitle: '你還沒有寫過',
+    feedMineEmptyBody: '完成一趟行程後，踏嵐會邀請你分享當天的路況。',
+    feedErrorTitle: '無法載入動態',
+    feedErrorBody: '這是唯一需要連線的畫面。你的行程、軌跡與地圖都仍可使用。',
+    retry: '重新載入',
   },
   post: {
     safe: '平安下山',
@@ -580,6 +730,15 @@ export const zh: Strings = {
     checkIns: '回報次數',
     headsUp: '注意：',
     useful: '人覺得有用',
+    someone: '踏嵐山友',
+    route: '路線',
+    distance: '距離',
+    justNow: '剛剛',
+    minutesAgo: '{n} 分鐘前',
+    hoursAgo: '{n} 小時前',
+    daysAgo: '{n} 天前',
+    markUseful: '標記這則回報為有用',
+    unmarkUseful: '取消有用標記',
   },
   trips: {
     title: '行程',
@@ -671,6 +830,49 @@ export const zh: Strings = {
     cameraTitle: '相機',
     cameraBody: '植物與野生動物辨識將於後續版本推出。',
     comingSoon: '即將推出',
+  },
+  postDetail: {
+    missing: '這則回報已經不在了',
+    save: '收藏這條路線',
+    savedLabel: '已收藏',
+    saved: '路線已收藏',
+    saveFailed: '無法收藏這條路線，請稍後再試。',
+    saveHint: '{n} 個點 · {d}。收藏後即使離線也能使用。',
+    trimmed: '分享者隱藏了起點與終點各 {n} 公尺。',
+  },
+  report: {
+    title: '分享路況',
+    intro: '當天實際狀況如何？下一組隊伍出發前會先看這裡，所以越具體越有幫助。',
+    titleLabel: '標題',
+    titlePlaceholder: '七星山主峰，日出前',
+    bodyLabel: '過程如何',
+    bodyPlaceholder: '選填。路徑辨識、時間掌握、與地圖是否相符。',
+    headsUpLabel: '有什麼要提醒大家的嗎？',
+    headsUpHint: '水源、危險地形、封閉路段、斷橋等。這會以橘色顯示在回報最上方。',
+    headsUpPlaceholder: '選填',
+    placeLabel: '這是在哪裡？',
+    placeHint: '依你出發的位置自動填入。可以改成大家慣用的名稱。',
+    placePlaceholder: '陽明山',
+    shareRoute: '分享你走過的路線',
+    shareRouteHint: '其他人可以收藏並依循你的路線。記錄從你出發的地方開始，所以兩端預設會隱藏。',
+    trimLabel: '兩端各隱藏',
+    trimHint: '在這支手機上先裁切再上傳，完整軌跡不會離開手機。',
+    trimOff: '不隱藏',
+    routeSummary: '{n} 個點 · 分享 {d}',
+    routeTrimmedAway: '以目前設定沒有可分享的路線 — 這段路程比裁切距離還短。',
+    publish: '發布',
+    published: '回報已發布',
+    failed: '發布失敗，請稍後再試。',
+    needsAccountTitle: '發布需要帳號',
+    needsAccountBody: '閱讀動態永遠不需要帳號，但回報會標上你的名字，而只存在手機上的帳號沒有名字可以標。',
+    needsAccountCta: '設定帳號',
+    nameLabel: '要用什麼名字發布？',
+    nameHint: '會顯示在你發布的所有內容上。可以在設定中修改。',
+    namePlaceholder: '你的名字或山名',
+    nameSaved: '名稱已儲存',
+    displayName: '顯示名稱',
+    displayNameHint: '出現在你的路況回報上的名字。',
+    save: '儲存',
   },
   settings: {
     title: '設定',
@@ -971,6 +1173,8 @@ export const zh: Strings = {
     recoverSave: '儲存目前進度',
     recoverDiscard: '捨棄',
 
+    followRoute: '依循收藏的路線',
+    followingRoute: '正在依循 {name}',
     savedToast: '軌跡已儲存',
     discardedToast: '軌跡已捨棄',
     viewTrack: '查看這條軌跡',
@@ -984,12 +1188,31 @@ export const zh: Strings = {
     nameHint: '去了哪裡，或這趟是為了什麼。留空就沿用日期。',
     nameSaved: '名稱已儲存',
     elevation: '高度',
+    publish: '發布到動態',
     share: '分享這條軌跡',
     expand: '全螢幕開啟地圖',
     detailTitle: '記錄的軌跡',
     delete: '刪除這條軌跡',
     deleted: '軌跡已刪除',
     degradedNote: '這條軌跡有 {n}% 的訊號較弱，那些段落以虛線顯示，且不計入距離。',
+  },
+
+  shareCard: {
+    heading: '分享',
+    background: '背景',
+    photo: '你的照片',
+    elevation: '海拔剖面',
+    choosePhoto: '選一張照片',
+    noPhotoAccess: 'Talan 需要讀取照片的權限。',
+    share: '分享',
+    save: '儲存圖片',
+    saved: '已儲存到你的相簿',
+    saveFailed: '無法儲存圖片。',
+    shareFailed: '無法開啟分享選單。',
+    rendering: '正在製作分享圖…',
+    renderFailed: '無法製作分享圖。',
+    noRoute: '這條軌跡沒有可以繪製的路線。',
+    permanent: '圖片送出後就收不回來，送出前請先確認路線。',
   },
 };
 
