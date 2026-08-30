@@ -37,6 +37,17 @@ import {
 } from '@shopify/react-native-skia';
 import { File, Paths } from 'expo-file-system';
 
+import {
+  CASING_W,
+  CORE_W,
+  HALO_W,
+  LINE_STYLES,
+  MARKER_CASING_W,
+  MARKER_DISC_R,
+  MARKER_R,
+  MARKER_RING_W,
+  type LineColor,
+} from '@/lib/share/lineStyle';
 import { projectTrack, type Bounds } from '@/lib/tracking/project';
 import type { Coord } from '@/lib/tracking/simplify';
 
@@ -87,8 +98,6 @@ const HANDLE_Y = 1712;
  */
 const SCRIM_TOP = 1000;
 
-/** The accent, used exactly twice on the whole card — see the two endpoint dots. */
-const ACCENT = '#3FA35A';
 const HANDLE = 'talan.app';
 
 /** Latin faces, and the one CJK face, at the sizes the card actually uses. */
@@ -125,6 +134,8 @@ export interface ShareCardInput {
   photoUri: string | null;
   /** Normalised 0..1 elevation series, drawn as a silhouette on the photo-less background. */
   profile: number[] | null;
+  /** Required rather than defaulted: there is one caller, and a default hides a missed thread. */
+  lineColor: LineColor;
 }
 
 /** Han, Hiragana, Katakana. Noto Sans TC carries Latin too, so a mixed string renders whole. */
@@ -230,7 +241,8 @@ function Scene({
   f: CardFonts;
   photo: SkImage | null;
 }) {
-  const { coords, bounds, title, subtitle, stats, profile } = input;
+  const { coords, bounds, title, subtitle, stats, profile, lineColor } = input;
+  const L = LINE_STYLES[lineColor];
 
   // Projected once. The line and its two endpoint dots have to come out of the same call, or
   // the dots sit off the ends of the line whenever the box constants drift apart.
@@ -314,13 +326,25 @@ function Scene({
 
       {route ? (
         <Group transform={[{ translateX: (CARD_W - ROUTE_SIZE) / 2 }, { translateY: ROUTE_TOP }]}>
-          {/* Casing first. White alone disappears against snow and pale sky; the dark casing is
-              what makes one stroke work over an arbitrary photograph. */}
-          <Path path={route} style="stroke" strokeWidth={14} strokeCap="round" strokeJoin="round" color="rgba(0,0,0,0.45)" />
-          <Path path={route} style="stroke" strokeWidth={8} strokeCap="round" strokeJoin="round" color="#FFFFFF" />
-          {/* The only two places the brand green appears. */}
-          <Circle cx={pts[0].x} cy={pts[0].y} r={13} style="stroke" strokeWidth={7} color={ACCENT} />
-          <Circle cx={pts[pts.length - 1].x} cy={pts[pts.length - 1].y} r={14} color={ACCENT} />
+          {/* Casing, halo and core: three COMPLETE passes over the whole path, widest first.
+              Drawing per-segment instead would paint a later segment's casing across an
+              earlier segment's core at every self-crossing, which on a loop leaves dark seams.
+              Why the green line gets a halo and the white one does not is in lineStyle.ts. */}
+          <Path path={route} style="stroke" strokeWidth={CASING_W} strokeCap="round" strokeJoin="round" color={L.casing} />
+          {L.halo ? (
+            <Path path={route} style="stroke" strokeWidth={HALO_W} strokeCap="round" strokeJoin="round" color={L.halo} />
+          ) : null}
+          <Path path={route} style="stroke" strokeWidth={CORE_W} strokeCap="round" strokeJoin="round" color={L.core} />
+
+          {/* The markers get their own casing. Until now they had none at all, so they
+              overhung the line's casing and sat on raw photograph — green on a bright slope
+              is 3.18:1, one pale hillside away from invisible.
+              Ring for the start, disc for the end: two identical dots tell you where a loop
+              touched ground but not which way it went. */}
+          <Circle cx={pts[0].x} cy={pts[0].y} r={MARKER_R} style="stroke" strokeWidth={MARKER_CASING_W} color={L.casing} />
+          <Circle cx={pts[pts.length - 1].x} cy={pts[pts.length - 1].y} r={MARKER_R} color={L.casing} />
+          <Circle cx={pts[0].x} cy={pts[0].y} r={MARKER_R} style="stroke" strokeWidth={MARKER_RING_W} color={L.marker} />
+          <Circle cx={pts[pts.length - 1].x} cy={pts[pts.length - 1].y} r={MARKER_DISC_R} color={L.marker} />
         </Group>
       ) : null}
 

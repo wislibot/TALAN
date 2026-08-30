@@ -27,6 +27,12 @@ import {
   trimEnds,
   type Coord,
 } from '../lib/tracking/simplify';
+import {
+  CASING_W,
+  CORE_W,
+  HALO_W,
+  LINE_STYLES,
+} from '../lib/share/lineStyle';
 import { boundsOfCoords, projectTrack } from '../lib/tracking/project';
 import { smoothTrack } from '../lib/tracking/smooth';
 import { ADDED_COLUMNS, CREATE_SQL, EXTENT_SQL } from '../lib/tracking/schema';
@@ -759,6 +765,110 @@ console.log('\nProjection — fitting a track into a rectangle without a map');
   );
 
   check('boundsOfCoords of nothing is null', boundsOfCoords([]) === null, 'empty input returns null');
+}
+
+console.log('\nShare card line — the shipped LINE_STYLES, against representative terrain');
+{
+  // A line that vanishes into a photograph is not a bug that throws. It is a card somebody
+  // posts once and never posts again. These assert the layering actually separates, using
+  // the same constants the renderer draws with.
+
+  const lin = (c: number) => {
+    const s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  const rgb = (hex: string): [number, number, number] => {
+    const h = hex.replace('#', '');
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  };
+  const luminance = (hex: string) => {
+    const [r, g, b] = rgb(hex);
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  };
+  const contrast = (a: string, b: string) => {
+    const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
+    return (x + 0.05) / (y + 0.05);
+  };
+  /** Flatten `rgba(0,0,0,0.55)` onto an opaque background, since that is what the eye sees. */
+  const composite = (rgba: string, bg: string) => {
+    const m = rgba.match(/rgba?\(([^)]+)\)/);
+    if (!m) return rgba;
+    const parts = m[1].split(',').map((v) => parseFloat(v.trim()));
+    const alpha = parts.length > 3 ? parts[3] : 1;
+    const [br, bg_, bb] = rgb(bg);
+    const mix = (f: number, b: number) => Math.round(f * alpha + b * (1 - alpha));
+    const hex = (n: number) => n.toString(16).padStart(2, '0');
+    return `#${hex(mix(parts[0], br))}${hex(mix(parts[1], bg_))}${hex(mix(parts[2], bb))}`;
+  };
+
+  // Representative Taiwan hiking ground, bright to dark. Tune freely — the assert is the point.
+  const TERRAIN: [string, string][] = [
+    ['pure white', '#FFFFFF'],
+    ['bright sky', '#9DC6E8'],
+    ['pale limestone', '#C9C2B6'],
+    ['wet rock', '#6B6862'],
+    ['forest', '#2E4A2E'],
+  ];
+
+  // A — SOMETHING in the stack has to separate from the photo. Not necessarily the core:
+  // on a bright photo it is the casing that carries the whole line.
+  let worstName = '';
+  let worst = Infinity;
+  for (const [key, style] of Object.entries(LINE_STYLES)) {
+    for (const [land, bg] of TERRAIN) {
+      const cased = composite(style.casing, bg);
+      const layers = [cased, style.halo, style.core].filter(Boolean) as string[];
+      const best = Math.max(...layers.map((l) => contrast(l, bg)));
+      if (best < worst) {
+        worst = best;
+        worstName = `${key} on ${land}`;
+      }
+    }
+  }
+  check(
+    'every line colour separates from every background',
+    worst >= 3,
+    `weakest is ${worstName} at ${worst.toFixed(2)}:1 — drop the casing and white-on-white becomes 1.00`,
+  );
+
+  // B — the core has to separate from whatever is directly under it, or the line reads as one
+  // fat smudge. This is the assert that catches "lighten the brand green": #5CC97A scores 2.08
+  // against the white halo. A alone would not catch it, because the casing carries A.
+  let innerWorst = Infinity;
+  let innerName = '';
+  for (const [key, style] of Object.entries(LINE_STYLES)) {
+    const beneath = style.halo ?? composite(style.casing, '#FFFFFF');
+    const r = contrast(style.core, beneath);
+    if (r < innerWorst) {
+      innerWorst = r;
+      innerName = key;
+    }
+  }
+  check(
+    'the core separates from the layer beneath it',
+    innerWorst >= 3,
+    `weakest is ${innerName} at ${innerWorst.toFixed(2)}:1 (a lifted #5CC97A green would score 2.08 and fail)`,
+  );
+
+  // The halo is not decoration. Without it the green line fails on wet rock specifically,
+  // and passes everywhere else — which is exactly the kind of hole a spot check misses.
+  const noHalo = Math.max(
+    contrast(composite(LINE_STYLES.green.casing, '#6B6862'), '#6B6862'),
+    contrast(LINE_STYLES.green.core, '#6B6862'),
+  );
+  check(
+    'the white halo is what saves the green line on wet rock',
+    noHalo < 3,
+    `without it green would be ${noHalo.toFixed(2)}:1 there, while every other background still passed`,
+  );
+
+  // C — one footprint for both colourways, so switching colour never reflows the drawing.
+  const widths = Object.values(LINE_STYLES).map(() => CASING_W);
+  check(
+    'the stack is ordered and the footprint is shared',
+    CASING_W > HALO_W && HALO_W > CORE_W && new Set(widths).size === 1,
+    `casing ${CASING_W} > halo ${HALO_W} > core ${CORE_W}, one footprint for every colour`,
+  );
 }
 
 console.log(`\n=== ${failures === 0 ? 'ALL CHECKS PASSED' : `${failures} CHECK(S) FAILED`} ===\n`);

@@ -24,6 +24,7 @@ import { formatDistance, formatDuration, formatSessionDate } from '@/components/
 import { useToast } from '@/components/ui/Toast';
 import { useStrings } from '@/i18n';
 import { renderShareCard } from '@/lib/share/card';
+import { LINE_COLORS, LINE_STYLES, type LineColor } from '@/lib/share/lineStyle';
 import { getPointsSince, getSessionProfile, getSessionStats, type TrackSession } from '@/lib/tracking/db';
 import { boundsOfCoords } from '@/lib/tracking/project';
 import { DEFAULT_TRIM_M, prepareRoute, type Coord } from '@/lib/tracking/simplify';
@@ -49,6 +50,7 @@ export default function ShareCardScreen() {
   const [profile, setProfile] = useState<number[] | null>(null);
   const [trimM, setTrimM] = useState(DEFAULT_TRIM_M);
   const [background, setBackground] = useState<Background>('elevation');
+  const [lineColor, setLineColor] = useState<LineColor>('white');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
 
   const [cardUri, setCardUri] = useState<string | null>(null);
@@ -118,6 +120,7 @@ export default function ShareCardScreen() {
           stats,
           photoUri: background === 'photo' ? photoUri : null,
           profile: background === 'elevation' ? profile : null,
+          lineColor,
         });
         if (alive) setCardUri(uri);
       } catch {
@@ -131,7 +134,8 @@ export default function ShareCardScreen() {
       alive = false;
     };
     // `stats` and `route` are memoised, so this runs on real changes rather than every render.
-  }, [session, route, stats, title, subtitle, background, photoUri, profile, toast, s.shareCard.renderFailed]);
+    // lineColor belongs in here: leave it out and the toggle silently does nothing.
+  }, [session, route, stats, title, subtitle, background, lineColor, photoUri, profile, toast, s.shareCard.renderFailed]);
 
   const onPickPhoto = useCallback(async () => {
     // The out-of-process picker, not full library access: it returns one image without the app
@@ -243,6 +247,32 @@ export default function ShareCardScreen() {
           </Pressable>
         ) : null}
 
+        {/* Sits with Background rather than with the trim: these two are the look controls,
+            and the trim stays next to its permanence warning because it is a privacy control.
+            The swatch reads its colour from LINE_STYLES, the same table the renderer uses —
+            c.acc is #1F7A3D in the light palette while the card always draws #3FA35A, and a
+            swatch that lies about the output is worse than no swatch at all. */}
+        <Text style={styles.label}>{s.shareCard.lineColor}</Text>
+        <View style={styles.segmented} accessibilityRole="radiogroup">
+          {LINE_COLORS.map((k) => {
+            const active = lineColor === k;
+            const name = k === 'white' ? s.shareCard.lineWhite : s.shareCard.lineGreen;
+            return (
+              <Pressable
+                key={k}
+                onPress={() => setLineColor(k)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={name}
+                style={[styles.segment, styles.lineChip, active && styles.segmentOn]}>
+                {/* The name is always beside the swatch, so colour is never the only cue. */}
+                <View style={[styles.swatch, { backgroundColor: LINE_STYLES[k].core }]} />
+                <Text style={[styles.segmentText, active && styles.segmentTextOn]}>{name}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
         {hasRoute ? (
           <>
             <Text style={styles.label}>{s.report.trimLabel}</Text>
@@ -336,6 +366,9 @@ const useStyles = makeStyles((c) => ({
   },
   segmentOn: { backgroundColor: tint(c.acc), borderColor: c.acc },
   segmentText: { ...type.label, color: c.tsec },
+  lineChip: { flexDirection: 'row', gap: 8 },
+  // c.card is #FFFFFF in the light palette, so without the border the white swatch is invisible.
+  swatch: { width: 18, height: 18, borderRadius: 9, borderWidth: 1, borderColor: c.line },
   segmentTextOn: { color: c.acc },
 
   trimRow: { flexDirection: 'row', gap: 8 },
