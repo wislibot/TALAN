@@ -33,6 +33,17 @@ import {
   HALO_W,
   LINE_STYLES,
 } from '../lib/share/lineStyle';
+import {
+  STICKER_BRAND_Y,
+  STICKER_H,
+  STICKER_LABEL_SIZE,
+  STICKER_ROUTE_TOP,
+  STICKER_STAT_LABEL_Y,
+  STICKER_STAT_VALUE_Y,
+  STICKER_W,
+  TEXT_CASING,
+  TEXT_CASING_W,
+} from '../lib/share/stickerLayout';
 import { boundsOfCoords, projectTrack } from '../lib/tracking/project';
 import { smoothTrack } from '../lib/tracking/smooth';
 import { ADDED_COLUMNS, CREATE_SQL, EXTENT_SQL } from '../lib/tracking/schema';
@@ -868,6 +879,95 @@ console.log('\nShare card line — the shipped LINE_STYLES, against representati
     'the stack is ordered and the footprint is shared',
     CASING_W > HALO_W && HALO_W > CORE_W && new Set(widths).size === 1,
     `casing ${CASING_W} > halo ${HALO_W} > core ${CORE_W}, one footprint for every colour`,
+  );
+}
+
+console.log('\nShare sticker — white text on no background at all');
+{
+  // The card can rely on its scrim. The sticker is pasted onto a photograph nobody has seen,
+  // so every guarantee has to come from the glyph itself.
+
+  const lin = (c: number) => {
+    const s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  const rgb = (hex: string): [number, number, number] => {
+    const h = hex.replace('#', '');
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  };
+  const luminance = (hex: string) => {
+    const [r, g, b] = rgb(hex);
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  };
+  const contrast = (a: string, b: string) => {
+    const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
+    return (x + 0.05) / (y + 0.05);
+  };
+  const composite = (rgba: string, bg: string) => {
+    const m = rgba.match(/rgba?\(([^)]+)\)/);
+    if (!m) return rgba;
+    const parts = m[1].split(',').map((v) => parseFloat(v.trim()));
+    const alpha = parts.length > 3 ? parts[3] : 1;
+    const [br, bg_, bb] = rgb(bg);
+    const mix = (f: number, b: number) => Math.round(f * alpha + b * (1 - alpha));
+    const hex = (n: number) => n.toString(16).padStart(2, '0');
+    return `#${hex(mix(parts[0], br))}${hex(mix(parts[1], bg_))}${hex(mix(parts[2], bb))}`;
+  };
+
+  // A — the casing carries white text over the brightest thing a photo can be.
+  // This is the assert that would fail if somebody swapped the stroke for a drop shadow: a
+  // blurred shadow gives half its alpha at the glyph edge, which lands at 3.37:1 and fails.
+  const onWhite = composite(TEXT_CASING, '#FFFFFF');
+  const r = contrast('#FFFFFF', onWhite);
+  check(
+    'cased text clears 4.5:1 on a pure-white photo',
+    r >= 4.5,
+    `white on the casing over white is ${r.toFixed(2)}:1 (a 0.70 drop shadow would be 3.37 and fail)`,
+  );
+
+  // The casing has to work over a dark photo too, where white is already safe but the casing
+  // must not swallow the glyph.
+  const onBlack = composite(TEXT_CASING, '#000000');
+  check(
+    'the same casing still reads over a dark photo',
+    contrast('#FFFFFF', onBlack) >= 4.5,
+    `white on the casing over black is ${contrast('#FFFFFF', onBlack).toFixed(2)}:1`,
+  );
+
+  // B — the label has to survive its own stroke. A 4px stroke bites 2px in from each side, and
+  // Noto Sans TC counters at 30px are 4-5px across, so they close into blobs.
+  check(
+    'the label is large enough for the stroke that dilates it',
+    STICKER_LABEL_SIZE - TEXT_CASING_W.label * 2 >= 28,
+    `${STICKER_LABEL_SIZE}px less a ${TEXT_CASING_W.label}px stroke both sides leaves ${STICKER_LABEL_SIZE - TEXT_CASING_W.label * 2}px of counter`,
+  );
+
+  // C — geometry. The route box is 880 tall and sits at the top; everything after it has to
+  // clear it in order and still fit on the canvas.
+  const ROUTE_BOTTOM = STICKER_ROUTE_TOP + 880;
+  check(
+    'the sticker is ordered and fits its canvas',
+    ROUTE_BOTTOM < STICKER_STAT_VALUE_Y &&
+      STICKER_STAT_VALUE_Y < STICKER_STAT_LABEL_Y &&
+      STICKER_STAT_LABEL_Y < STICKER_BRAND_Y &&
+      STICKER_BRAND_Y < STICKER_H,
+    `route ends ${ROUTE_BOTTOM}, values ${STICKER_STAT_VALUE_Y}, labels ${STICKER_STAT_LABEL_Y}, mark ${STICKER_BRAND_Y}, canvas ${STICKER_H}`,
+  );
+
+  // D — the wordmark's descender plus its stroke must not fall off the bottom edge.
+  const MARK_DESCENT = 64 * 0.27;
+  check(
+    'the wordmark clears the bottom edge',
+    STICKER_BRAND_Y + MARK_DESCENT + TEXT_CASING_W.mark / 2 < STICKER_H,
+    `mark baseline ${STICKER_BRAND_Y} + descender + stroke sits ${(STICKER_H - STICKER_BRAND_Y - MARK_DESCENT - TEXT_CASING_W.mark / 2).toFixed(0)}px above ${STICKER_H}`,
+  );
+
+  // E — the sticker shares the card's width so every x-constant in card.tsx is reused rather
+  // than duplicated. Changing this silently un-centres the route and all three stat columns.
+  check(
+    'the sticker is the same width as the card',
+    STICKER_W === 1080,
+    `${STICKER_W}px, so the route translate and the three column centres carry over unchanged`,
   );
 }
 

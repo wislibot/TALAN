@@ -27,7 +27,20 @@ import { type } from '@/theme/typography';
 /** Tall enough to read a shape from, short enough to leave the map the hero. */
 const CHART_HEIGHT = 96;
 
-export function TrackProfileCard({ sessionId }: { sessionId: string }) {
+export function TrackProfileCard({
+  sessionId,
+  /**
+   * Bump to re-read the profile while a recording is still growing.
+   *
+   * The summary screen mounts this once against a finished track and never passes it.
+   * The record sheet does, because otherwise the chart freezes at whatever the walk
+   * looked like when the sheet was first opened.
+   */
+  refreshKey,
+}: {
+  sessionId: string;
+  refreshKey?: number;
+}) {
   const c = useColors();
   const s = useStrings();
   const styles = useStyles();
@@ -44,7 +57,7 @@ export function TrackProfileCard({ sessionId }: { sessionId: string }) {
     return () => {
       alive = false;
     };
-  }, [sessionId]);
+  }, [sessionId, refreshKey]);
 
   if (!profile) return null;
 

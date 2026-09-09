@@ -11,20 +11,32 @@
  * is in a Story or forwarded through LINE it is beyond recall, and no later change to a setting
  * touches it. So the trim is on screen, at its safe default, at the moment of sharing.
  */
+import * as Clipboard from 'expo-clipboard';
+import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
 import { formatDistance, formatDuration, formatSessionDate } from '@/components/record/RecordStats';
 import { useToast } from '@/components/ui/Toast';
 import { useStrings } from '@/i18n';
-import { renderShareCard } from '@/lib/share/card';
+import { renderShareCard, type ShareFormat } from '@/lib/share/card';
 import { LINE_COLORS, LINE_STYLES, type LineColor } from '@/lib/share/lineStyle';
+import { STICKER_H, STICKER_W } from '@/lib/share/stickerLayout';
 import { getPointsSince, getSessionProfile, getSessionStats, type TrackSession } from '@/lib/tracking/db';
 import { boundsOfCoords } from '@/lib/tracking/project';
 import { DEFAULT_TRIM_M, prepareRoute, type Coord } from '@/lib/tracking/simplify';
@@ -49,6 +61,7 @@ export default function ShareCardScreen() {
   const [rawCoords, setRawCoords] = useState<Coord[]>([]);
   const [profile, setProfile] = useState<number[] | null>(null);
   const [trimM, setTrimM] = useState(DEFAULT_TRIM_M);
+  const [format, setFormat] = useState<ShareFormat>('card');
   const [background, setBackground] = useState<Background>('elevation');
   const [lineColor, setLineColor] = useState<LineColor>('white');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
@@ -121,6 +134,7 @@ export default function ShareCardScreen() {
           photoUri: background === 'photo' ? photoUri : null,
           profile: background === 'elevation' ? profile : null,
           lineColor,
+          format,
         });
         if (alive) setCardUri(uri);
       } catch {
@@ -135,7 +149,8 @@ export default function ShareCardScreen() {
     };
     // `stats` and `route` are memoised, so this runs on real changes rather than every render.
     // lineColor belongs in here: leave it out and the toggle silently does nothing.
-  }, [session, route, stats, title, subtitle, background, lineColor, photoUri, profile, toast, s.shareCard.renderFailed]);
+    // format belongs in here for the same reason lineColor does.
+  }, [session, route, stats, title, subtitle, background, lineColor, format, photoUri, profile, toast, s.shareCard.renderFailed]);
 
   const onPickPhoto = useCallback(async () => {
     // The out-of-process picker, not full library access: it returns one image without the app
@@ -168,6 +183,25 @@ export default function ShareCardScreen() {
     }
   }, [cardUri, toast, s.shareCard.share, s.shareCard.shareFailed]);
 
+  const onCopy = useCallback(async () => {
+    if (!cardUri) return;
+    setBusy(true);
+    try {
+      const b64 = await new File(cardUri).base64();
+      // expo-clipboard sniffs the first eight characters (ClipboardImage.kt): anything that is
+      // not a PNG header gets re-compressed as JPEG, and the transparency composites onto
+      // black. Bare base64 only — a data: prefix would fail the same sniff.
+      if (!b64.startsWith('iVBORw0K')) throw new Error('not a PNG');
+      await Clipboard.setImageAsync(b64);
+      // Android 13+ shows its own clipboard confirmation; a second toast on top of it is noise.
+      if (Platform.OS !== 'android' || Number(Platform.Version) <= 32) toast(s.shareCard.copied);
+    } catch {
+      toast(s.shareCard.copyFailed);
+    } finally {
+      setBusy(false);
+    }
+  }, [cardUri, toast, s.shareCard.copied, s.shareCard.copyFailed]);
+
   const onSave = useCallback(async () => {
     if (!cardUri) return;
     setBusy(true);
@@ -187,6 +221,7 @@ export default function ShareCardScreen() {
   }, [cardUri, toast, s.shareCard.noPhotoAccess, s.shareCard.saved, s.shareCard.saveFailed]);
 
   const hasRoute = (route?.coords.length ?? 0) > 1;
+  const sticker = format === 'sticker';
 
   return (
     <View style={styles.screen}>
@@ -208,7 +243,17 @@ export default function ShareCardScreen() {
           </View>
         </View>
 
-        <View style={styles.preview}>
+        <View style={[styles.preview, sticker && { aspectRatio: STICKER_W / STICKER_H }]}>
+          {/* The checkerboard is how every image editor says "nothing here", and it is the
+              fastest way to show a non-designer that the background really is absent rather
+              than merely dark. */}
+          {sticker ? (
+            <View style={styles.checker} pointerEvents="none">
+              {Array.from({ length: 96 }, (_, i) => (
+                <View key={i} style={[styles.checkSq, ((i >> 3) + i) % 2 === 0 && styles.checkSqAlt]} />
+              ))}
+            </View>
+          ) : null}
           {cardUri ? (
             <Image source={{ uri: cardUri }} style={styles.previewImage} resizeMode="contain" />
           ) : null}
@@ -221,6 +266,31 @@ export default function ShareCardScreen() {
 
         {!hasRoute ? <Text style={styles.warn}>{s.shareCard.noRoute}</Text> : null}
 
+        <Text style={styles.label}>{s.shareCard.format}</Text>
+        <View style={styles.segmented} accessibilityRole="radiogroup">
+          {(['card', 'sticker'] as ShareFormat[]).map((fk) => {
+            const active = format === fk;
+            return (
+              <Pressable
+                key={fk}
+                onPress={() => setFormat(fk)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
+                style={[styles.segment, active && styles.segmentOn]}>
+                <Text style={[styles.segmentText, active && styles.segmentTextOn]}>
+                  {fk === 'card' ? s.shareCard.formatCard : s.shareCard.formatSticker}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {sticker ? <Text style={styles.hint}>{s.shareCard.stickerHint}</Text> : null}
+
+        {/* A sticker has no background, so the control that picks one is not disabled — it is
+            gone. A dead control is a question the screen cannot answer. */}
+        {sticker ? null : (
+          <>
         <Text style={styles.label}>{s.shareCard.background}</Text>
         <View style={styles.segmented} accessibilityRole="radiogroup">
           {(['photo', 'elevation'] as Background[]).map((b) => {
@@ -246,6 +316,8 @@ export default function ShareCardScreen() {
             <Text style={styles.secondaryText}>{s.shareCard.choosePhoto}</Text>
           </Pressable>
         ) : null}
+          </>
+        )}
 
         {/* Sits with Background rather than with the trim: these two are the look controls,
             and the trim stays next to its permanence warning because it is a privacy control.
@@ -298,22 +370,39 @@ export default function ShareCardScreen() {
           </>
         ) : null}
 
+        {/* The emphasis inverts on a sticker, and it is not a style preference.
+            Saving is the only route with no third party in it — expo-media-library streams
+            the file into MediaStore without decoding it, so the alpha arrives intact. The
+            share sheet is honest for "send it to my laptop" and lossy for the destinations
+            somebody would pick from a sticker: WhatsApp and the Instagram feed re-encode to
+            JPEG and composite the transparency onto black. */}
         <Pressable
-          onPress={() => void onShare()}
+          onPress={() => void (sticker ? onSave() : onShare())}
           disabled={!cardUri || busy}
           accessibilityRole="button"
           style={[styles.primary, (!cardUri || busy) && styles.disabled]}>
-          <Icon name="share" size={17} color={c.accInk} />
-          <Text style={styles.primaryText}>{s.shareCard.share}</Text>
+          <Icon name={sticker ? 'download' : 'share'} size={17} color={c.accInk} />
+          <Text style={styles.primaryText}>{sticker ? s.shareCard.save : s.shareCard.share}</Text>
         </Pressable>
 
+        {sticker ? (
+          <Pressable
+            onPress={() => void onCopy()}
+            disabled={!cardUri || busy}
+            accessibilityRole="button"
+            style={[styles.secondary, (!cardUri || busy) && styles.disabled]}>
+            <Icon name="copy" size={17} color={c.tprim} />
+            <Text style={styles.secondaryText}>{s.shareCard.copy}</Text>
+          </Pressable>
+        ) : null}
+
         <Pressable
-          onPress={() => void onSave()}
+          onPress={() => void (sticker ? onShare() : onSave())}
           disabled={!cardUri || busy}
           accessibilityRole="button"
           style={[styles.secondary, (!cardUri || busy) && styles.disabled]}>
-          <Icon name="download" size={17} color={c.tprim} />
-          <Text style={styles.secondaryText}>{s.shareCard.save}</Text>
+          <Icon name={sticker ? 'share' : 'download'} size={17} color={c.tprim} />
+          <Text style={styles.secondaryText}>{sticker ? s.shareCard.share : s.shareCard.save}</Text>
         </Pressable>
       </ScrollView>
     </View>
@@ -347,6 +436,25 @@ const useStyles = makeStyles((c) => ({
     justifyContent: 'center',
   },
   previewImage: { width: '100%', height: '100%' },
+  /**
+   * The transparency checker.
+   *
+   * DARK on purpose, and not from the palette. The sticker is white artwork with a thin
+   * dark casing, so a light checker — the design-tool default, and what this tried first —
+   * renders it as pale outlines on pale squares and shows the user nothing at all. The
+   * preview's job is to display the artwork, not to match the app's chrome.
+   *
+   * Sized in percentages rather than aspectRatio: `width: '12.5%'` with `aspectRatio: 1`
+   * resolved to zero height here, so the squares were laid out but invisible.
+   */
+  checker: {
+    ...StyleSheet.absoluteFillObject,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    backgroundColor: '#3C403D',
+  },
+  checkSq: { width: '12.5%', height: '8.3333%' },
+  checkSqAlt: { backgroundColor: '#2E322F' },
   previewBusy: { position: 'absolute' },
 
   label: { ...type.labelSemibold, color: c.tprim, marginTop: 4 },

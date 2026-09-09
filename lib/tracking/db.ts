@@ -179,6 +179,17 @@ export interface TrackExtent {
  * would otherwise widen the box by a kilometre and zoom the real track down to a
  * squiggle — the summary would be framed around the worst measurement in it.
  */
+/**
+ * Share of a track's fixes the filter threw away, as a whole percent.
+ *
+ * Lives here rather than in either screen because two surfaces now show it — the summary
+ * after the walk and the record sheet during it — and a safety app that reports 3% in one
+ * place and 4% in the other has lied about its own GPS quality.
+ */
+export function degradedPct(extent: TrackExtent): number {
+  return extent.pointCount > 0 ? Math.round((extent.invalidCount / extent.pointCount) * 100) : 0;
+}
+
 export async function getSessionExtent(sessionId: string): Promise<TrackExtent> {
   const db = await getDb();
   const row = await db.getFirstAsync<{

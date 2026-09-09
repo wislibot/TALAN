@@ -30,6 +30,7 @@
     "@rnmapbox/maps": "^10.3.5",
     "@shopify/react-native-skia": "2.2.12",
     "@supabase/supabase-js": "^2.112.2",
+    "@types/suncalc": "^1.9.2",
     "expo": "~54.0.35",
     "expo-blur": "~15.0.8",
     "expo-build-properties": "~1.0.10",
@@ -64,7 +65,8 @@
     "react-native-svg": "15.12.1",
     "react-native-url-polyfill": "^4.0.0",
     "react-native-web": "~0.21.0",
-    "react-native-worklets": "0.5.1"
+    "react-native-worklets": "0.5.1",
+    "suncalc": "^2.0.1"
   },
   "devDependencies": {
     "@types/react": "~19.1.0",

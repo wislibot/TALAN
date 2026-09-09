@@ -606,13 +606,29 @@ export const en = {
     finishHint: 'Hold to stop and save',
     discard: 'Discard this track',
 
-    /** Stat labels. Distance leads; pace is deliberately absent — see RecordStats. */
+    /**
+     * Stat labels. Distance leads; pace is deliberately absent — see RecordStats.
+     *
+     * Named as nouns rather than abbreviations. "Elapsed" and "Moving" only meant anything
+     * beside each other, and "Ascent" sat next to "Altitude" reading as its synonym. The
+     * Chinese had always been right; it was the English that needed the nouns back.
+     */
     distance: 'Distance',
-    elapsed: 'Elapsed',
-    moving: 'Moving',
-    ascent: 'Ascent',
-    altitude: 'Altitude',
-    points: 'Points',
+    elapsed: 'Total time',
+    moving: 'Moving time',
+    ascent: 'Total climb',
+    altitude: 'Altitude now',
+    /**
+     * Sunset where the walker is, computed offline. It replaced a "Points" cell that showed
+     * how many GPS fixes had been written — an internal sampling count nobody can act on.
+     */
+    sunset: 'Sunset',
+
+    /** The number a rescue dispatcher asks for, which the app has always known and never shown. */
+    position: 'Position',
+    copyPosition: 'Copy',
+    positionCopied: 'Position copied',
+    fixAge: 'Last fix {t} ago',
 
     /** The bar above the tab bar while a recording runs elsewhere in the app. */
     barRecording: 'Recording',
@@ -669,6 +685,24 @@ export const en = {
    */
   shareCard: {
     heading: 'Share',
+    /**
+     * Two exports, not two designs. The sticker is the same drawing with nothing behind
+     * it, for somebody who would rather place it on their own photo than accept ours.
+     */
+    format: 'Format',
+    formatCard: 'Card',
+    formatSticker: 'Sticker',
+    /**
+     * Says where the paste actually lives. Instagram's Story editor has no long-press
+     * paste on Android — the image arrives through the keyboard's clipboard strip, which
+     * is exactly what Strava tells its own users. Promising a plain paste would be a
+     * promise the platform breaks.
+     */
+    stickerHint:
+      'Transparent PNG. Save it, or copy it and paste from your keyboard\u2019s clipboard.',
+    copy: 'Copy sticker',
+    copied: 'Sticker copied',
+    copyFailed: 'Could not copy the sticker.',
     background: 'Background',
     photo: 'Your photo',
     elevation: 'Elevation',
@@ -1159,8 +1193,13 @@ export const zh: Strings = {
     elapsed: '總時間',
     moving: '移動時間',
     ascent: '總爬升',
-    altitude: '海拔',
-    points: '點數',
+    altitude: '目前海拔',
+    sunset: '日落',
+
+    position: '座標',
+    copyPosition: '複製',
+    positionCopied: '座標已複製',
+    fixAge: '{t} 前定位',
 
     barRecording: '記錄中',
     barStopped: '記錄已中斷',
@@ -1203,6 +1242,13 @@ export const zh: Strings = {
 
   shareCard: {
     heading: '分享',
+    format: '格式',
+    formatCard: '卡片',
+    formatSticker: '貼圖',
+    stickerHint: '透明背景 PNG。可以儲存，或複製後從鍵盤的剪貼簿貼上。',
+    copy: '複製貼圖',
+    copied: '已複製貼圖',
+    copyFailed: '無法複製貼圖。',
     background: '背景',
     photo: '你的照片',
     elevation: '海拔剖面',

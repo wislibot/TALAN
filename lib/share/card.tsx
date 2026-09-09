@@ -38,6 +38,16 @@ import {
 import { File, Paths } from 'expo-file-system';
 
 import {
+  STICKER_BRAND_Y,
+  STICKER_H,
+  STICKER_LABEL_SIZE,
+  STICKER_ROUTE_TOP,
+  STICKER_STAT_LABEL_Y,
+  STICKER_STAT_VALUE_Y,
+  TEXT_CASING,
+  TEXT_CASING_W,
+} from '@/lib/share/stickerLayout';
+import {
   CASING_W,
   CORE_W,
   HALO_W,
@@ -115,7 +125,19 @@ interface CardFonts {
   cjkTitle: SkFont;
   cjkSub: SkFont;
   cjkStatLabel: SkFont;
+  /** The sticker's labels, larger because a casing stroke eats into them — see stickerLayout. */
+  statLabel36: SkFont;
+  cjkStatLabel36: SkFont;
 }
+
+/**
+ * Two exports from one scene.
+ *
+ * `card` is the finished 1080x1920 post. `sticker` is the same drawing with the background
+ * left unpainted and the frame cropped away, for somebody who wants to place it on their own
+ * photo themselves — which is the whole reason it exists.
+ */
+export type ShareFormat = 'card' | 'sticker';
 
 export interface ShareCardStat {
   value: string;
@@ -136,6 +158,7 @@ export interface ShareCardInput {
   profile: number[] | null;
   /** Required rather than defaulted: there is one caller, and a default hides a missed thread. */
   lineColor: LineColor;
+  format: ShareFormat;
 }
 
 /** Han, Hiragana, Katakana. Noto Sans TC carries Latin too, so a mixed string renders whole. */
@@ -188,6 +211,8 @@ async function fonts(): Promise<CardFonts> {
     cjkTitle: Skia.Font(cjk, 56),
     cjkSub: Skia.Font(cjk, 32),
     cjkStatLabel: Skia.Font(cjk, 30),
+    statLabel36: Skia.Font(latinSemi, STICKER_LABEL_SIZE),
+    cjkStatLabel36: Skia.Font(cjk, STICKER_LABEL_SIZE),
   };
   cache = built;
   return built;
@@ -232,6 +257,49 @@ function profilePath(profile: number[], w: number, h: number): string {
   return `${top.join(' ')} L${w} ${h} L0 ${h} Z`;
 }
 
+/**
+ * Text that carries its own contrast.
+ *
+ * On the card the scrim does this job and `w` is 0, so this renders exactly what it did
+ * before — one fill. On the sticker there is nothing behind the glyphs at all, so they are
+ * dilated in the route's own casing colour and then filled. See stickerLayout.ts for why a
+ * drop shadow cannot do it.
+ */
+function Cased({
+  x,
+  y,
+  text,
+  font,
+  color,
+  w,
+}: {
+  x: number;
+  y: number;
+  text: string;
+  font: SkFont;
+  color: string;
+  w: number;
+}) {
+  return (
+    <>
+      {w > 0 ? (
+        <SkiaText
+          x={x}
+          y={y}
+          text={text}
+          font={font}
+          style="stroke"
+          strokeWidth={w}
+          strokeJoin="round"
+          strokeCap="round"
+          color={TEXT_CASING}
+        />
+      ) : null}
+      <SkiaText x={x} y={y} text={text} font={font} color={color} />
+    </>
+  );
+}
+
 function Scene({
   input,
   f,
@@ -243,6 +311,7 @@ function Scene({
 }) {
   const { coords, bounds, title, subtitle, stats, profile, lineColor } = input;
   const L = LINE_STYLES[lineColor];
+  const sticker = input.format === 'sticker';
 
   // Projected once. The line and its two endpoint dots have to come out of the same call, or
   // the dots sit off the ends of the line whenever the box constants drift apart.
@@ -274,7 +343,9 @@ function Scene({
 
   return (
     <Group>
-      {photo ? (
+      {/* Not drawing this is the whole of the transparency work: an offscreen Skia surface
+          starts cleared to transparent, and the PNG encoder already writes RGBA. */}
+      {sticker ? null : photo ? (
         <>
           <SkiaImage image={photo} x={0} y={0} width={CARD_W} height={CARD_H} fit="cover" />
           {/* 10%, not the 40% wash that is the obvious move — a heavy flat wash is the single
@@ -313,7 +384,7 @@ function Scene({
 
           Photo only. The Talan background is already a dark gradient with plenty of contrast,
           and laying this on top of it just drowned the elevation silhouette. */}
-      {photo ? (
+      {photo && !sticker ? (
         <Rect x={0} y={SCRIM_TOP} width={CARD_W} height={CARD_H - SCRIM_TOP}>
           <LinearGradient
             start={vec(0, SCRIM_TOP)}
@@ -325,7 +396,11 @@ function Scene({
       ) : null}
 
       {route ? (
-        <Group transform={[{ translateX: (CARD_W - ROUTE_SIZE) / 2 }, { translateY: ROUTE_TOP }]}>
+        <Group
+          transform={[
+            { translateX: (CARD_W - ROUTE_SIZE) / 2 },
+            { translateY: sticker ? STICKER_ROUTE_TOP : ROUTE_TOP },
+          ]}>
           {/* Casing, halo and core: three COMPLETE passes over the whole path, widest first.
               Drawing per-segment instead would paint a later segment's casing across an
               earlier segment's core at every self-crossing, which on a loop leaves dark seams.
@@ -348,32 +423,47 @@ function Scene({
         </Group>
       ) : null}
 
-      <SkiaText x={MARGIN} y={TITLE_Y} text={title} font={faceFor(title, f.title, f.cjkTitle)} color="#FFFFFF" />
-      <SkiaText
-        x={MARGIN}
-        y={SUB_Y}
-        text={subtitle}
-        font={faceFor(subtitle, f.sub, f.cjkSub)}
-        color="rgba(255,255,255,0.70)"
-      />
+      {/* Dropped from the sticker. The date is redundant on a post that is itself
+          timestamped, and the title is the one variable-length string on the canvas — a long
+          CJK peak name would need its own auto-fit pass and would push the silhouette wider
+          than the stats row, which is the only thing holding a frameless graphic together. */}
+      {sticker ? null : (
+        <>
+          <SkiaText x={MARGIN} y={TITLE_Y} text={title} font={faceFor(title, f.title, f.cjkTitle)} color="#FFFFFF" />
+          <SkiaText
+            x={MARGIN}
+            y={SUB_Y}
+            text={subtitle}
+            font={faceFor(subtitle, f.sub, f.cjkSub)}
+            color="rgba(255,255,255,0.70)"
+          />
+        </>
+      )}
 
       {stats.slice(0, 3).map((s, i) => {
-        const labelFont = faceFor(s.label, f.statLabel, f.cjkStatLabel);
+        // Larger and fully opaque on a sticker. The 0.60 alpha was a second, redundant signal
+        // of hierarchy that the card could afford because the scrim guaranteed contrast; over
+        // an unknown photo it measures 2.80:1 and the 104:36 size ratio carries it alone.
+        const labelFont = sticker
+          ? faceFor(s.label, f.statLabel36, f.cjkStatLabel36)
+          : faceFor(s.label, f.statLabel, f.cjkStatLabel);
         return (
           <Group key={s.label}>
-            <SkiaText
+            <Cased
               x={centreX(s.value, valueFont, centres[i])}
-              y={STAT_VALUE_Y}
+              y={sticker ? STICKER_STAT_VALUE_Y : STAT_VALUE_Y}
               text={s.value}
               font={valueFont}
               color="#FFFFFF"
+              w={sticker ? TEXT_CASING_W.value : 0}
             />
-            <SkiaText
+            <Cased
               x={centreX(s.label, labelFont, centres[i])}
-              y={STAT_LABEL_Y}
+              y={sticker ? STICKER_STAT_LABEL_Y : STAT_LABEL_Y}
               text={s.label}
               font={labelFont}
-              color="rgba(255,255,255,0.60)"
+              color={sticker ? '#FFFFFF' : 'rgba(255,255,255,0.60)'}
+              w={sticker ? TEXT_CASING_W.label : 0}
             />
           </Group>
         );
@@ -382,15 +472,33 @@ function Scene({
       {/* The wordmark, in the home header's own order and proportion: 踏嵐 leads and is larger,
           Talan sits beside it on the same baseline. A bordered "Made with Talan" pill would say
           the same thing and look like an advert, which is the version people crop out. */}
-      <SkiaText x={lockupX} y={BRAND_Y} text="踏嵐" font={markFont} color="#FFFFFF" />
-      <SkiaText x={lockupX + markW + 20} y={BRAND_Y} text="Talan" font={wordFont} color="rgba(255,255,255,0.88)" />
-      <SkiaText
-        x={centreX(HANDLE, f.handle, CARD_W / 2)}
-        y={HANDLE_Y}
-        text={HANDLE}
-        font={f.handle}
-        color="rgba(255,255,255,0.55)"
+      <Cased
+        x={lockupX}
+        y={sticker ? STICKER_BRAND_Y : BRAND_Y}
+        text="踏嵐"
+        font={markFont}
+        color="#FFFFFF"
+        w={sticker ? TEXT_CASING_W.mark : 0}
       />
+      <Cased
+        x={lockupX + markW + 20}
+        y={sticker ? STICKER_BRAND_Y : BRAND_Y}
+        text="Talan"
+        font={wordFont}
+        color="rgba(255,255,255,0.88)"
+        w={sticker ? TEXT_CASING_W.word : 0}
+      />
+      {/* Card only: at sticker scale it is unreadable, and it is the one element that reads
+          as an advert on somebody else's story. The wordmark already brands it. */}
+      {sticker ? null : (
+        <SkiaText
+          x={centreX(HANDLE, f.handle, CARD_W / 2)}
+          y={HANDLE_Y}
+          text={HANDLE}
+          font={f.handle}
+          color="rgba(255,255,255,0.55)"
+        />
+      )}
     </Group>
   );
 }
@@ -419,11 +527,11 @@ export async function renderShareCard(input: ShareCardInput): Promise<string> {
 
   const image = await drawAsImage(<Scene input={input} f={f} photo={photo} />, {
     width: CARD_W,
-    height: CARD_H,
+    height: input.format === 'sticker' ? STICKER_H : CARD_H,
   });
 
   // PNG is the default encoding.
-  const file = new File(Paths.cache, `talan-card-${(renderSeq += 1)}.png`);
+  const file = new File(Paths.cache, `talan-${input.format}-${(renderSeq += 1)}.png`);
   if (file.exists) file.delete();
   file.create();
   file.write(image.encodeToBytes());

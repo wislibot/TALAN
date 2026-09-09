@@ -49,6 +49,7 @@ import {
   getSessionStats,
   type TrackBounds,
   type TrackSession,
+  degradedPct,
 } from '@/lib/tracking/db';
 import { smoothTrack } from '@/lib/tracking/smooth';
 import { makeStyles, useColors, useTheme } from '@/state/ThemeContext';
@@ -79,7 +80,7 @@ export default function TrackDetailScreen() {
 
   const [session, setSession] = useState<TrackSession | null>(null);
   const [bounds, setBounds] = useState<TrackBounds | null>(null);
-  const [degradedPct, setDegradedPct] = useState(0);
+  const [degraded, setDegraded] = useState(0);
   const [name, setName] = useState('');
   const [fullscreen, setFullscreen] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -92,8 +93,8 @@ export default function TrackDetailScreen() {
       setSession(row);
       setName(row?.name ?? '');
       setBounds(extent.bounds);
-      setDegradedPct(
-        extent.pointCount > 0 ? Math.round((extent.invalidCount / extent.pointCount) * 100) : 0,
+      setDegraded(
+        degradedPct(extent),
       );
       setLoaded(true);
     })();
@@ -213,11 +214,11 @@ export default function TrackDetailScreen() {
         <TrackProfileCard sessionId={id} />
 
         {/* Only worth saying when it is enough of the track to change how it reads. */}
-        {degradedPct >= 5 ? (
+        {degraded >= 5 ? (
           <View style={styles.note}>
             <Icon name="info" size={15} color={c.tmut} />
             <Text style={styles.noteText}>
-              {s.track.degradedNote.replace('{n}', String(degradedPct))}
+              {s.track.degradedNote.replace('{n}', String(degraded))}
             </Text>
           </View>
         ) : null}

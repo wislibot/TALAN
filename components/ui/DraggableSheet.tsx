@@ -29,6 +29,9 @@ export type SheetState = 'peek' | 'half' | 'full';
 
 const ORDER: SheetState[] = ['peek', 'half', 'full'];
 
+/** The grabber belongs to the sheet, so callers measure only their own children. */
+const GRABBER_H = 28;
+
 /** Fraction of the screen the sheet occupies when fully open. */
 export const SHEET_RATIO = 0.92;
 
@@ -46,6 +49,18 @@ interface DraggableSheetProps {
   onChange: (next: SheetState) => void;
   /** Measured height of the containing screen. Nothing renders until it is known. */
   height: number;
+  /**
+   * Measured height of the caller's own children, excluding the grabber.
+   *
+   * When given, the sheet opens to exactly that height and the third snap is dropped —
+   * there is nothing to show at it. The record sheet needs this because `full` was a
+   * fixed 97% of the screen reserved for settings that were never built, so expanding
+   * traded the map for ~400dp of empty background.
+   *
+   * Omitted, the original three-ratio behaviour is untouched — `app/choosing.tsx` shares
+   * this component and its trail list genuinely fills a third, taller snap.
+   */
+  contentHeight?: number;
   /** Overrides `PEEK_VISIBLE` for one instance — the record sheet is taller. */
   peekVisible?: number;
   /**
@@ -76,6 +91,7 @@ export function DraggableSheet({
   state,
   onChange,
   height,
+  contentHeight,
   peekVisible = PEEK_VISIBLE,
   aboveSheet,
   grabberLabel,
@@ -85,14 +101,28 @@ export function DraggableSheet({
   const styles = useStyles();
   const sheetH = height * SHEET_RATIO;
 
+  /**
+   * With a measured content height there are two snaps, not three, and the open one is as
+   * tall as what is actually inside it.
+   *
+   * The ratios below are the original behaviour and stay for callers that do not measure.
+   * Clamped at both ends: never past 97% of the sheet (the old `full`), and never so short
+   * that the open state would sit below `peek` and read as a collapse.
+   */
+  const measured = contentHeight != null && contentHeight > 0;
+
   const snapFor = useCallback(
     (s: SheetState) => {
       if (!sheetH) return 0;
       if (s === 'peek') return sheetH - peekVisible;
+      if (measured) {
+        const wanted = sheetH - (contentHeight! + GRABBER_H);
+        return Math.min(Math.max(wanted, sheetH * 0.03), sheetH - peekVisible);
+      }
       if (s === 'half') return sheetH * 0.46;
       return sheetH * 0.03;
     },
-    [sheetH, peekVisible],
+    [sheetH, peekVisible, measured, contentHeight],
   );
 
   const ty = useSharedValue(0);
@@ -103,19 +133,30 @@ export function DraggableSheet({
   }, [state, sheetH, snapFor, ty]);
 
   const cycle = useCallback(() => {
-    onChange(ORDER[(ORDER.indexOf(state) + 1) % ORDER.length]);
-  }, [state, onChange]);
+    // Two states when the content is measured: there is no third thing to show.
+    const order = measured ? ORDER.slice(0, 2) : ORDER;
+    const at = order.indexOf(state);
+    onChange(order[(at === -1 ? 0 : at + 1) % order.length]);
+  }, [state, onChange, measured]);
 
   const pan = Gesture.Pan()
     .onBegin(() => {
       startTy.value = ty.value;
     })
     .onUpdate((e) => {
-      const min = sheetH * 0.03;
+      // Measured sheets cannot be dragged past their own content into empty background.
+      const min = measured ? snapFor('half') : sheetH * 0.03;
       const max = sheetH - peekVisible;
       ty.value = Math.min(Math.max(startTy.value + e.translationY, min), max);
     })
     .onEnd(() => {
+      if (measured) {
+        // One midpoint between the only two snaps. The three-way thresholds below assume a
+        // `full` that does not exist here, and would strand a drag at a snap with nothing in it.
+        const mid = (snapFor('peek') + snapFor('half')) / 2;
+        runOnJS(onChange)(ty.value < mid ? 'half' : 'peek');
+        return;
+      }
       // Match the prototype's snap thresholds, measured from the sheet's top edge.
       const topRel = height - sheetH + ty.value;
       const next: SheetState =

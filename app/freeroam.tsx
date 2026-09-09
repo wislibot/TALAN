@@ -11,10 +11,18 @@
  * specifically because forcing that switch was its top complaint, and a hiker
  * checking distance at a junction should not have to give up the map to do it.
  *
- * The sheet ships two heights for now. `full` was specced to hold settings —
- * auto-pause, audio cues, power profiles, 留守人 — and every one of those is out of
- * scope for this build, so there is nothing behind that snap. `DraggableSheet` still
- * takes three states, so the tier drops in later without rework.
+ * The sheet has two snaps, and the open one is as tall as what is inside it.
+ *
+ * It used to have three. `full` was a fixed 97% of the screen reserved for settings —
+ * auto-pause, audio cues, power profiles, 留守人 — none of which were built, so expanding
+ * traded the map for about 400dp of empty background and showed the same six stats that
+ * `half` already showed. An empty tier is worse than no tier: on a safety app it costs the
+ * primary instrument at a junction and keeps Mapbox drawing a frame nobody is looking at.
+ *
+ * So the sheet now measures its children and opens to exactly that. What it opens to is
+ * chosen to answer a different question from `peek` rather than the same one at a larger
+ * size: peek says how far and how long, expanded says what the ground has done, where you
+ * are, and whether the recording is healthy.
  */
 import { Camera, MapView, UserLocation, UserTrackingMode } from '@rnmapbox/maps';
 import { router } from 'expo-router';
@@ -39,9 +47,11 @@ import {
 import { GpsHalo } from '@/components/record/GpsHalo';
 import { LiveTrackLayer } from '@/components/record/LiveTrackLayer';
 import { getSavedRoutes, type SavedRoute } from '@/lib/feed';
-import { PrimaryStat, StatGrid, formatDistance } from '@/components/record/RecordStats';
+import { PositionRow, PrimaryStat, StatGrid, formatDistance } from '@/components/record/RecordStats';
+import { TrackProfileCard } from '@/components/record/TrackProfileCard';
 import { HoldButton } from '@/components/trip/HoldButton';
 import { DraggableSheet, type SheetState } from '@/components/ui/DraggableSheet';
+import { degradedPct, getSessionExtent } from '@/lib/tracking/db';
 import { MapControls, nextFollowMode, type FollowMode } from '@/components/ui/MapControls';
 import { useToast } from '@/components/ui/Toast';
 import { useStrings } from '@/i18n';
@@ -100,6 +110,14 @@ export default function FreeroamScreen() {
 
   const [height, setHeight] = useState(0);
   const [sheetState, setSheetState] = useState<SheetState>('peek');
+  /**
+   * Height of the sheet's own children, so the sheet can open to exactly that.
+   *
+   * Recorded only while expanded: measuring at `peek` would capture the short layout and
+   * then open to it, which collapses the sheet onto itself.
+   */
+  const [contentH, setContentH] = useState<number | undefined>(undefined);
+  const [degraded, setDegraded] = useState(0);
 
   const rec = useTrackRecorder({
     notificationTitle: s.record.notificationTitle,
@@ -339,6 +357,30 @@ export default function FreeroamScreen() {
     });
   }, [pitch3d]);
 
+  /**
+   * Deliberately NOT on the 1 Hz stats poll.
+   *
+   * `getSessionProfile` samples in SQL across the whole session and `getSessionExtent` scans
+   * it; running either every second while recording would put a growing table scan on the
+   * battery that has to last the walk. Every 25 accepted points is roughly every couple of
+   * minutes on foot, which is faster than an elevation profile visibly changes.
+   */
+  const refreshKey = Math.floor((rec.stats?.point_count ?? 0) / 25);
+  const sessionId = rec.stats?.id ?? null;
+
+  useEffect(() => {
+    if (!sessionId || sheetState === 'peek') return;
+    let alive = true;
+    void getSessionExtent(sessionId)
+      .then((e) => {
+        if (alive) setDegraded(degradedPct(e));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [sessionId, refreshKey, sheetState]);
+
   const onLayout = (e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height);
 
   return (
@@ -422,6 +464,7 @@ export default function FreeroamScreen() {
       </Pressable>
 
       <DraggableSheet
+        contentHeight={contentH}
         state={sheetState}
         onChange={setSheetState}
         height={height}
@@ -448,14 +491,37 @@ export default function FreeroamScreen() {
           </>
         }
         grabberLabel={s.record.title}>
-        <View style={styles.sheetBody}>
+        <View
+          style={styles.sheetBody}
+          onLayout={(e) => {
+            // Only while expanded — see contentH.
+            if (sheetState !== 'peek') setContentH(e.nativeEvent.layout.height);
+          }}>
           {!permission?.granted && !live ? (
             // "0 m" is not information when there is no fix to measure with.
             <Text style={styles.blocked}>{s.record.noPermission}</Text>
           ) : sheetState === 'peek' ? (
-            <PrimaryStat session={rec.stats} elapsedMs={elapsedMs} />
+            <PrimaryStat session={rec.stats} elapsedMs={elapsedMs} live={live} />
           ) : (
-            <StatGrid session={rec.stats} elapsedMs={elapsedMs} />
+            <>
+              <StatGrid session={rec.stats} elapsedMs={elapsedMs} />
+
+              {/* The chart this screen never got. `TrackProfileCard` was written for the
+                  summary and its own header argues exactly this case — empty space under
+                  stats, and a chart rather than chrome to fill it. Mid-walk it answers what
+                  the map cannot: whether that was one long pull or three short ones. */}
+              {sessionId ? <TrackProfileCard sessionId={sessionId} refreshKey={refreshKey} /> : null}
+
+              {/* The number a rescue dispatcher asks for. */}
+              <PositionRow session={rec.stats} />
+
+              {/* The same sentence and the same rounding the summary uses — a safety app
+                  that says 3% here and 4% there has lied about its own GPS quality. Said
+                  now, while there is still time to step into open sky. */}
+              {degraded >= 5 ? (
+                <Text style={styles.hint}>{s.track.degradedNote.replace('{n}', String(degraded))}</Text>
+              ) : null}
+            </>
           )}
 
           {showHint ? <Text style={styles.hint}>{s.record.acquiring}</Text> : null}
