@@ -21,7 +21,16 @@ export const CREATE_SQL = [
   `  ascent_m           real    not null default 0,`,
   `  moving_ms          integer not null default 0,`,
   `  last_lat real, last_lng real, last_alt_m real, last_at integer,`,
-  `  last_batch_at      integer`,
+  `  last_batch_at      integer,`,
+  // When the location service last (re)started — the moment the GNSS lock went cold.
+  // Null on a row written before the column existed; read as `started_at` then.
+  `  service_started_at integer,`,
+  // Nullable on purpose: every track recorded before this column existed has no answer,
+  // and inventing one is worse than leaving it blank. No `check` here because only this
+  // app's own picker writes it — but the SERVER column is constrained (0006), so adding a
+  // fifth type to ACTIVITIES without widening that check makes every such track
+  // unpublishable. Change both together.
+  `  activity           text`,
   `);`,
   `create table if not exists track_points (`,
   `  session_id text    not null references track_sessions(id) on delete cascade,`,
@@ -51,6 +60,16 @@ export const ADDED_COLUMNS: { table: string; column: string; ddl: string }[] = [
     table: 'track_sessions',
     column: 'last_batch_at',
     ddl: 'alter table track_sessions add column last_batch_at integer',
+  },
+  {
+    table: 'track_sessions',
+    column: 'activity',
+    ddl: 'alter table track_sessions add column activity text',
+  },
+  {
+    table: 'track_sessions',
+    column: 'service_started_at',
+    ddl: 'alter table track_sessions add column service_started_at integer',
   },
 ];
 

@@ -59,7 +59,8 @@ export type Verdict =
 export function classify(
   fix: RawFix,
   anchor: AnchorPoint | null,
-  sessionStartedAt: number,
+  /** When the location service last started. See `warmupFromSession` in fold.ts. */
+  warmupFrom: number,
 ): Verdict {
   if (!Number.isFinite(fix.lat) || !Number.isFinite(fix.lng)) {
     return { keep: false, reason: 'nonfinite' };
@@ -67,8 +68,14 @@ export function classify(
 
   // A cold GNSS lock wanders for the first several seconds. Those fixes are real
   // readings of a position the walker was never at, and they land at the trailhead
-  // where the track is most looked at.
-  if (fix.at - sessionStartedAt < WARMUP_MS) {
+  // where the track is most looked at — or, after a resume, at the rest stop.
+  //
+  // Measured from the last SERVICE start, not the session start. Pause stops the
+  // service and resume restarts it, so the lock is cold again hours into a session;
+  // gating on `started_at` let those first fixes through as a new anchor. A fix
+  // stamped BEFORE the service started — a cached last-known position — comes out
+  // negative here and is dropped with them.
+  if (fix.at - warmupFrom < WARMUP_MS) {
     return { keep: false, reason: 'warmup' };
   }
 

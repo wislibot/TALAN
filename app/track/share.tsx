@@ -34,9 +34,8 @@ import { Icon } from '@/components/Icon';
 import { formatDistance, formatDuration, formatSessionDate } from '@/components/record/RecordStats';
 import { useToast } from '@/components/ui/Toast';
 import { useStrings } from '@/i18n';
-import { renderShareCard, type ShareFormat } from '@/lib/share/card';
+import { renderShareCard, type RenderedCard, type ShareFormat } from '@/lib/share/card';
 import { LINE_COLORS, LINE_STYLES, type LineColor } from '@/lib/share/lineStyle';
-import { STICKER_H, STICKER_W } from '@/lib/share/stickerLayout';
 import { getPointsSince, getSessionProfile, getSessionStats, type TrackSession } from '@/lib/tracking/db';
 import { boundsOfCoords } from '@/lib/tracking/project';
 import { DEFAULT_TRIM_M, prepareRoute, type Coord } from '@/lib/tracking/simplify';
@@ -66,8 +65,17 @@ export default function ShareCardScreen() {
   const [lineColor, setLineColor] = useState<LineColor>('white');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
 
-  const [cardUri, setCardUri] = useState<string | null>(null);
+  // The whole render result, not just the URI: a sticker's height depends on its route, and
+  // the preview box has to be shaped from the file that actually exists.
+  const [card, setCard] = useState<RenderedCard | null>(null);
   const [rendering, setRendering] = useState(true);
+  /** Every existing call site and disabled-guard reads this, unchanged. */
+  const cardUri = card?.uri ?? null;
+  // 9:16 before the first render lands, which is the card's own shape.
+  const previewAspect = card ? card.width / card.height : 9 / 16;
+  // A sticker runs from 9:16 down to 2.25:1. A fixed 8x12 grid only had square cells at
+  // one of those, and at the short end drew horizontal stripes instead of a checkerboard.
+  const checkRows = Math.max(1, Math.round(8 / previewAspect));
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -125,7 +133,7 @@ export default function ShareCardScreen() {
       const coords = route?.coords ?? [];
       const bounds = boundsOfCoords(coords);
       try {
-        const uri = await renderShareCard({
+        const rendered = await renderShareCard({
           coords,
           bounds: bounds ?? [0, 0, 0, 0],
           title,
@@ -136,7 +144,7 @@ export default function ShareCardScreen() {
           lineColor,
           format,
         });
-        if (alive) setCardUri(uri);
+        if (alive) setCard(rendered);
       } catch {
         if (alive) toast(s.shareCard.renderFailed);
       } finally {
@@ -243,14 +251,26 @@ export default function ShareCardScreen() {
           </View>
         </View>
 
-        <View style={[styles.preview, sticker && { aspectRatio: STICKER_W / STICKER_H }]}>
+        {/* Shaped from the rendered file. A sticker's height varies with its route, and a box
+            built from a fixed constant would letterbox the artwork — showing checkerboard bars
+            for dead space the export does not actually contain. Shaped from whatever file is
+            ON SCREEN, not from the format picked: while the next render is in flight the old
+            one is still showing, and the box has to fit that one. */}
+        <View style={[styles.preview, { aspectRatio: previewAspect }]}>
           {/* The checkerboard is how every image editor says "nothing here", and it is the
               fastest way to show a non-designer that the background really is absent rather
               than merely dark. */}
           {sticker ? (
             <View style={styles.checker} pointerEvents="none">
-              {Array.from({ length: 96 }, (_, i) => (
-                <View key={i} style={[styles.checkSq, ((i >> 3) + i) % 2 === 0 && styles.checkSqAlt]} />
+              {Array.from({ length: 8 * checkRows }, (_, i) => (
+                <View
+                  key={i}
+                  style={[
+                    styles.checkSq,
+                    { height: `${100 / checkRows}%` },
+                    ((i >> 3) + i) % 2 === 0 && styles.checkSqAlt,
+                  ]}
+                />
               ))}
             </View>
           ) : null}
@@ -453,7 +473,8 @@ const useStyles = makeStyles((c) => ({
     flexWrap: 'wrap',
     backgroundColor: '#3C403D',
   },
-  checkSq: { width: '12.5%', height: '8.3333%' },
+  /** Eight columns; the row count follows the box's shape so the squares stay square. */
+  checkSq: { width: '12.5%' },
   checkSqAlt: { backgroundColor: '#2E322F' },
   previewBusy: { position: 'absolute' },
 

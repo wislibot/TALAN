@@ -15,9 +15,10 @@
  */
 import { DatabaseSync } from 'node:sqlite';
 
+import { asActivity, formatPace, formatSpeed } from '../lib/tracking/activity';
 import { ASCENT_HYST_M, MIN_MOVE_M, WARMUP_MS } from '../lib/tracking/constants';
 import type { RawFix } from '../lib/tracking/filter';
-import { foldBatch, type FoldState } from '../lib/tracking/fold';
+import { foldBatch, warmupFromSession, type FoldState } from '../lib/tracking/fold';
 import {
   DEFAULT_TRIM_M,
   MAX_ROUTE_POINTS,
@@ -32,17 +33,23 @@ import {
   CORE_W,
   HALO_W,
   LINE_STYLES,
+  MARKER_CASING_W,
+  MARKER_R,
 } from '../lib/share/lineStyle';
 import {
+  INK_PAD,
+  ROUTE_PAD,
+  ROUTE_SIZE,
   STICKER_BRAND_Y,
   STICKER_H,
+  STICKER_INK_GAP,
   STICKER_LABEL_SIZE,
-  STICKER_ROUTE_TOP,
   STICKER_STAT_LABEL_Y,
   STICKER_STAT_VALUE_Y,
   STICKER_W,
   TEXT_CASING,
   TEXT_CASING_W,
+  stickerLayout,
 } from '../lib/share/stickerLayout';
 import { boundsOfCoords, projectTrack } from '../lib/tracking/project';
 import { smoothTrack } from '../lib/tracking/smooth';
@@ -64,7 +71,7 @@ function check(name: string, pass: boolean, detail: string) {
 
 function freshState(startedAt = START): FoldState {
   return {
-    startedAt,
+    warmupFrom: startedAt,
     anchor: null,
     ascent: { refM: null, ascentM: 0 },
     altWindow: [],
@@ -942,25 +949,9 @@ console.log('\nShare sticker — white text on no background at all');
     `${STICKER_LABEL_SIZE}px less a ${TEXT_CASING_W.label}px stroke both sides leaves ${STICKER_LABEL_SIZE - TEXT_CASING_W.label * 2}px of counter`,
   );
 
-  // C — geometry. The route box is 880 tall and sits at the top; everything after it has to
-  // clear it in order and still fit on the canvas.
-  const ROUTE_BOTTOM = STICKER_ROUTE_TOP + 880;
-  check(
-    'the sticker is ordered and fits its canvas',
-    ROUTE_BOTTOM < STICKER_STAT_VALUE_Y &&
-      STICKER_STAT_VALUE_Y < STICKER_STAT_LABEL_Y &&
-      STICKER_STAT_LABEL_Y < STICKER_BRAND_Y &&
-      STICKER_BRAND_Y < STICKER_H,
-    `route ends ${ROUTE_BOTTOM}, values ${STICKER_STAT_VALUE_Y}, labels ${STICKER_STAT_LABEL_Y}, mark ${STICKER_BRAND_Y}, canvas ${STICKER_H}`,
-  );
-
-  // D — the wordmark's descender plus its stroke must not fall off the bottom edge.
-  const MARK_DESCENT = 64 * 0.27;
-  check(
-    'the wordmark clears the bottom edge',
-    STICKER_BRAND_Y + MARK_DESCENT + TEXT_CASING_W.mark / 2 < STICKER_H,
-    `mark baseline ${STICKER_BRAND_Y} + descender + stroke sits ${(STICKER_H - STICKER_BRAND_Y - MARK_DESCENT - TEXT_CASING_W.mark / 2).toFixed(0)}px above ${STICKER_H}`,
-  );
+  // C and D used to assert fixed baselines against a fixed canvas. Both of those relationships
+  // now come out of `stickerLayout`, so they are asserted against the function in the crop block
+  // below rather than against the constants it derives from.
 
   // E — the sticker shares the card's width so every x-constant in card.tsx is reused rather
   // than duplicated. Changing this silently un-centres the route and all three stat columns.
@@ -968,6 +959,369 @@ console.log('\nShare sticker — white text on no background at all');
     'the sticker is the same width as the card',
     STICKER_W === 1080,
     `${STICKER_W}px, so the route translate and the three column centres carry over unchanged`,
+  );
+}
+
+console.log('\nShare sticker crop — the canvas follows the route, not the other way round');
+{
+  // `projectTrack` centres a route in its box, so a wide walk left ~480px of transparent nothing
+  // between the line and the stats — 39% of the canvas, on an image whose point is having no
+  // background. These assert the crop closes that without ever cutting into the drawing.
+
+  const BOX = { width: ROUTE_SIZE, height: ROUTE_SIZE, padTop: ROUTE_PAD, padRight: ROUTE_PAD, padBottom: ROUTE_PAD, padLeft: ROUTE_PAD };
+
+  /** A route of a given width:height, as a rectangle traced at the equator. */
+  const shaped = (aspect: number): Coord[] => [
+    [0, 0],
+    [aspect, 0],
+    [aspect, 1],
+    [0, 1],
+    [0, 0],
+  ];
+
+  const inkOf = (pts: { x: number; y: number }[]) => ({
+    top: Math.min(...pts.map((q) => q.y)) - INK_PAD,
+    bottom: Math.max(...pts.map((q) => q.y)) + INK_PAD,
+  });
+
+  // A — the visible gap is the same for every route shape. This is the assert that fails if the
+  // quantising remainder ever leaks back in above the stats instead of below the wordmark.
+  let gapWorst = '';
+  let gapOff = 0;
+  for (const aspect of [6, 4, 2, 1, 0.5]) {
+    const coords = shaped(aspect);
+    const pts = projectTrack(coords, boundsOfCoords(coords)!, BOX);
+    const layout = stickerLayout(pts);
+    const gap = layout.valueY - (inkOf(pts).bottom - layout.routeDy);
+    if (Math.abs(gap - STICKER_INK_GAP) > Math.abs(gapOff)) {
+      gapOff = gap - STICKER_INK_GAP;
+      gapWorst = `${aspect}:1 off by ${gapOff.toFixed(1)}`;
+    }
+  }
+  check(
+    'the route-to-stats gap is identical whatever the route shape',
+    Math.abs(gapOff) < 0.001,
+    gapOff === 0 ? `exactly ${STICKER_INK_GAP}px for every shape tested` : gapWorst,
+  );
+
+  // B — that gap is DERIVED from the layout it replaced, not typed in. Moving a baseline or the
+  // route padding cannot silently change the spacing somebody sees.
+  check(
+    'the gap is derived from the layout, not a magic number',
+    STICKER_INK_GAP === STICKER_STAT_VALUE_Y - (ROUTE_SIZE - ROUTE_PAD) - INK_PAD,
+    `${STICKER_INK_GAP} = ${STICKER_STAT_VALUE_Y} - ${ROUTE_SIZE - ROUTE_PAD} - ${INK_PAD}`,
+  );
+
+  // C — ink is measured, not points. The MARKERS reach further than the line: r18 with a 14-wide
+  // casing is 25, against the line casing's 14. Fails the moment somebody enlarges a marker.
+  check(
+    'the crop measures drawn ink, not path points',
+    INK_PAD === MARKER_R + MARKER_CASING_W / 2 && INK_PAD >= CASING_W / 2,
+    `${INK_PAD}px — the marker (${MARKER_R} + ${MARKER_CASING_W / 2}) reaches past the line casing (${CASING_W / 2})`,
+  );
+
+  // D — nothing is ever clipped, at either end, for any shape.
+  let clipped = '';
+  for (const aspect of [6, 4, 2, 1, 0.5]) {
+    const coords = shaped(aspect);
+    const pts = projectTrack(coords, boundsOfCoords(coords)!, BOX);
+    const layout = stickerLayout(pts);
+    const ink = inkOf(pts);
+    if (layout.routeDy < 0 || ink.top - layout.routeDy < 0) clipped = `${aspect}:1`;
+  }
+  check(
+    'no route is ever cropped into',
+    clipped === '',
+    clipped === '' ? 'ink top stays at or below zero after the shift, every shape' : `clipped at ${clipped}`,
+  );
+
+  // E — the canvas is quantised, ordered, and NEVER taller than the fixed layout it replaces,
+  // which is what keeps every contrast and clearance figure measured against the old one valid.
+  const MARK_DESCENT = 64 * 0.27;
+  let bad = '';
+  const heights: number[] = [];
+  // Out to the extremes: nothing clamps the height any more, so this sweep IS the ceiling.
+  for (const aspect of [100, 20, 6, 4, 2, 1, 0.5, 0.1, 0.01]) {
+    const coords = shaped(aspect);
+    const pts = projectTrack(coords, boundsOfCoords(coords)!, BOX);
+    const l = stickerLayout(pts);
+    heights.push(l.height);
+    const ordered = l.valueY < l.labelY && l.labelY < l.brandY && l.brandY < l.height;
+    const clears = l.brandY + MARK_DESCENT + TEXT_CASING_W.mark / 2 < l.height;
+    if (l.height % 120 !== 0 || l.height > STICKER_H || !ordered || !clears) bad = `${aspect}:1`;
+  }
+  check(
+    'the canvas is quantised, ordered, and never grows',
+    bad === '',
+    bad === '' ? `heights ${heights.join(', ')} — all multiples of 120, all <= ${STICKER_H}` : `wrong at ${bad}`,
+  );
+
+  // F — it actually crops. A wide route is the case that motivated this; if it still comes back
+  // near the old fixed height the whole change is inert.
+  const wide = shaped(4);
+  const widePts = projectTrack(wide, boundsOfCoords(wide)!, BOX);
+  const wideH = stickerLayout(widePts).height;
+  check(
+    'a wide route yields a visibly shorter sticker',
+    wideH <= 840,
+    `4:1 route gives ${wideH}px against the old fixed ${STICKER_H}px`,
+  );
+
+  // G — a track with nothing drawable still produces a valid sticker rather than a special case.
+  const empty = stickerLayout([]);
+  check(
+    'a routeless track still lays out',
+    empty.height % 120 === 0 && empty.valueY < empty.brandY && empty.brandY < empty.height,
+    `stats-and-wordmark only, ${empty.height}px tall`,
+  );
+}
+
+console.log('\nMoving time — a stop must not be credited as motion');
+{
+  // The jitter gate drops stationary fixes WITHOUT advancing the anchor, so the first fix after
+  // a rest arrives with the whole rest behind it. `verdict.moving` takes the max of the Doppler
+  // reading and the implied speed — right for labelling a point, wrong for paying out the
+  // interval behind it — so a rest used to be certified as walking by the single fix that ended
+  // it. Nothing divided by movingMs until a pace tile did, which is why it went unseen.
+
+  const WALK_MS = 1.4;
+  const STEP_M = WALK_MS * 3;
+  const REST_M = 19 * STEP_M;
+
+  // Walk 57 s, stand 60 s, walk 57 s. The standing fixes wander 0.8 m, well under MIN_MOVE_M, so
+  // every one of them is dropped — while the phone still reports a Doppler speed, as it does
+  // when somebody shifts their weight waiting at a light.
+  const fixes: RawFix[] = [
+    ...Array.from({ length: 20 }, (_, i) => fix(i, { northM: i * STEP_M, speedMs: WALK_MS })),
+    ...Array.from({ length: 20 }, (_, i) =>
+      fix(20 + i, { northM: REST_M + (i % 2 ? 0.8 : -0.8), speedMs: 0.9 }),
+    ),
+    ...Array.from({ length: 20 }, (_, i) =>
+      fix(40 + i, { northM: REST_M + (i + 1) * STEP_M, speedMs: WALK_MS }),
+    ),
+  ];
+
+  const movingS = foldBatch(freshState(), fixes).state.movingMs / 1000;
+  check(
+    'a 60 s rest is not counted as moving time',
+    movingS <= 140,
+    `${movingS.toFixed(0)} s credited across a 177 s stop-and-go walk — crediting on the fix's ` +
+      `own speed paid the rest out in full and returned 177`,
+  );
+
+  // The other half, and the assert that fails if the gate or the cap is ever tightened too far:
+  // this is a correction to stopped time, not a tax on moving time.
+  check(
+    'real walking is still credited',
+    movingS >= 100,
+    `${movingS.toFixed(0)} s — 114 s of walking plus the 3 s it took to cover the fix that ended the rest`,
+  );
+
+  const solid = Array.from({ length: 60 }, (_, i) =>
+    fix(i, { northM: i * STEP_M, speedMs: WALK_MS }),
+  );
+  const solidS = foldBatch(freshState(), solid).state.movingMs / 1000;
+  check(
+    'an unbroken walk is credited in full',
+    solidS >= 170,
+    `${solidS.toFixed(0)} s of the 177 s walked without stopping`,
+  );
+
+  // A delivery gap somebody walked straight through — a screen lock, a service restart. The
+  // implied speed across it is a walking speed, so all of it is motion, and it has to be
+  // credited in FULL: a pace tile divides this interval's 200 m by whatever time is credited
+  // for it. An earlier version capped the interval at 30 s and kept the distance, which turned
+  // a two-minute lock into 6.7 m/s on a hike.
+  const before = Array.from({ length: 20 }, (_, i) =>
+    fix(i, { northM: i * STEP_M, speedMs: WALK_MS }),
+  );
+  const after = { ...fix(20, { northM: REST_M + 200, speedMs: WALK_MS }), at: fix(19).at + 120_000 };
+  const gapOut = foldBatch(freshState(), [...before, after]).state;
+  const gapS = gapOut.movingMs / 1000;
+  const gapRate = gapOut.distanceM / gapS;
+  check(
+    'a gap walked through is credited in full, so the pace stays possible',
+    Math.abs(gapS - 177) < 1 && gapRate < 2,
+    `${gapS.toFixed(0)} s for 57 s walked + a 120 s lock, averaging ${gapRate.toFixed(2)} m/s over ${gapOut.distanceM.toFixed(0)} m`,
+  );
+
+  // A steep, slow climb: 10 m of progress every 23 s while the fix's own Doppler reads 0.8 m/s.
+  // Implied speed is under the threshold on EVERY interval, so crediting on it alone recorded
+  // an hour of climbing as no moving time at all. Each interval is now credited the time its
+  // distance takes at the Doppler speed, so the rate comes out as exactly what the phone read.
+  const climb = Array.from({ length: 30 }, (_, i) =>
+    fix(i, { northM: i * 10, speedMs: 0.8, dtMs: 23_000 }),
+  );
+  const climbOut = foldBatch(freshState(), climb).state;
+  const climbRate = climbOut.distanceM / (climbOut.movingMs / 1000);
+  check(
+    'a slow climb below the threshold is still credited, at the speed the phone read',
+    climbOut.movingMs > 0 && Math.abs(climbRate - 0.8) < 0.01,
+    `${(climbOut.movingMs / 1000).toFixed(0)} s over ${climbOut.distanceM.toFixed(0)} m -> ${climbRate.toFixed(3)} m/s against a Doppler of 0.8`,
+  );
+}
+
+console.log('\nPace and speed — a rate is shown only when it means something');
+{
+  // These replace ONE stat cell for a run or a ride. Their whole job is dividing by
+  // moving time, so they inherit every degenerate case that division has, and the app's
+  // standing rule is that a figure the source does not carry does not appear.
+
+  const KM = 1000;
+
+  check(
+    'a run pace reads in minutes per kilometre',
+    formatPace(5 * KM, 25 * 60_000) === '5:00 /km' && formatPace(KM, 5.5 * 60_000) === '5:30 /km',
+    `5 km in 25:00 -> ${formatPace(5 * KM, 25 * 60_000)}, 1 km in 5:30 -> ${formatPace(KM, 5.5 * 60_000)}`,
+  );
+
+  check(
+    'a ride speed reads in kilometres per hour',
+    formatSpeed(20 * KM, 60 * 60_000) === '20.0 km/h' && formatSpeed(30 * KM, 90 * 60_000) === '20.0 km/h',
+    `20 km in an hour and 30 km in 90 min both -> ${formatSpeed(20 * KM, 60 * 60_000)}`,
+  );
+
+  // Seconds are rounded before the split. `Math.round(sec % 60)` gives `5:60 /km` at
+  // 5:59.6, which is not a time.
+  check(
+    'a pace never renders sixty seconds',
+    !/:60/.test(
+      Array.from({ length: 4000 }, (_, i) => formatPace(KM, 300_000 + i * 37)).join(' '),
+    ),
+    '4000 paces across a 2.5-minute sweep, none of them ending :60',
+  );
+
+  // The degenerate set. Zero distance and zero time are the first second of every
+  // recording; a negative or NaN is what a corrupted row would hand over.
+  const degenerate: [string, number | null, number | null][] = [
+    ['no distance yet', 0, 60_000],
+    ['under the 50 m floor', 40, 60_000],
+    ['no moving time yet', 5000, 0],
+    ['null distance', null, 60_000],
+    ['null moving time', 5000, null],
+    ['negative distance', -100, 60_000],
+    ['NaN distance', NaN, 60_000],
+  ];
+  const bad = degenerate.filter(
+    ([, d, m]) => formatPace(d, m) !== '—' || formatSpeed(d, m) !== '—',
+  );
+  check(
+    'every degenerate input renders an em dash, not a number',
+    bad.length === 0,
+    bad.length === 0
+      ? `${degenerate.length} cases: ${degenerate.map(([n]) => n).join(', ')}`
+      : `leaked a number for: ${bad.map(([n]) => n).join(', ')}`,
+  );
+
+  // Only the PACE is capped, and only because `600:00 /km` is a wider cell that says the
+  // same nothing as an em dash. A speed has no such ceiling: 0.1 km/h is a slow reading,
+  // not an unreadable one, and against moving time it is a real thing to have measured.
+  check(
+    'a walking pace past the cap dashes, while the same speed still reads',
+    formatPace(100, 60 * 60_000) === '—' && formatSpeed(100, 60 * 60_000) === '0.1 km/h',
+    `100 m in an hour -> pace ${formatPace(100, 60 * 60_000)}, speed ${formatSpeed(100, 60 * 60_000)}`,
+  );
+
+  // The 50 m floor exists so the first two fixes of a run do not swing the tile between
+  // 2:00 and 20:00 while somebody watches. Just past it, a real figure must appear.
+  check(
+    'a rate appears as soon as there is enough distance for one',
+    formatPace(60, 20_000) !== '—' && formatSpeed(60, 20_000) !== '—',
+    `60 m in 20 s -> ${formatPace(60, 20_000)}, ${formatSpeed(60, 20_000)}`,
+  );
+
+  // The label is picked, never inferred, and a stored value can outlive the version that
+  // wrote it — so anything unrecognised has to degrade to null rather than reach a UI.
+  check(
+    'an unknown stored activity degrades to null',
+    asActivity('run') === 'run' &&
+      asActivity('ski') === null &&
+      asActivity(null) === null &&
+      asActivity(undefined) === null,
+    `'run' kept, 'ski' from some future build dropped, null and undefined pass through`,
+  );
+}
+
+console.log('\nWarm-up — measured from the last service start, not the session start');
+{
+  // Pause stops the location service and resume restarts it, so the GNSS lock is cold again
+  // hours into a session. Gating warm-up on `started_at` let the first post-resume fixes
+  // through, and the first of them became the new anchor. These fold one real pause and
+  // resume, deriving the warm-up reference from the session ROW exactly as db.ts does.
+
+  const WALK = 1.4;
+  const STEP = WALK * 3;
+
+  // Walk for a minute past the session's own warm-up, then stop.
+  const leg = Array.from({ length: 20 }, (_, i) => fix(i, { northM: i * STEP, speedMs: WALK }));
+  const paused = foldBatch(freshState(), leg).state;
+  const stoppedM = 19 * STEP;
+  const resumeAt = leg[leg.length - 1].at + 2 * 3_600_000;
+
+  // A cold lock after the restart. Good-looking accuracy, well inside ACC_DEGRADED_M, and
+  // wandering 60–70 m in 3 s — about 23 m/s, under the 35 m/s gate. Nothing but warm-up can
+  // catch these: they pass every other test the filter has.
+  const cold: RawFix[] = [2, 5, 8, 11, 14].map((s, k) => ({
+    ...fix(0, { northM: stoppedM + (k % 2 ? -10 : 60), speedMs: 0, accM: 8 }),
+    at: resumeAt + s * 1_000,
+  }));
+  // Then settled, walking on from where they stopped.
+  const settled: RawFix[] = Array.from({ length: 10 }, (_, i) => ({
+    ...fix(0, { northM: stoppedM + (i + 1) * STEP, speedMs: WALK }),
+    at: resumeAt + WARMUP_MS + 1_000 + i * 3_000,
+  }));
+
+  // The session row after the resume stamped it, and the same row from a database that
+  // predates the column.
+  const resumedRow = { started_at: START, service_started_at: resumeAt };
+  const legacyRow = { started_at: START, service_started_at: null };
+
+  const resumed = foldBatch({ ...paused, warmupFrom: warmupFromSession(resumedRow) }, [
+    ...cold,
+    ...settled,
+  ]);
+  const coldKept = resumed.points.filter((p) => p.at - resumeAt < WARMUP_MS).length;
+  const addedM = resumed.state.distanceM - paused.distanceM;
+
+  check(
+    'fixes inside the warm-up after a resume are dropped',
+    coldKept === 0,
+    `${cold.length} cold-lock fixes in the first ${WARMUP_MS / 1000} s after resuming -> ${coldKept} kept`,
+  );
+
+  check(
+    'the walk after the warm-up is still recorded',
+    resumed.points.length === settled.length && Math.abs(addedM - settled.length * STEP) < 0.5,
+    `${resumed.points.length} of ${settled.length} settled fixes kept, adding ${addedM.toFixed(1)} m ` +
+      `for ${(settled.length * STEP).toFixed(1)} m walked`,
+  );
+
+  // The contrast, which is what makes the two checks above mean anything: the SAME fixes,
+  // measured from the session start, sail through and invent distance.
+  const legacy = foldBatch({ ...paused, warmupFrom: START }, [...cold, ...settled]);
+  const legacyAddedM = legacy.state.distanceM - paused.distanceM;
+  check(
+    'measured from the session start, the same fixes would have invented distance',
+    legacy.points.some((p) => p.at - resumeAt < WARMUP_MS) && legacyAddedM > addedM + 100,
+    `from started_at: +${legacyAddedM.toFixed(0)} m for the same ${(settled.length * STEP).toFixed(0)} m walked`,
+  );
+
+  // A row written before the column existed — including a recording that was already open
+  // when the app updated — must behave exactly as it did before, not lose its warm-up.
+  check(
+    'a row that predates the column falls back to the session start',
+    warmupFromSession(legacyRow) === START && warmupFromSession(resumedRow) === resumeAt,
+    `null -> started_at (${START}); stamped -> the resume (${resumeAt})`,
+  );
+
+  // A cached last-known position the OS hands over at start is stamped BEFORE the service
+  // started. It is not fresh, and must not become the anchor either.
+  const cached = { ...fix(0, { northM: stoppedM + 300, speedMs: 0 }), at: resumeAt - 90_000 };
+  const cachedOut = foldBatch({ ...paused, warmupFrom: resumeAt }, [cached]);
+  check(
+    'a fix timestamped before the service started is dropped',
+    cachedOut.points.length === 0 && cachedOut.state.distanceM === paused.distanceM,
+    `a position from 90 s before the restart, 300 m away -> ${cachedOut.points.length} kept`,
   );
 }
 

@@ -9,7 +9,7 @@
  *
  * Pure: no I/O, no clock, no randomness. Same input, same output, always.
  */
-import { ALT_SMOOTH_N } from './constants';
+import { ALT_SMOOTH_N, MAX_SPEED_MS, STILL_SPEED_MS } from './constants';
 import { classify, type AnchorPoint, type RawFix } from './filter';
 import { accumulateAscent, smoothAltitude, type AscentState } from './stats';
 
@@ -34,7 +34,11 @@ export interface NewPoint {
  * task may be a fresh JS context every time it fires.
  */
 export interface FoldState {
-  startedAt: number;
+  /**
+   * When the location service last started; fixes inside the warm-up window after it are
+   * dropped. Not the session start — see `warmupFromSession`.
+   */
+  warmupFrom: number;
   anchor: AnchorPoint | null;
   ascent: AscentState;
   /** Raw altitudes for the median window, oldest first, at most ALT_SMOOTH_N. */
@@ -51,6 +55,22 @@ export interface FoldOutput {
   dropped: number;
 }
 
+/**
+ * The warm-up reference for a stored session.
+ *
+ * Its last service start, because that is when the GNSS lock went cold: pause stops the
+ * service and resume and crash recovery restart it, hours after `started_at`. Falls back
+ * to the session start for a row written before `service_started_at` existed — including
+ * a recording that was already open when the app updated, which then behaves exactly as
+ * it did before.
+ *
+ * Here rather than inline in `db.ts` so `scripts/track-check.ts` can run it under node:
+ * this line is the entire fix, and reading `started_at` again is the regression.
+ */
+export function warmupFromSession(s: { started_at: number; service_started_at: number | null }): number {
+  return s.service_started_at ?? s.started_at;
+}
+
 export function foldBatch(state: FoldState, fixes: RawFix[]): FoldOutput {
   let { anchor, ascent, distanceM, movingMs, pointCount, nextSeq } = state;
   const altWindow = [...state.altWindow];
@@ -58,7 +78,7 @@ export function foldBatch(state: FoldState, fixes: RawFix[]): FoldOutput {
   let dropped = 0;
 
   for (const fix of fixes) {
-    const verdict = classify(fix, anchor, state.startedAt);
+    const verdict = classify(fix, anchor, state.warmupFrom);
     if (!verdict.keep) {
       dropped += 1;
       continue;
@@ -69,7 +89,35 @@ export function foldBatch(state: FoldState, fixes: RawFix[]): FoldOutput {
     // is honest — but a multipath jump must not be added to the number on screen.
     if (verdict.valid && anchor !== null) {
       distanceM += verdict.movedM;
-      if (verdict.moving) movingMs += fix.at - anchor.at;
+
+      // Moving time is credited per interval, and NOT on `verdict.moving`.
+      //
+      // `moving` takes the max of the fix's own Doppler reading and the implied speed, because
+      // Android reports a structural 0.0 for a fix that carries no speed — see filter.ts. That is
+      // right for labelling the point, and wrong for paying out the interval behind it: standing
+      // at a light, every fix is dropped by the jitter gate WITHOUT advancing the anchor, so the
+      // one fix that finally moves arrives with a healthy Doppler reading and a 40-second gap
+      // behind it. Taking the max credited all forty seconds as walking.
+      //
+      // So the two readings answer different questions. Implied speed is distance over the WHOLE
+      // interval: when it clears the threshold the stretch was, on average, motion, and all of it
+      // is credited — including a screen-lock gap somebody walked straight through. When it does
+      // not but the fix's own Doppler does, the walker is moving NOW after mostly not moving, and
+      // the honest credit is the time it takes to cover this interval's distance at the speed the
+      // fix reports: a rest then 4 m at 1.4 m/s buys 3 s, not the rest.
+      //
+      // Either way the credited time is the one the interval's distance was covered in, which
+      // is the property a pace tile needs. An earlier version capped the interval at 30 s instead;
+      // that clipped the time and kept the distance, so a ten-minute lock walked through came out
+      // as 500 m in 30 s — an impossible pace on a headline number.
+      const dtMs = fix.at - anchor.at;
+      // Clamped so a one-off Doppler spike cannot shrink the credit to nothing.
+      const doppler = Math.min(fix.speedMs ?? 0, MAX_SPEED_MS);
+      if ((verdict.impliedSpeedMs ?? 0) >= STILL_SPEED_MS) movingMs += dtMs;
+      else if (doppler >= STILL_SPEED_MS) {
+        // `min` for a zero-length interval, where implied speed is null rather than large.
+        movingMs += Math.min(dtMs, Math.round((verdict.movedM / doppler) * 1000));
+      }
     }
 
     if (fix.altM !== null && Number.isFinite(fix.altM)) {
@@ -96,7 +144,7 @@ export function foldBatch(state: FoldState, fixes: RawFix[]): FoldOutput {
 
   return {
     state: {
-      startedAt: state.startedAt,
+      warmupFrom: state.warmupFrom,
       anchor,
       ascent,
       altWindow,

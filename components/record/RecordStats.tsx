@@ -10,6 +10,12 @@
  * 3,000 m scramble is noise. Elevation is the second-class citizen everywhere else
  * and a primary concern here.
  *
+ * That argument is true of scrambles and false of a flat 5 km along a river, which is
+ * why exactly ONE cell now follows the activity the walker picked. Five of the six are
+ * identical for every type, and hike and walk are byte-identical to what shipped before
+ * the label existed, so the default path has no visual diff. Sunset and Altitude never
+ * move whatever the activity is — they are safety instruments, not sport trivia.
+ *
  * Values use the mono type tokens. They change every second, and proportional digits
  * make a number jitter sideways as it counts — mono keeps the columns still.
  */
@@ -19,6 +25,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { useToast } from '@/components/ui/Toast';
 import { useStrings } from '@/i18n';
+import { formatPace, formatSpeed } from '@/lib/tracking/activity';
 import type { TrackSession } from '@/lib/tracking/db';
 import { makeStyles, useColors } from '@/state/ThemeContext';
 import { type } from '@/theme/typography';
@@ -185,7 +192,19 @@ export function StatGrid({ session, elapsedMs }: StatsProps) {
     { label: s.record.distance, value: formatDistance(session?.distance_m ?? 0) },
     { label: s.record.elapsed, value: formatDuration(elapsedMs) },
     { label: s.record.moving, value: formatDuration(session?.moving_ms ?? 0) },
-    { label: s.record.ascent, value: `${Math.round(session?.ascent_m ?? 0)} m` },
+    // The one cell that follows the activity. Units follow it too: min/km is what
+    // runners read, km/h is what cyclists read, and walking gets neither.
+    session?.activity === 'run'
+      ? {
+          label: s.record.pace,
+          value: formatPace(session.distance_m, session.moving_ms),
+        }
+      : session?.activity === 'ride'
+        ? {
+            label: s.record.speed,
+            value: formatSpeed(session.distance_m, session.moving_ms),
+          }
+        : { label: s.record.ascent, value: `${Math.round(session?.ascent_m ?? 0)} m` },
     {
       label: s.record.altitude,
       // Omitted rather than guessed when there is no reading — the app's rule is that

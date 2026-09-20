@@ -617,6 +617,29 @@ export const en = {
     elapsed: 'Total time',
     moving: 'Moving time',
     ascent: 'Total climb',
+    /**
+     * The two labels that take Total climb's place, for a run and for a ride.
+     *
+     * The unit lives in the value here, not the label, because every other cell in the
+     * grid does that and a lone bare number beside `2.00 km` reads as a different kind
+     * of figure. Both are against MOVING time, which is the convention every running app
+     * uses and the reason the moving-time fix had to land before these could exist.
+     */
+    pace: 'Pace',
+    speed: 'Speed',
+
+    /**
+     * What the walker says the track is, before they start it.
+     *
+     * Picked, never detected — see `lib/tracking/activity.ts` for why. Four types and no
+     * "other": a fifth chip that means nothing would be the one people tap to avoid
+     * choosing, and the value would then have to be handled everywhere as a third kind
+     * of null.
+     */
+    activityHike: 'Hike',
+    activityWalk: 'Walk',
+    activityRun: 'Run',
+    activityRide: 'Ride',
     altitude: 'Altitude now',
     /**
      * Sunset where the walker is, computed offline. It replaced a "Points" cell that showed
@@ -1185,7 +1208,9 @@ export const zh: Strings = {
     start: '開始記錄',
     pause: '暫停',
     resume: '繼續',
-    finish: '我走完了',
+    // Was 我走完了 — "I have finished WALKING", which stopped being true the moment the
+    // activity picker offered a ride. 我完成了 says exactly what the English does.
+    finish: '我完成了',
     finishHint: '長按結束並儲存',
     discard: '捨棄這條軌跡',
 
@@ -1193,6 +1218,13 @@ export const zh: Strings = {
     elapsed: '總時間',
     moving: '移動時間',
     ascent: '總爬升',
+    pace: '配速',
+    speed: '均速',
+
+    activityHike: '登山',
+    activityWalk: '散步',
+    activityRun: '跑步',
+    activityRide: '騎車',
     altitude: '目前海拔',
     sunset: '日落',
 

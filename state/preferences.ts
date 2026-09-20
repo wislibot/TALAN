@@ -73,3 +73,12 @@ export const BASEMAP_KEY = 'talan.basemap.v1';
  * tiles and GPU on a phone that may be the only way home.
  */
 export const PITCH3D_KEY = 'talan.pitch3d.v1';
+/**
+ * The activity chosen for the last recording, offered again as the default.
+ *
+ * Most people do the same thing most weeks, so remembering it turns a required tap into
+ * an optional one. It lives here rather than in `ThemeContext` because it is not a theme
+ * and only one screen reads it — the provider would be three more values threaded through
+ * a memo for a string that changes once a fortnight.
+ */
+export const ACTIVITY_KEY = 'talan.activity.v1';

@@ -229,6 +229,7 @@ export default function ReportScreen() {
       distanceM: session?.distance_m ?? null,
       ascentM: session?.ascent_m ?? null,
       movingMs: session?.moving_ms ?? null,
+      activity: session?.activity ?? null,
       // Only ever the prepared line: trimmed and simplified, never the raw track.
       route: shareRoute && preparedRoute && preparedRoute.coords.length > 1 ? preparedRoute : null,
     });

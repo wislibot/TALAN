@@ -51,12 +51,15 @@ import { PositionRow, PrimaryStat, StatGrid, formatDistance } from '@/components
 import { TrackProfileCard } from '@/components/record/TrackProfileCard';
 import { HoldButton } from '@/components/trip/HoldButton';
 import { DraggableSheet, type SheetState } from '@/components/ui/DraggableSheet';
+import { ACTIVITIES, type Activity } from '@/lib/tracking/activity';
 import { degradedPct, getSessionExtent } from '@/lib/tracking/db';
 import { MapControls, nextFollowMode, type FollowMode } from '@/components/ui/MapControls';
 import { useToast } from '@/components/ui/Toast';
 import { useStrings } from '@/i18n';
+import type { Strings } from '@/i18n/strings';
 import { useMapStyle } from '@/hooks/use-map-style';
 import { useTrackRecorder } from '@/lib/tracking/useTrackRecorder';
+import { ACTIVITY_KEY, readPreference, writePreference } from '@/state/preferences';
 import { makeStyles, useColors, useTheme } from '@/state/ThemeContext';
 import { radius, tint } from '@/theme/tokens';
 import { type } from '@/theme/typography';
@@ -68,9 +71,15 @@ import { type } from '@/theme/typography';
  * plus the bottom inset. The first version used the sheet's 112pt default and clipped
  * the Start button clean off the bottom of the screen.
  */
-const PEEK_IDLE = 196;
-/** Recording puts pause and finish in a row, so it needs no more height than idle. */
 const PEEK_LIVE = 196;
+/**
+ * Idle adds the activity chips above Start: chip 44 + the controls column's own gap 10.
+ *
+ * Not folded into one number, because that is how it was missed the first time. The
+ * chips shipped with the peek left at 196, and Start — the only button on the screen —
+ * sat half off the bottom edge until a device screenshot showed it.
+ */
+const PEEK_IDLE = PEEK_LIVE + 44 + 10;
 /** An optional line ("Finding you…") must not push the control toward the edge. */
 const PEEK_HINT = 30;
 
@@ -98,6 +107,17 @@ const SHEET_SHARE = 1.5;
  * a back gesture from the summary belongs on Trips, not on a finished recorder.
  */
 const SUMMARY_DELAY_MS = 900;
+
+/**
+ * Chip labels, by type. A lookup rather than four ternaries, and a function of `s` rather
+ * than a frozen map so it re-reads when the language changes.
+ */
+const ACTIVITY_LABELS: Record<Activity, (s: Strings) => string> = {
+  hike: (s) => s.record.activityHike,
+  walk: (s) => s.record.activityWalk,
+  run: (s) => s.record.activityRun,
+  ride: (s) => s.record.activityRide,
+};
 
 export default function FreeroamScreen() {
   const insets = useSafeAreaInsets();
@@ -191,6 +211,23 @@ export default function FreeroamScreen() {
   const [followRoute, setFollowRoute] = useState<SavedRoute | null>(null);
   const [routes, setRoutes] = useState<SavedRoute[]>([]);
   const [picking, setPicking] = useState(false);
+
+  /**
+   * What this recording is. Read back synchronously and defaulted to the last one used,
+   * because most people do the same thing most weeks — that turns a required tap into an
+   * optional one, and the chips are already showing the right answer when the sheet opens.
+   *
+   * It reaches `createSession` and stops there. The recorder's sampling, the jitter gate
+   * and the ascent hysteresis are NOT keyed off it: tuning the instrument to what somebody
+   * said they were doing is how a mislabelled walk becomes a mis-measured one.
+   */
+  const [activity, setActivityState] = useState<Activity>(() =>
+    readPreference(ACTIVITY_KEY, ACTIVITIES, 'hike'),
+  );
+  const setActivity = useCallback((next: Activity) => {
+    setActivityState(next);
+    writePreference(ACTIVITY_KEY, next);
+  }, []);
 
   // Read once on mount rather than when the picker opens: it is a handful of rows, and
   // the button should already know whether it has anything to offer.
@@ -292,7 +329,7 @@ export default function FreeroamScreen() {
   const onStart = async () => {
     // The parameter has been on `start()` since the recorder was written and no caller
     // ever supplied one. This is it.
-    const outcome = await rec.start(followRoute?.id ?? null);
+    const outcome = await rec.start(followRoute?.id ?? null, activity);
     if (!outcome.ok) {
       toast(s.record.noPermission);
       return;
@@ -569,6 +606,26 @@ export default function FreeroamScreen() {
               </>
             ) : !live ? (
               <>
+                {/* Four chips rather than a modal. The list is short, fixed and already
+                    showing the answer, so a sheet would add a tap to change nothing.
+                    The row is NOT free: it costs 54pt of peek, paid for in PEEK_IDLE. */}
+                <View style={styles.activityRow}>
+                  {ACTIVITIES.map((a) => (
+                    <Pressable
+                      key={a}
+                      onPress={() => setActivity(a)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: a === activity }}
+                      style={[styles.activityChip, a === activity && styles.activityChipOn]}>
+                      <Text
+                        style={[styles.activityText, a === activity && styles.activityTextOn]}
+                        numberOfLines={1}>
+                        {ACTIVITY_LABELS[a](s)}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+
                 <Pressable
                   onPress={permission?.granted ? onStart : () => void requestPermission()}
                   accessibilityRole="button"
@@ -674,6 +731,17 @@ export default function FreeroamScreen() {
 }
 
 const useStyles = makeStyles((c) => ({
+  // No margin of its own: `controls` already spaces its children by 10, and a second 10
+  // here was height the peek budget did not know about.
+  activityRow: { flexDirection: 'row', gap: 8 },
+  activityChip: {
+    flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center',
+    borderRadius: radius.md, backgroundColor: c.card, borderWidth: 1, borderColor: c.line,
+  },
+  activityChipOn: { borderColor: c.acc, backgroundColor: tint(c.acc, 0.12) },
+  activityText: { ...type.label, color: c.tsec },
+  activityTextOn: { color: c.acc },
+
   followRoute: {
     flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10,
     minHeight: 48, paddingHorizontal: 16, borderRadius: radius.md,

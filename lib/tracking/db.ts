@@ -14,9 +14,10 @@
  */
 import * as SQLite from 'expo-sqlite';
 
+import type { Activity } from './activity';
 import { ALT_SMOOTH_N } from './constants';
 import type { RawFix } from './filter';
-import { foldBatch, type FoldState } from './fold';
+import { foldBatch, warmupFromSession, type FoldState } from './fold';
 import { ADDED_COLUMNS, CREATE_SQL, EXTENT_SQL } from './schema';
 
 const DB_NAME = 'talan-tracks.db';
@@ -47,6 +48,17 @@ export interface TrackSession {
    * 40-minute hole. This is the only thing that separates them.
    */
   last_batch_at: number | null;
+  /**
+   * When the location service last started for this session — a fresh start, a resume, or
+   * a crash recovery. GNSS warm-up is measured from here rather than from `started_at`,
+   * because every one of those starts a cold lock. Null on rows that predate the column.
+   */
+  service_started_at: number | null;
+  /**
+   * What the walker said this was, or null for every track recorded before the picker
+   * existed — and for anyone who never touched it. Read by exactly one stat cell.
+   */
+  activity: Activity | null;
 }
 
 export interface TrackPoint {
@@ -79,6 +91,11 @@ export function getDb(): Promise<SQLite.SQLiteDatabase> {
       await migrate(db);
       return db;
     })();
+    // A failed open must not be memoised. In the background task that would turn one bad
+    // moment into every remaining batch of the recording failing, with nothing on screen.
+    dbPromise.catch(() => {
+      dbPromise = null;
+    });
   }
   return dbPromise;
 }
@@ -92,7 +109,14 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
   const present = new Set(cols.map((c) => c.name));
   for (const add of ADDED_COLUMNS) {
     if (add.table === 'track_sessions' && !present.has(add.column)) {
-      await db.execAsync(add.ddl);
+      try {
+        await db.execAsync(add.ddl);
+      } catch (e) {
+        // The UI and the background task each open their own connection and each migrate,
+        // so both can see the column missing and both add it. The loser's "duplicate column
+        // name" means the column is there, which is all this loop exists to ensure.
+        if (!String(e).includes('duplicate column')) throw e;
+      }
     }
   }
 }
@@ -101,13 +125,29 @@ export async function createSession(
   id: string,
   startedAt: number,
   referenceTrackId: string | null = null,
+  activity: Activity | null = null,
 ): Promise<void> {
   const db = await getDb();
   await db.runAsync(
-    `insert into track_sessions (id, started_at, status, reference_track_id)
-     values (?, ?, 'recording', ?)`,
-    [id, startedAt, referenceTrackId],
+    `insert into track_sessions (id, started_at, status, reference_track_id, activity)
+     values (?, ?, 'recording', ?, ?)`,
+    [id, startedAt, referenceTrackId, activity],
   );
+}
+
+/**
+ * Record that the location service is being started for this session.
+ *
+ * Called immediately BEFORE `startLocationUpdatesAsync`, never after: the task reads this
+ * per batch, and a first batch processed ahead of the write would measure warm-up from the
+ * previous start and let the cold fixes through.
+ */
+export async function markServiceStarted(sessionId: string, at: number): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(`update track_sessions set service_started_at = ? where id = ?`, [
+    at,
+    sessionId,
+  ]);
 }
 
 /** The session a crash left behind. `status` surviving a launch IS the recovery signal. */
@@ -567,7 +607,7 @@ export async function appendPoints(sessionId: string, fixes: RawFix[]): Promise<
       );
 
       const state: FoldState = {
-        startedAt: session.started_at,
+        warmupFrom: warmupFromSession(session),
         anchor:
           session.last_lat !== null && session.last_lng !== null && session.last_at !== null
             ? { at: session.last_at, lat: session.last_lat, lng: session.last_lng }

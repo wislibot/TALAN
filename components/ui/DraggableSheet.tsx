@@ -139,22 +139,39 @@ export function DraggableSheet({
     onChange(order[(at === -1 ? 0 : at + 1) % order.length]);
   }, [state, onChange, measured]);
 
+  /**
+   * The snap positions, resolved to plain numbers BEFORE the gesture is built.
+   *
+   * The callbacks below are worklets: Reanimated runs them on the UI thread, which has no
+   * access to ordinary React callbacks. Calling `snapFor` from inside one killed the app
+   * outright — "TypeError: Object is not a function", a native crash mid-drag, not a
+   * warning. It only ever fired on a measured sheet, because that is the only branch that
+   * called it, and only after the sheet had been opened once so a height existed to
+   * measure: pull the record sheet up, then drag it again, and the app was gone.
+   *
+   * Numbers are copied into the worklet's closure, so these are safe where the function
+   * was not. `snapFor` stays for the JS-thread callers — the effect below and nothing else.
+   */
+  const peekSnap = snapFor('peek');
+  const openSnap = snapFor('half');
+  const dragMin = measured ? openSnap : sheetH * 0.03;
+  const dragMax = sheetH - peekVisible;
+  /** One midpoint between the only two snaps a measured sheet has. */
+  const midSnap = (peekSnap + openSnap) / 2;
+
   const pan = Gesture.Pan()
     .onBegin(() => {
       startTy.value = ty.value;
     })
     .onUpdate((e) => {
       // Measured sheets cannot be dragged past their own content into empty background.
-      const min = measured ? snapFor('half') : sheetH * 0.03;
-      const max = sheetH - peekVisible;
-      ty.value = Math.min(Math.max(startTy.value + e.translationY, min), max);
+      ty.value = Math.min(Math.max(startTy.value + e.translationY, dragMin), dragMax);
     })
     .onEnd(() => {
       if (measured) {
-        // One midpoint between the only two snaps. The three-way thresholds below assume a
-        // `full` that does not exist here, and would strand a drag at a snap with nothing in it.
-        const mid = (snapFor('peek') + snapFor('half')) / 2;
-        runOnJS(onChange)(ty.value < mid ? 'half' : 'peek');
+        // The three-way thresholds below assume a `full` that does not exist here, and
+        // would strand a drag at a snap with nothing in it.
+        runOnJS(onChange)(ty.value < midSnap ? 'half' : 'peek');
         return;
       }
       // Match the prototype's snap thresholds, measured from the sheet's top edge.

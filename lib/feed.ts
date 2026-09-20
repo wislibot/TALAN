@@ -23,6 +23,7 @@
 import type { Trail } from '@/data/mock';
 import type { Json } from '@/lib/database.types';
 import { ensureSession, supabase } from '@/lib/supabase';
+import type { Activity } from '@/lib/tracking/activity';
 import type { Coord, PreparedRoute } from '@/lib/tracking/simplify';
 
 /** How many reports a page holds. Small: each card is tall and photo-free. */
@@ -105,6 +106,14 @@ export interface DraftReport {
   distanceM?: number | null;
   ascentM?: number | null;
   movingMs?: number | null;
+  /**
+   * What the author said the track was. Written on publish and read back by nothing —
+   * deliberately, and not dead weight: it is the one field on this row that cannot be
+   * reconstructed later. Distance and climb are in the geometry; what somebody meant by
+   * a walk last month is only in their head. The feed can start showing it whenever it
+   * wants to, against real data instead of a blank column.
+   */
+  activity?: Activity | null;
   /**
    * The line, already trimmed and simplified by `lib/tracking/simplify.ts`.
    *
@@ -352,6 +361,7 @@ export async function publishReport(draft: DraftReport): Promise<string | null> 
         distance_m: draft.distanceM ?? null,
         ascent_m: draft.ascentM ?? null,
         moving_ms: draft.movingMs ?? null,
+        activity: draft.activity ?? null,
         // Set only once the line has actually landed, below. Claiming a route the
         // upload then failed to deliver would badge a post that opens to nothing.
         has_route: false,

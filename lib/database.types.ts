@@ -224,6 +224,7 @@ export type Database = {
           id: string
           local_session_id: string | null
           moving_ms: number | null
+          activity: string | null
           out_ms: number | null
           place: string | null
           safe: boolean
@@ -245,6 +246,7 @@ export type Database = {
           id?: string
           local_session_id?: string | null
           moving_ms?: number | null
+          activity?: string | null
           out_ms?: number | null
           place?: string | null
           safe?: boolean
@@ -266,6 +268,7 @@ export type Database = {
           id?: string
           local_session_id?: string | null
           moving_ms?: number | null
+          activity?: string | null
           out_ms?: number | null
           place?: string | null
           safe?: boolean

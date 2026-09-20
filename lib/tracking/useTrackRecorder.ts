@@ -16,12 +16,14 @@ import * as Location from 'expo-location';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import type { Activity } from './activity';
 import { TRACK_TASK, UI_POLL_MS } from './constants';
 import {
   createSession,
   finishSession,
   getOpenSession,
   getSessionStats,
+  markServiceStarted,
   setSessionStatus,
   type TrackSession,
 } from './db';
@@ -51,7 +53,7 @@ export interface TrackRecorder {
   screenOnOnly: boolean;
   /** True when the notification permission was declined: recording is invisible. */
   silent: boolean;
-  start: (referenceTrackId?: string | null) => Promise<StartOutcome>;
+  start: (referenceTrackId?: string | null, activity?: Activity | null) => Promise<StartOutcome>;
   pause: () => Promise<void>;
   resume: () => Promise<void>;
   finish: () => Promise<string | null>;
@@ -70,8 +72,17 @@ async function ensureServiceStopped(): Promise<void> {
   }
 }
 
-async function ensureServiceStarted(title: string, body: string): Promise<void> {
+/**
+ * Start the service if it is not running, and stamp when it did.
+ *
+ * Every path that begins recording comes through here — a fresh start, a resume, a crash
+ * recovery — so this is where the warm-up clock is reset, once. Only inside the branch
+ * that really starts: a service that outlived the UI still has a warm lock, and resetting
+ * then would throw away fifteen seconds of good fixes.
+ */
+async function ensureServiceStarted(sessionId: string, title: string, body: string): Promise<void> {
   if (!(await Location.hasStartedLocationUpdatesAsync(TRACK_TASK))) {
+    await markServiceStarted(sessionId, Date.now());
     await Location.startLocationUpdatesAsync(TRACK_TASK, recordingOptions(title, body));
   }
 }
@@ -155,7 +166,7 @@ export function useTrackRecorder(copy: RecorderCopy): TrackRecorder {
   );
 
   const start = useCallback<TrackRecorder['start']>(
-    async (referenceTrackId = null) => {
+    async (referenceTrackId = null, activity = null) => {
       setState({ phase: 'arming', gate: 'foreground' });
       const fg = await Location.requestForegroundPermissionsAsync();
       if (!fg.granted) {
@@ -177,8 +188,8 @@ export function useTrackRecorder(copy: RecorderCopy): TrackRecorder {
 
       const startedAt = Date.now();
       const sessionId = `trk-${startedAt}`;
-      await createSession(sessionId, startedAt, referenceTrackId);
-      await ensureServiceStarted(copy.notificationTitle, copy.notificationBody);
+      await createSession(sessionId, startedAt, referenceTrackId, activity);
+      await ensureServiceStarted(sessionId, copy.notificationTitle, copy.notificationBody);
 
       activeId.current = sessionId;
       setState({ phase: 'recording', sessionId });
@@ -211,7 +222,7 @@ export function useTrackRecorder(copy: RecorderCopy): TrackRecorder {
     const id = activeId.current;
     if (!id) return;
     await setSessionStatus(id, 'recording');
-    await ensureServiceStarted(copy.notificationTitle, copy.notificationBody);
+    await ensureServiceStarted(id, copy.notificationTitle, copy.notificationBody);
     setState({ phase: 'recording', sessionId: id });
   }, [copy.notificationTitle, copy.notificationBody]);
 
@@ -243,7 +254,7 @@ export function useTrackRecorder(copy: RecorderCopy): TrackRecorder {
     // The service can outlive the UI, so this must not blindly start a second one —
     // that would append every fix twice for the rest of the hike.
     await setSessionStatus(id, 'recording');
-    await ensureServiceStarted(copy.notificationTitle, copy.notificationBody);
+    await ensureServiceStarted(id, copy.notificationTitle, copy.notificationBody);
     activeId.current = id;
     setState({ phase: 'recording', sessionId: id });
     setStats(await getSessionStats(id));

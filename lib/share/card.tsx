@@ -38,14 +38,16 @@ import {
 import { File, Paths } from 'expo-file-system';
 
 import {
+  ROUTE_PAD,
+  ROUTE_SIZE,
   STICKER_BRAND_Y,
-  STICKER_H,
   STICKER_LABEL_SIZE,
-  STICKER_ROUTE_TOP,
   STICKER_STAT_LABEL_Y,
   STICKER_STAT_VALUE_Y,
   TEXT_CASING,
   TEXT_CASING_W,
+  stickerLayout,
+  type StickerLayout,
 } from '@/lib/share/stickerLayout';
 import {
   CASING_W,
@@ -73,7 +75,6 @@ const SAFE_TOP = 250;
 
 /** The square the route is fitted into, below the top safe area. */
 const ROUTE_TOP = SAFE_TOP;
-const ROUTE_SIZE = 880;
 
 /**
  * The elevation silhouette sits behind the route and shares its baseline, filling the space a
@@ -240,11 +241,23 @@ function centreX(text: string, font: SkFont, centre: number): number {
 const ROUTE_BOX = {
   width: ROUTE_SIZE,
   height: ROUTE_SIZE,
-  padTop: 88,
-  padRight: 88,
-  padBottom: 88,
-  padLeft: 88,
+  padTop: ROUTE_PAD,
+  padRight: ROUTE_PAD,
+  padBottom: ROUTE_PAD,
+  padLeft: ROUTE_PAD,
 };
+
+/**
+ * Project the route once, outside the scene.
+ *
+ * `Scene` used to do this itself, which was fine while the canvas was a constant. It is not:
+ * the sticker's height is derived from where this route's ink actually ends, and that has to be
+ * known BEFORE `drawAsImage` is told how tall to make the surface. So the projection moves up a
+ * level and the points are handed down.
+ */
+export function projectRoute(coords: Coord[], bounds: Bounds): { x: number; y: number }[] {
+  return coords.length >= 2 ? projectTrack(coords, bounds, ROUTE_BOX) : [];
+}
 
 function pathOf(pts: { x: number; y: number }[]): string {
   return pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
@@ -304,18 +317,20 @@ function Scene({
   input,
   f,
   photo,
+  pts,
+  layout,
 }: {
   input: ShareCardInput;
   f: CardFonts;
   photo: SkImage | null;
+  pts: { x: number; y: number }[];
+  /** Only meaningful for a sticker; the card's y-values are fixed. */
+  layout: StickerLayout;
 }) {
-  const { coords, bounds, title, subtitle, stats, profile, lineColor } = input;
+  const { title, subtitle, stats, profile, lineColor } = input;
   const L = LINE_STYLES[lineColor];
   const sticker = input.format === 'sticker';
 
-  // Projected once. The line and its two endpoint dots have to come out of the same call, or
-  // the dots sit off the ends of the line whenever the box constants drift apart.
-  const pts = coords.length >= 2 ? projectTrack(coords, bounds, ROUTE_BOX) : [];
   const route = pts.length >= 2 ? pathOf(pts) : null;
 
   const colW = CONTENT_W / 3;
@@ -399,7 +414,9 @@ function Scene({
         <Group
           transform={[
             { translateX: (CARD_W - ROUTE_SIZE) / 2 },
-            { translateY: sticker ? STICKER_ROUTE_TOP : ROUTE_TOP },
+            // Lifted so the route's own ink starts at the top of a sticker rather than
+            // wherever `projectTrack` happened to centre it.
+            { translateY: sticker ? -layout.routeDy : ROUTE_TOP },
           ]}>
           {/* Casing, halo and core: three COMPLETE passes over the whole path, widest first.
               Drawing per-segment instead would paint a later segment's casing across an
@@ -451,7 +468,7 @@ function Scene({
           <Group key={s.label}>
             <Cased
               x={centreX(s.value, valueFont, centres[i])}
-              y={sticker ? STICKER_STAT_VALUE_Y : STAT_VALUE_Y}
+              y={sticker ? layout.valueY : STAT_VALUE_Y}
               text={s.value}
               font={valueFont}
               color="#FFFFFF"
@@ -459,7 +476,7 @@ function Scene({
             />
             <Cased
               x={centreX(s.label, labelFont, centres[i])}
-              y={sticker ? STICKER_STAT_LABEL_Y : STAT_LABEL_Y}
+              y={sticker ? layout.labelY : STAT_LABEL_Y}
               text={s.label}
               font={labelFont}
               color={sticker ? '#FFFFFF' : 'rgba(255,255,255,0.60)'}
@@ -474,7 +491,7 @@ function Scene({
           the same thing and look like an advert, which is the version people crop out. */}
       <Cased
         x={lockupX}
-        y={sticker ? STICKER_BRAND_Y : BRAND_Y}
+        y={sticker ? layout.brandY : BRAND_Y}
         text="踏嵐"
         font={markFont}
         color="#FFFFFF"
@@ -482,7 +499,7 @@ function Scene({
       />
       <Cased
         x={lockupX + markW + 20}
-        y={sticker ? STICKER_BRAND_Y : BRAND_Y}
+        y={sticker ? layout.brandY : BRAND_Y}
         text="Talan"
         font={wordFont}
         color="rgba(255,255,255,0.88)"
@@ -515,19 +532,33 @@ async function decode(uri: string | null): Promise<SkImage | null> {
   }
 }
 
+export interface RenderedCard {
+  uri: string;
+  width: number;
+  height: number;
+}
+
 /**
  * Render the card and write it to the cache directory.
  *
- * Returns a `file://` URI. The caller hands that to the share sheet or the media library; it
- * must never hand over the *picked* photo instead. Re-encoding a bitmap is what strips the
- * original's GPS EXIF, so the render is the only copy that is safe to send anywhere.
+ * Returns the `file://` URI **and the dimensions**. The caller hands the URI to the share sheet
+ * or the media library — never the *picked* photo, since re-encoding a bitmap is what strips the
+ * original's GPS EXIF and the render is the only copy safe to send anywhere. It needs the size
+ * because a sticker's height depends on its route, and a preview box shaped from a stale
+ * constant would letterbox the artwork and show dead space the file does not have.
  */
-export async function renderShareCard(input: ShareCardInput): Promise<string> {
+export async function renderShareCard(input: ShareCardInput): Promise<RenderedCard> {
   const [f, photo] = await Promise.all([fonts(), decode(input.photoUri)]);
 
-  const image = await drawAsImage(<Scene input={input} f={f} photo={photo} />, {
+  // Before the surface is sized, not inside the scene: the sticker's height IS a function of
+  // where this route's ink lands.
+  const pts = projectRoute(input.coords, input.bounds);
+  const layout = stickerLayout(pts);
+  const height = input.format === 'sticker' ? layout.height : CARD_H;
+
+  const image = await drawAsImage(<Scene input={input} f={f} photo={photo} pts={pts} layout={layout} />, {
     width: CARD_W,
-    height: input.format === 'sticker' ? STICKER_H : CARD_H,
+    height,
   });
 
   // PNG is the default encoding.
@@ -544,5 +575,5 @@ export async function renderShareCard(input: ShareCardInput): Promise<string> {
   stale = previous;
   previous = file;
 
-  return file.uri;
+  return { uri: file.uri, width: CARD_W, height };
 }

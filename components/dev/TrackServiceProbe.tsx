@@ -33,6 +33,7 @@ import {
   finishSession,
   getLatestSession,
   getOpenSession,
+  markServiceStarted,
   type TrackSession,
 } from '@/lib/tracking/db';
 import {
@@ -104,6 +105,8 @@ export function TrackServiceProbe() {
 
       // Starting a second service duplicates every point, so check before starting.
       if (!(await Location.hasStartedLocationUpdatesAsync(TRACK_TASK))) {
+        // Same stamp as the recorder, or the probe measures a warm-up production dropped.
+        await markServiceStarted(id, Date.now());
         await Location.startLocationUpdatesAsync(
           TRACK_TASK,
           recordingOptions('Recording your track', 'Talan is following your route. Tap to open.'),
