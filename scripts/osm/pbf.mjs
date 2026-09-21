@@ -12,6 +12,7 @@
  * inflate every blob once to learn what it holds, so the first scan records a blob index
  * (offset + kind) and later scans read only the blobs of the kinds they asked for.
  */
+import { Buffer } from 'node:buffer';
 import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 

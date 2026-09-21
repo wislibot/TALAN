@@ -13,13 +13,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { buildAdmin } from './osm/admin.mjs';
-import { absorbIntoRelations, mergeFragments, namedWayGroups, relationCandidates } from './osm/assemble.mjs';
+import { buildCatalogue } from './osm/catalogue.mjs';
 import { extract, lifecycleOf } from './osm/extract.mjs';
 import { SegmentGrid, quantiles, simplifyLine } from './osm/geo.mjs';
 import { diagnoseAgency } from './osm/diagnose.mjs';
-import { matchAgency, parseWktLines } from './osm/match.mjs';
+import { parseWktLines } from './osm/match.mjs';
 import { sectionOf } from './osm/names.mjs';
-import { HARD, findDuplicates, genericNameKeys, groupReasons, relationReasons } from './osm/select.mjs';
+import { HARD } from './osm/select.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const cfg = JSON.parse(readFileSync(join(root, 'scripts/osm-trails.config.json'), 'utf8'));
@@ -64,60 +64,18 @@ for (const id of model.routeIds) {
   inc(route, t.route);
 }
 
-// ── Candidates and rules ───────────────────────────────────────────────────────
-const rels = relationCandidates(model);
-for (const c of rels) c.reasons = relationReasons(c, cfg, admin.locate);
-const covered = new Set();
-for (const c of rels) if (c.reasons.length === 0) for (const w of c.ways) covered.add(w.id);
-const grouped = namedWayGroups(model, cfg, covered);
-const { excluded: excludedWays, covered: coveredWays } = grouped;
-const frag = mergeFragments(grouped.groups, cfg.group.fragmentJoinM);
-// Relations that only fail soft rules may absorb pieces too: a 150 m relation plus its
-// own loose pieces can become a real trail.
-const absorbers = rels.filter((c) => c.name && !c.reasons.some((r) => HARD.has(r)));
-const abs = absorbIntoRelations(absorbers, frag.groups, cfg.group.fragmentJoinM);
-for (const c of rels) c.reasons = relationReasons(c, cfg, admin.locate);
-const groups = abs.groups;
-const generic = genericNameKeys(groups, cfg, admin.locate);
-for (const g of groups) g.reasons = groupReasons(g, cfg, admin.locate, generic);
-const all = [...rels, ...groups];
-log(`candidates: ${rels.length} relations, ${groups.length} named-way groups (${frag.merges} fragment merges, ${abs.absorbed.length} absorbed into relations, ${generic.size} generic names)`);
-
-// ── Agency crosswalk ───────────────────────────────────────────────────────────
+// ── Candidates, rules, crosswalk (shared with the build) ─────────────────────────
 const agencyRaw = JSON.parse(readFileSync(join(root, 'data/source/TrailList.json'), 'utf8')).Trails;
 const agency = agencyRaw.map((t) => ({ id: t.TrailID, name: t.TrailName, lengthM: t.TrailLength, heightM: t.TrailHeight, lines: parseWktLines(t.Geometry) }));
-const pool = all.filter((c) => c.ways.length > 0 && !c.reasons.some((r) => r === 'outside-taiwan' || r === 'no-geometry'));
-const poolInput = pool.map((c) => ({
-  key: c.osmId,
-  name: c.name,
-  lengthM: c.kind === 'relation' && c.main.lengthM > 0 ? c.main.lengthM : c.own.lengthM,
-  lines: c.ways.map((w) => w.coords),
-}));
 const t0 = Date.now();
-const matches = matchAgency(agency, poolInput, cfg.match);
-log(`crosswalk: ${Date.now() - t0} ms`);
-const matchedByOsm = new Map();
-for (const [aid, r] of matches) if (r.status === 'matched') matchedByOsm.set(pool[r.match.ci].osmId, { aid, ...r.match });
-
-// Waive soft rules for matched candidates; hard rules still apply.
-for (const c of all) {
-  c.match = matchedByOsm.get(c.osmId) ?? null;
-  c.waived = c.match ? c.reasons.filter((r) => !HARD.has(r)) : [];
-  if (c.match) c.reasons = c.reasons.filter((r) => HARD.has(r));
-}
-let kept = all.filter((c) => c.reasons.length === 0);
-const { dup, variants } = findDuplicates(kept, cfg);
-const matchedDuplicates = [];
-for (const c of kept) {
-  if (!dup.has(c.osmId)) continue;
-  if (c.match) matchedDuplicates.push([c.osmId, dup.get(c.osmId), c.match.aid]);
-  else c.reasons.push('duplicate');
-}
-kept = kept.filter((c) => c.reasons.length === 0);
-log(`kept: ${kept.length} (${kept.filter((c) => c.kind === 'relation').length} relations, ${kept.filter((c) => c.kind === 'wayGroup').length} way groups)`);
+const cat = buildCatalogue(model, admin, agency, cfg, log);
+log(`catalogue: ${Date.now() - t0} ms`);
+const { rels, groups, all, pool, matches, dup, variants, matchedDuplicates, frag, abs, generic } = cat;
+const { excludedWays, coveredWays } = cat;
+const kept = cat.kept;
 
 // ── Size estimate (unstitched WKT: slightly pessimistic) ────────────────────────
-const MAIN_ROLES_OUT = new Set(['alternative', 'excursion', 'approach', 'connection']);
+const MAIN_ROLES_OUT = new Set(['alternative', 'excursion', 'connection']);
 function wktBytes(ways, tol, dp) {
   const segs = ways.map((w) => simplifyLine(w.coords, tol));
   const body = segs.map((s) => `(${s.map(([x, y]) => `${x.toFixed(dp)} ${y.toFixed(dp)}`).join(',')})`).join(',');
