@@ -1,9 +1,9 @@
 /**
- * Real Taiwan trail data from the Forestry Agency's open-data feed
- * (data.gov.tw, provider A15010000H): trail geometry (WKT) + facilities (POIs).
+ * Taiwan's trails from OpenStreetMap: trail geometry (WKT) + facilities (POIs), built by
+ * scripts/build-osm-trails.mjs from the Geofabrik Taiwan extract (`npm run trails`).
  *
  * The list is indexed cheaply up front; a trail's full geometry is only parsed
- * when it's selected (some trails have thousands of points). The JSON is bundled
+ * when it's selected (some trails have hundreds of points). The JSON is bundled
  * via `require`, so nothing loads from the network.
  */
 import type {
@@ -26,9 +26,11 @@ interface RawFacilityGroup {
   Facilities: RawFacility[] | null;
 }
 /**
- * Shape produced by scripts/prepare-trails.mjs, not the raw feed: coordinates rounded
- * to ~0.1 m, the unused Z ordinate stripped, and the two dozen fields the app never
- * reads dropped. That is a 43% smaller bundle for identical rendered output.
+ * Shape produced by scripts/build-osm-trails.mjs and checked by `npm run trails:check`:
+ * coordinates[0] is the trailhead; lengthM is the geodesic length of the full-resolution
+ * trail; heightM is its highest point from a DEM — never null, the build drops a trail it
+ * cannot measure; minutes is always null, because OSM carries no walking times and the
+ * app never estimates one.
  */
 interface RawTrail {
   id: string;
@@ -36,8 +38,7 @@ interface RawTrail {
   alt?: string[];
   geom: string;
   lengthM: number | null;
-  klass: number | null;
-  heightM: number | null;
+  heightM: number;
   minutes: number | null;
   place: string | null;
   desc?: string;
@@ -54,8 +55,8 @@ type Coord = [number, number];
 /**
  * Parse `"x y[ z], x y[ z], …"` into `[lng, lat]` pairs (elevation dropped).
  *
- * Consecutive duplicates are collapsed. The feed contains repeated survey points, and
- * rounding to ~0.1 m in scripts/prepare-trails.mjs creates a few more — each one a
+ * Consecutive duplicates are collapsed. Rounding coordinates in the build can create
+ * them (it strips them too, but the parser does not rely on that) — each one a
  * zero-length segment that MapLibre logs as "Invalid geometry in line layer" before
  * discarding it.
  */
@@ -147,7 +148,6 @@ export const TRAIL_INDEX: TrailSummary[] = trailFile.trails
     name: t.name,
     lengthMeters: t.lengthM ?? 0,
     search: [t.name, ...(t.alt ?? [])].join(' ').toLowerCase(),
-    trailClass: t.klass,
     heightMeters: t.heightM,
     minutes: t.minutes,
     place: t.place,
@@ -158,10 +158,10 @@ export const TRAIL_INDEX: TrailSummary[] = trailFile.trails
 /**
  * One point per trail, for the picker's map.
  *
- * Built from a regex over the WKT string rather than by parsing it. The 202 geometries
- * are 916 KB of coordinate text between them, and a full parse would allocate roughly
- * fifty thousand coordinate pairs at mount to use two hundred of them. The first pair is
- * all a marker needs, and it is the trailhead as the feed draws the route.
+ * Built from a regex over the WKT string rather than by parsing it. The geometries are
+ * most of a ~2 MB file, and a full parse would allocate every coordinate pair at mount
+ * to use one per trail. The first pair is all a marker needs, and the build guarantees
+ * it is the trailhead.
  *
  * Shipped as a ready-made FeatureCollection because that is what a `ShapeSource` wants,
  * and building it once at module scope keeps it off every render.
@@ -220,8 +220,8 @@ export function getTrailTrack(id: string): RouteTrack | null {
     name: trail.name,
     geojson: { type: 'Feature', properties: { id: trail.id }, geometry },
     bounds: boundsOf(geometry),
-    // Official length is more reliable than summing the (sometimes simplified)
-    // geometry; elevation in the feed is mostly 0, so ascent is omitted.
+    // The build measured the length on the full-resolution line; the shipped geometry
+    // is simplified, so summing it would read short. Ascent is not computed.
     stats: { distanceMeters: trail.lengthM ?? 0, pointCount: pointCountOf(geometry) },
   };
 }

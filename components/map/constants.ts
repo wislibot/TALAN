@@ -401,10 +401,12 @@ export const OSM_ATTRIBUTION = '© OpenStreetMap contributors';
 export const TERRAIN_ATTRIBUTION = '地形 © Mapzen / AWS Terrain Tiles';
 
 /**
- * Credit for the bundled trail data (Forestry Agency open data via data.gov.tw).
- * Its Open Government Data License requires attribution.
+ * Credit for the bundled trail data, which is built from OpenStreetMap. The ODbL asks
+ * for the OpenStreetMap credit and the licence wherever the data is shown. This line
+ * already credits OpenStreetMap, so it stands in for OSM_ATTRIBUTION where both would
+ * appear — a map never shows the same credit twice.
  */
-export const TRAIL_ATTRIBUTION = '步道資料 © 林業及自然保育署 (data.gov.tw)';
+export const TRAIL_ATTRIBUTION = '© OpenStreetMap contributors (ODbL)';
 
 /**
  * The single region this spike downloads: a box around Hehuanshan covering the

@@ -90,21 +90,16 @@ export interface FacilityPoint {
 export interface TrailSummary {
   id: string;
   name: string;
-  /** Official trail length in metres. */
+  /** Trail length in metres (geodesic, measured on the full-resolution line). */
   lengthMeters: number;
-  /** Lower-cased searchable text (name + alternate names). */
+  /** Lower-cased searchable text (name + alternate names, both 台/臺 spellings). */
   search: string;
-  /**
-   * The feed's own 0–3 trail classification. Present on every record; the app maps
-   * it onto its own difficulty scale rather than treating it as one directly.
-   */
-  trailClass: number | null;
-  /** Highest point in metres. The feed has no ascent figure, only this. */
-  heightMeters: number | null;
-  /** Signposted walking time in minutes, where the feed states one. */
+  /** Highest point in metres, sampled from a DEM along the line. Always present. */
+  heightMeters: number;
+  /** Signposted walking time in minutes. OSM carries none, so null — never estimated. */
   minutes: number | null;
-  /** "縣市 + 鄉鎮" for the trailhead, where the feed locates it. */
+  /** "縣市 + 鄉鎮" for the trailhead. */
   place: string | null;
-  /** The feed's own trail description (Traditional Chinese). */
+  /** The trail's OSM description, where it has a real one (Traditional Chinese). */
   description?: string;
 }

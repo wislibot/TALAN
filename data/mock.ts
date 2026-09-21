@@ -16,7 +16,10 @@ export type TrailKind = 'hike' | 'traverse' | 'river';
 export type PermitKind = 'none' | 'park' | 'mountain';
 
 export interface Trail {
-  /** Forestry Agency TrailID when this came from the real feed; absent for mock rows. */
+  /**
+   * Catalogue id for a real trail — an inherited Forestry Agency TrailID or an
+   * osm_r…/osm_w… id (data/trail-id-registry.json); absent for mock rows.
+   */
   trailId?: string;
   name: string;
   loc: string;
