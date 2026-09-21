@@ -51,3 +51,8 @@ app-example
 
 # Local build artefacts (APKs). Kept in-project rather than on the system drive.
 build-output/
+
+# OSM trail build inputs: the Geofabrik extract, DEM tile cache and discovery output.
+# Hundreds of MB, fully reproducible from scripts/build-osm-trails.mjs. Only the
+# scripts, config, ID registry and generated assets/data/ files are committed.
+/data/source/osm/
