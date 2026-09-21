@@ -78,29 +78,77 @@ npx tsc --noEmit
 | `state/` | React contexts (theme, trip, chrome) |
 | `hooks/` | Cross-cutting hooks (colour scheme, basemap style) |
 | `i18n/` | UI strings — `en` is canonical, `zh` (繁體中文) must match its shape |
-| `data/trails.ts` | Bridges the real Taiwan trail feed to the app's `Trail` shape |
-| `data/mock.ts` | Stand-in data for everything the feed does not cover |
-| `data/source/` | Raw open-data export; build-time input, never bundled |
-| `scripts/prepare-trails.mjs` | Trims that export into `assets/data/trails.json` (−43.5%) |
+| `data/trails.ts` | Bridges the bundled trail catalogue to the app's `Trail` shape |
+| `data/mock.ts` | Stand-in data for everything the catalogue does not cover |
+| `data/trail-id-registry.json` | App trail id → OSM objects; keeps ids stable across rebuilds |
+| `data/source/` | Build inputs, never bundled: the agency export (id crosswalk) and, under `osm/` (gitignored), the OSM extract and DEM cache |
+| `scripts/build-osm-trails.mjs` | Builds `assets/data/trails.json` + `TrailFacilityList.json` from OpenStreetMap (`npm run trails`) |
+| `scripts/osm/`, `scripts/osm-trails.config.json` | The build's modules, and every threshold it uses |
+| `scripts/prepare-trails.mjs` | The previous agency-feed build, kept as `npm run trails:agency` |
 
 ## Data
 
-Trail names, geometry, length, high point and facilities are real, from Taiwan's Forestry
-and Nature Conservation Agency open-data feed (provider `A15010000H` on data.gov.tw). 202
-trails are bundled, so the picker and every route line work with no network.
+The trail catalogue — names, geometry, facilities — is built from **OpenStreetMap**
+(Geofabrik's Taiwan extract; main island and outlying islands only) and bundled with the
+app, so the picker, every route line and every facility work with no network. About
+2,160 trails ship; `updated` in `assets/data/trails.json` is the OSM snapshot they came from.
 
-**Nothing in the UI shows a figure the source does not carry.** A trail with no published
-walking time omits the row rather than estimating one; unlocated trails omit the location
-line. The one exception is difficulty, which is computed from length and high point — the
-feed's `TrailClass` field looks like a difficulty scale and is not one (class 0 contains
-嘉明湖 at 3,603 m; class 2 contains 350 m coastal boardwalks) — and it is labelled as an
-estimate everywhere it appears. See `estimateDifficulty` in `data/trails.ts`.
+| Field | Where it comes from |
+| --- | --- |
+| `name`, `alt` | OSM `name`; `alt` adds `name:en`, `alt_name`, `official_name`, `old_name` and the 台/臺 twin of each, so either spelling finds a trail |
+| `geom` | The trail's OSM ways stitched into one line (plus branches), simplified to 8 m; **coordinates[0] is the trailhead** |
+| `lengthM` | Geodesic length of the de-duplicated, full-resolution trail |
+| `heightM` | Highest point, sampled every 30 m from AWS Terrain Tiles — never null; a trail without one is not shipped |
+| `place` | County + township of the trailhead, from OSM admin boundaries |
+| `desc` | OSM `description`, only where there is a real one |
+| `minutes` | Always null — OSM has no walking times and the app does not estimate one |
 
-To refresh the dataset, replace `data/source/TrailList.json` with a new export and run:
+**Nothing in the UI shows a figure the source does not carry.** The one computed value is
+difficulty, estimated from length and high point and labelled as an estimate everywhere it
+appears — see `estimateDifficulty` in `data/trails.ts`.
+
+### Rebuilding
 
 ```bash
-node scripts/prepare-trails.mjs
+npm run trails          # download the extract if needed, build, write assets + registry
+npm run trails:check    # validate what the app will read
 ```
+
+The first run downloads the Geofabrik extract (~330 MB) and ~1,100 DEM tiles (~47 MB)
+into `data/source/osm/`; later runs use the cache (`-- --refresh` fetches a newer
+extract). A build takes about three minutes. It refuses to write assets if a seeded trip's
+trail stops resolving or the output passes the 3 MB budget. `npm run trails:discover`
+re-profiles the extract and writes a candidate/crosswalk report with preview GeoJSON.
+
+### What counts as a trail
+
+Every threshold lives in `scripts/osm-trails.config.json`. In short:
+
+- **Candidates** are `type=route` relations with `route=hiking|foot`, and named
+  `highway=path|footway|steps|track` ways joined into trails by name and connectivity
+  (pieces of one trail up to 300 m apart are joined). Neither `highway=path` nor
+  `sac_scale` is required — many Taiwanese mountain trails are `footway`, and `sac_scale`
+  is on under 2% of these ways.
+- **Excluded:** sidewalks and crossings, `access=no|private`, abandoned/disused/proposed
+  ways; relations mostly on roads (千里步道); container relations (their sections ship
+  instead); named ways under 500 m and relations under 200 m; alley, numbered-road and
+  farm-road names; tracks without a trail word in the name; generic names that recur
+  across counties (保線路, 艱難路線); anything outside Taiwan's county boundaries.
+- **No duplicates:** variant relations of one trail collapse into one entry, a relation
+  absorbs same-named loose pieces of itself, and a parent relation never swallows its
+  sections.
+- **Trailhead:** a `highway=trailhead` node at one end; else the relation's `from`/`to`;
+  else the end nearer a road or car park; else the lower end. Overrides go in the config.
+
+### Trail ids
+
+App ids live on devices, in Supabase and inside trip snapshots, so they never change
+meaning. A trail that matches one of the old Forestry Agency trails (geometry first, then
+name; confident matches only) keeps that `Trail_…` id; everything else gets
+`osm_r<relation>` / `osm_w<way>`. `data/trail-id-registry.json` records each id's OSM
+objects and is reused on every rebuild, so ids survive OSM renumbering; rows are never
+deleted, so an id is never handed to a different trail. `data/source/TrailList.json` (the
+agency export) is kept only for that crosswalk and is never bundled.
 
 ## Attribution
 
@@ -108,8 +156,10 @@ Both of these are licence obligations, not courtesies, and both are rendered in-
 
 - Basemap tiles are OpenStreetMap-derived, served by [OpenFreeMap](https://openfreemap.org).
   ODbL requires the credit to be visible on the map itself.
-- Trail data is © 林業及自然保育署, released under Taiwan's Open Government Data License,
-  which requires attribution to the source.
+- Trail data is © OpenStreetMap contributors under the
+  [ODbL](https://opendatacommons.org/licenses/odbl/), which requires the credit and the
+  licence to be visible where the data is shown. `TRAIL_ATTRIBUTION` carries both and
+  stands in for the plain OpenStreetMap line, so the credit is not printed twice.
 
 See `OSM_ATTRIBUTION` / `TRAIL_ATTRIBUTION` in `components/map/constants.ts`.
 
