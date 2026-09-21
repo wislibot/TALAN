@@ -94,8 +94,11 @@ export function findDuplicates(kept, cfg) {
       const back = overlap[j].get(i) ?? 0;
       const other = kept[j];
       if (back >= minOverlap) {
-        // Variants of one trail: keep the longer, a relation over a way group on a tie.
-        const keepI = c.own.lengthM > other.own.lengthM || (c.own.lengthM === other.own.lengthM && c.kind === 'relation');
+        // Variants of one trail: keep the longer; on a tie a relation over a way group, then
+        // the older (lower-id) object, so exactly one of an identical pair survives.
+        const tie = c.own.lengthM === other.own.lengthM;
+        const rank = (x) => (x.kind === 'relation' ? 1 : 0);
+        const keepI = c.own.lengthM > other.own.lengthM || (tie && rank(c) > rank(other)) || (tie && rank(c) === rank(other) && c.id < other.id);
         if (!keepI && !dup.has(c.osmId)) {
           dup.set(c.osmId, other.osmId);
           variants.push([c.osmId, other.osmId, f, back]);

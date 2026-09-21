@@ -98,7 +98,11 @@ export function buildCatalogue(model, admin, agency, cfg, log = () => {}) {
   // app id survives if OSM later keeps the other variant instead.
   for (const [loser, survivor] of variants) {
     const s = byOsm.get(survivor);
-    if (s) s.aliases = (s.aliases ?? []).concat(loser);
+    if (!s) continue;
+    s.aliases = (s.aliases ?? []).concat(loser);
+    // The other variant's name still finds the trail in search.
+    const n = byOsm.get(loser)?.name;
+    if (n && n !== s.name) s.aliasNames = (s.aliasNames ?? []).concat(n);
   }
   kept = kept.filter((c) => c.reasons.length === 0);
   log(`kept: ${kept.length} (${kept.filter((c) => c.kind === 'relation').length} relations, ${kept.filter((c) => c.kind === 'wayGroup').length} way groups)`);
