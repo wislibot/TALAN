@@ -13,13 +13,15 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "trails": "node ./scripts/prepare-trails.mjs",
+    "trails": "node scripts/build-osm-trails.mjs",
+    "trails:check": "node scripts/check-osm-trails.mjs",
+    "trails:discover": "node scripts/osm-discover.mjs",
+    "trails:agency": "node ./scripts/prepare-trails.mjs",
     "track:check": "npx --yes esbuild@0.25.0 scripts/track-check.ts --bundle --platform=node --format=esm --external:node:sqlite --outfile=build-output/track-check.mjs && node build-output/track-check.mjs",
     "i18n:check": "npx --yes esbuild@0.25.0 scripts/i18n-parity.ts --bundle --platform=node --format=esm --outfile=build-output/i18n-parity.mjs && node build-output/i18n-parity.mjs",
     "android:release": "node ./scripts/gradle.mjs assembleRelease -PreactNativeArchitectures=arm64-v8a -Pexpo.gif.enabled=false -Pexpo.webp.enabled=false -Pexpo.sqlite.enableFTS=false",
     "android:release:emu": "node ./scripts/gradle.mjs assembleRelease -PreactNativeArchitectures=x86_64 -Pexpo.gif.enabled=false -Pexpo.webp.enabled=false -Pexpo.sqlite.enableFTS=false",
-    "android:bundle": "node ./scripts/gradle.mjs bundleRelease -Pexpo.gif.enabled=false -Pexpo.webp.enabled=false -Pexpo.sqlite.enableFTS=false",
-    "trails:discover": "node scripts/osm-discover.mjs"
+    "android:bundle": "node ./scripts/gradle.mjs bundleRelease -Pexpo.gif.enabled=false -Pexpo.webp.enabled=false -Pexpo.sqlite.enableFTS=false"
   },
   "dependencies": {
     "@expo-google-fonts/manrope": "^0.4.2",
@@ -75,6 +77,7 @@
     "eslint-config-expo": "~10.0.0",
     "geographiclib-geodesic": "^2.2.0",
     "pbf": "^5.1.2",
+    "pngjs": "^7.0.0",
     "typescript": "~5.9.2"
   },
   "private": true

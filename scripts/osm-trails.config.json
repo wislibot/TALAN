@@ -1,5 +1,5 @@
 {
-  "$comment": "Thresholds for the OSM trail build (scripts/build-osm-trails.mjs) and discovery (scripts/osm-discover.mjs). DRAFT: values are proposals pending the step-1 discovery review.",
+  "$comment": "Every threshold for the OSM trail build (npm run trails) and discovery (npm run trails:discover). Values were set from the step-1 discovery evidence (data/source/osm/discovery/report.md); change them here, never in code.",
   "source": {
     "url": "https://download.geofabrik.de/asia/taiwan-latest.osm.pbf",
     "dir": "data/source/osm",
@@ -107,6 +107,9 @@
         "covA": 0.9,
         "maxRatio": 3.0
       }
+    },
+    "manual": {
+      "$comment": "Review decisions: { \"<agency TrailID>\": \"r<relation>\" | \"w<way>\" } forces a match; null forbids one. Empty until the ambiguous list is reviewed."
     }
   },
   "select": {
@@ -157,15 +160,12 @@
     }
   },
   "facilities": {
-    "$comment": "Discovery estimate only; final selection is step 2.",
+    "$comment": "OSM POIs within radiusM of a trail's line; same-type POIs within dedupeM are one facility; at most capPerTrail per trail, huts and water before viewpoints.",
     "radiusM": 75,
     "capPerTrail": 12,
+    "dedupeM": 30,
     "excludeShelterTypes": [
       "public_transport"
-    ],
-    "informationTypes": [
-      "office",
-      "visitor_centre"
     ]
   },
   "size": {
@@ -216,6 +216,74 @@
         "dp": 5,
         "mainOnly": true
       }
-    ]
+    ],
+    "$comment": "budgetBytes covers trails.json + the facility file. The build refuses to write assets over budget unless run with --force."
+  },
+  "geometry": {
+    "$comment": "mainRolesExclude drops relation members that are not the route itself; approach ways stay because they lead from the car park, which is where coordinates[0] should be. simplifyM/decimals: 8 m and 5 dp are what fit the size budget (discovery scenario G); 6 dp is the target when size allows.",
+    "mainRolesExclude": [
+      "alternative",
+      "excursion",
+      "connection"
+    ],
+    "minFragmentM": 50,
+    "minBranchM": 30,
+    "simplifyM": 8,
+    "decimals": 5
+  },
+  "trailhead": {
+    "$comment": "Rules in order: highway=trailhead node within trailheadNodeM of exactly one end; relation from/to naming a POI within fromToM of one end; the end nearer a drivable road or car park (within roadM, by at least roadMinDiffM); the lower end by DEM (by at least demMinDiffM). Ends within loopM of each other are a loop.",
+    "trailheadNodeM": 100,
+    "fromToM": 500,
+    "roadM": 300,
+    "roadMinDiffM": 50,
+    "demMinDiffM": 1,
+    "loopM": 50,
+    "roadHighways": [
+      "motorway",
+      "trunk",
+      "primary",
+      "secondary",
+      "tertiary",
+      "unclassified",
+      "residential",
+      "service",
+      "living_street",
+      "motorway_link",
+      "trunk_link",
+      "primary_link",
+      "secondary_link",
+      "tertiary_link",
+      "road"
+    ],
+    "manual": {
+      "$comment": "Per-trail override when the rules pick the wrong end: { \"<app id>\": { \"near\": [lon, lat], \"why\": \"...\" } } — the trunk end nearest `near` becomes coordinates[0]. Empty until reviewed; e.g. 特富野古道 (Trail_345040000G_008100) ties on rules 1-3 and DEM picks 特富野 village over 自忠."
+    }
+  },
+  "dem": {
+    "$comment": "AWS Terrain Tiles, Terrarium encoding. Not Mapbox terrain: its data may not be bundled or redistributed (MAP_STACK.md). z13 is ~17 m/px at Taiwan's latitude, already finer than the ~30 m source data there.",
+    "url": "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
+    "dir": "data/source/osm/dem",
+    "zoom": 13,
+    "sampleStepM": 30,
+    "concurrency": 6
+  },
+  "seededTrailIds": [
+    "Trail_345040000G_008100",
+    "Trail_345040000G_013900"
+  ],
+  "output": {
+    "trails": "assets/data/trails.json",
+    "facilities": "assets/data/TrailFacilityList.json",
+    "registry": "data/trail-id-registry.json",
+    "reportDir": "data/source/osm/build"
+  },
+  "outliers": {
+    "$comment": "Build-report flags for trails that inherit an agency id.",
+    "lengthRatio": [
+      0.8,
+      1.25
+    ],
+    "heightDiffM": 100
   }
 }
