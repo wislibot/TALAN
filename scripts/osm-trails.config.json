@@ -1,0 +1,221 @@
+{
+  "$comment": "Thresholds for the OSM trail build (scripts/build-osm-trails.mjs) and discovery (scripts/osm-discover.mjs). DRAFT: values are proposals pending the step-1 discovery review.",
+  "source": {
+    "url": "https://download.geofabrik.de/asia/taiwan-latest.osm.pbf",
+    "dir": "data/source/osm",
+    "userAgent": "Talan-trail-build/0.1 (github.com/wislibot/TALAN; trail dataset build)"
+  },
+  "extract": {
+    "routeValues": [
+      "hiking",
+      "foot"
+    ],
+    "wayHighways": [
+      "path",
+      "footway",
+      "steps",
+      "track"
+    ],
+    "adminLevels": [
+      4,
+      7,
+      8
+    ],
+    "poiSelectors": {
+      "amenity": [
+        "toilets",
+        "parking",
+        "drinking_water",
+        "shelter"
+      ],
+      "tourism": [
+        "viewpoint",
+        "camp_site",
+        "alpine_hut",
+        "wilderness_hut",
+        "information"
+      ]
+    }
+  },
+  "taiwanBounds": {
+    "west": 118,
+    "south": 21.5,
+    "east": 122.5,
+    "north": 26.5
+  },
+  "exclude": {
+    "footway": [
+      "sidewalk",
+      "crossing",
+      "access_aisle"
+    ],
+    "access": [
+      "no",
+      "private"
+    ]
+  },
+  "group": {
+    "$comment": "Named ways with the same normalised name join into one trail when they share a node or their ends are within joinGapM. A second pass joins same-name pieces up to fragmentJoinM (nearest same-name sibling: median 351 m, q75 13.6 km — merges barely grow past ~300-500 m), and absorbs same-name loose pieces into a kept relation within the same distance.",
+    "joinGapM": 50,
+    "fragmentJoinM": 300
+  },
+  "match": {
+    "$comment": "Agency-trail crosswalk. covA = share of the agency line within t m of the OSM candidate; covC = the reverse; tolerances [30, 75, 150] m. lengthRatio compares OSM length with the agency GEOMETRY length (its published TrailLength is unreliable). Confident classes: high (75 m, name >= 0.5), geometry (>= 0.9 both ways, any name), medium (150 m, name >= 0.8), superset (identical name, agency fully inside a longer OSM trail, never for a section record). Everything else is a review item and never inherits an id.",
+    "sampleStepM": 25,
+    "tolerancesM": [
+      30,
+      75,
+      150
+    ],
+    "searchRadiusM": 400,
+    "considerCovA": 0.2,
+    "nameOnlyFarM": 3000,
+    "tieMargin": 0.3,
+    "thresholds": {
+      "lengthRatio": [
+        0.5,
+        2.0
+      ],
+      "high": {
+        "covA": 0.7,
+        "covC": 0.6,
+        "sim": 0.5
+      },
+      "medium": {
+        "covA": 0.7,
+        "covC": 0.6,
+        "sim": 0.8
+      },
+      "geometryOnly": {
+        "covA": 0.8,
+        "covC": 0.6
+      },
+      "partial": {
+        "covA": 0.7,
+        "sim": 0.5
+      },
+      "nameOnly": {
+        "sim": 0.8,
+        "maxDistM": 400
+      },
+      "geometry": {
+        "covA": 0.9,
+        "covC": 0.9
+      },
+      "superset": {
+        "sim": 0.95,
+        "covA": 0.9,
+        "maxRatio": 3.0
+      }
+    }
+  },
+  "select": {
+    "$comment": "Hard rules (outside Taiwan, road walks, containers, duplicates) always apply. Soft rules (length, naming) are waived for a candidate that inherits an agency id.",
+    "relations": {
+      "requireName": true,
+      "minFootShare": 0.5,
+      "minLengthM": 200
+    },
+    "wayGroups": {
+      "minLengthM": 500,
+      "trailKeywords": [
+        "步道",
+        "古道",
+        "登山",
+        "山徑",
+        "縱走",
+        "稜",
+        "越嶺",
+        "林道",
+        "保線",
+        "路線",
+        "路徑",
+        "溯溪",
+        "戰備道",
+        "舊道",
+        "越道",
+        "獵徑"
+      ],
+      "denyNamePatterns": [
+        "[0-9０-９一二三四五六七八九十百]+巷",
+        "[0-9０-９]+弄",
+        "(巷|弄|街)$",
+        "路[一二三四五六七八九十0-9]+段",
+        "天橋|地下道|坡道|人行道|騎樓|走廊|月台|停車|廣場|校園|迴廊|連通道",
+        "^[0-9A-Za-z]{1,3}$",
+        "^[(（].*[)）]$",
+        "[一二三四五六七八九十0-9]+路$",
+        "產業道路|農路"
+      ],
+      "genericMinGroups": 5,
+      "genericMinCounties": 3
+    },
+    "dedupe": {
+      "toleranceM": 20,
+      "minOverlap": 0.7,
+      "sampleStepM": 25
+    }
+  },
+  "facilities": {
+    "$comment": "Discovery estimate only; final selection is step 2.",
+    "radiusM": 75,
+    "capPerTrail": 12,
+    "excludeShelterTypes": [
+      "public_transport"
+    ],
+    "informationTypes": [
+      "office",
+      "visitor_centre"
+    ]
+  },
+  "size": {
+    "budgetBytes": 3000000,
+    "tolerancesM": [
+      3,
+      5,
+      8,
+      10
+    ],
+    "scenarios": [
+      {
+        "label": "A  5 m, 6 dp (as proposed)",
+        "tolM": 5,
+        "dp": 6
+      },
+      {
+        "label": "B  8 m, 6 dp",
+        "tolM": 8,
+        "dp": 6
+      },
+      {
+        "label": "C  5 m, 5 dp",
+        "tolM": 5,
+        "dp": 5
+      },
+      {
+        "label": "D  5 m, 6 dp, relation main line only",
+        "tolM": 5,
+        "dp": 6,
+        "mainOnly": true
+      },
+      {
+        "label": "E  5 m, 6 dp, way groups >= 1 km",
+        "tolM": 5,
+        "dp": 6,
+        "minGroupM": 1000
+      },
+      {
+        "label": "F  5 m, 5 dp, main line only",
+        "tolM": 5,
+        "dp": 5,
+        "mainOnly": true
+      },
+      {
+        "label": "G  8 m, 5 dp, main line only",
+        "tolM": 8,
+        "dp": 5,
+        "mainOnly": true
+      }
+    ]
+  }
+}
