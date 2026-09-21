@@ -99,7 +99,7 @@ function classify(p, t) {
   if (sameSize && a75 >= t.geometry.covA && c75 >= t.geometry.covC) return 'geometry';
   // Same name, and OSM maps more of it than the agency drew (聖母登山步道). Only for a
   // whole-trail record: a section (：東段, (支線), -1) inheriting onto the whole is wrong.
-  if (!p.agencySection && p.sim >= t.superset.sim && a75 >= t.superset.covA && p.lengthRatio > t.lengthRatio[1] && p.lengthRatio <= t.superset.maxRatio) return 'superset';
+  if (!p.agencySection && p.sim >= t.superset.sim && a75 >= t.superset.covA && p.lengthRatio > 1 && p.lengthRatio <= t.superset.maxRatio) return 'superset';
   if (a75 >= t.geometryOnly.covA && c75 >= t.geometryOnly.covC) return 'review-geometry-only';
   if (a75 >= t.partial.covA && p.sim >= t.partial.sim) return 'review-partial';
   if (p.sim >= t.nameOnly.sim && p.nearM <= t.nameOnly.maxDistM) return 'review-name-only';
