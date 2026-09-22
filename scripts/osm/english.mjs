@@ -146,6 +146,11 @@ export function createEnglishNamer(dict, places = {}) {
     let s = name.normalize('NFKC').replace(/[、，]/g, ', ').replace(/[。．]/g, '. ');
     // 第六段 → Section 6; 2號 → No. 2; 第二停車場 → 停車場 2 (the number after the noun).
     s = s.replace(new RegExp(`第(${NUMERAL})段`, 'g'), (m, n) => ` Section ${numeralValue(n) ?? n} `);
+    // Numbered roads: 104線林道 is Forest Road 104, 台7線 Provincial Highway 7.
+    s = s
+      .replace(/[台臺](\d+)線/g, ' Provincial Highway $1 ')
+      .replace(/(\d+)線林道/g, ' Forest Road $1 ')
+      .replace(/(\d+)線/g, ' Route $1 ');
     s = s.replace(new RegExp(`^第(${NUMERAL})(\\p{Script=Han}+)$`, 'u'), (m, n, rest) => `${rest} ${numeralValue(n) ?? n}`);
     s = s.replace(new RegExp(`^(${NUMERAL})號(\\p{Script=Han}+)$`, 'u'), (m, n, rest) => `${rest} ${numeralValue(n) ?? n}`);
     s = s.replace(new RegExp(`第?(${TRAIL_NO})號`, 'g'), (m, n) => ` No. ${numeralValue(n) ?? n} `);

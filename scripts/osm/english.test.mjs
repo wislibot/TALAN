@@ -63,6 +63,8 @@ test('numbers, sections and ordinals', () => {
   assert.equal(en('2號公廁'), 'Public Toilet 2');
   assert.equal(en('指南宮第二停車場'), 'Zhinan Temple No. 2 Parking');
   assert.match(en('台北大縱走南區茶香大縱走(第六段+第七段)'), /\(Section 6 \+ Section 7\)$/);
+  assert.equal(en('104線林道'), 'Forest Road 104');
+  assert.equal(en('台7線'), 'Provincial Highway 7');
   assert.equal(numeralValue('十二'), 12);
   assert.equal(numeralValue('二十'), 20);
 });
