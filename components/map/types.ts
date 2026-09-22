@@ -81,7 +81,10 @@ export interface RouteTrack {
 /** A point of interest along a trail (parking, viewpoint, toilet, …). */
 export interface FacilityPoint {
   id: string;
+  /** Traditional Chinese, as OSM names it (or its type, 廁所, when it has no name). */
   name: string;
+  /** English: OSM's name:en, else generated at build time. Always present. */
+  nameEn: string;
   lng: number;
   lat: number;
 }
@@ -89,10 +92,19 @@ export interface FacilityPoint {
 /** Lightweight trail entry for the picker list (no geometry parsed yet). */
 export interface TrailSummary {
   id: string;
+  /** Traditional Chinese, as OSM names it. */
   name: string;
+  /**
+   * English: OSM's name:en, else generated at build time — pinyin for the proper
+   * name, the generic part translated (挑硫古道 → Tiaoliu Historic Trail).
+   */
+  nameEn: string;
   /** Trail length in metres (geodesic, measured on the full-resolution line). */
   lengthMeters: number;
-  /** Lower-cased searchable text (name + alternate names, both 台/臺 spellings). */
+  /**
+   * Lower-cased searchable text: both names, the English run together (so "qixing"
+   * and "qixingmountain" both hit), alternate names and both 台/臺 spellings.
+   */
   search: string;
   /** Highest point in metres, sampled from a DEM along the line. Always present. */
   heightMeters: number;
@@ -100,6 +112,10 @@ export interface TrailSummary {
   minutes: number | null;
   /** "縣市 + 鄉鎮" for the trailhead. */
   place: string | null;
-  /** The trail's OSM description, where it has a real one (Traditional Chinese). */
+  /** The same in English, small to large: "Datong Township, Yilan County". */
+  placeEn: string | null;
+  /** The trail's OSM description, where it has a real one (usually Traditional Chinese). */
   description?: string;
+  /** Its English, where there is one; absent when `description` is already English. */
+  descriptionEn?: string;
 }

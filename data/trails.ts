@@ -13,6 +13,7 @@
  */
 import { TRAIL_INDEX, type TrailSummary } from '@/components/map';
 import type { Difficulty, Trail } from '@/data/mock';
+import type { Language } from '@/i18n/strings';
 
 /**
  * Difficulty estimated from the two figures every trail carries: length and high point.
@@ -66,10 +67,12 @@ export function toTalanTrail(s: TrailSummary): Trail {
   return {
     trailId: s.id,
     name: s.name,
+    nameEn: s.nameEn,
     // The build locates every trailhead in its county and township. Were one ever
     // missing, "臺灣" would fill the slot with something true of every trail and
     // useful for none — so an unlocated trail simply omits the line.
     loc: s.place ?? '',
+    locEn: s.placeEn ?? undefined,
     // Ratings are a social signal we have no source for; the cards treat these as
     // optional and omit the row when absent rather than showing a fabricated score.
     rating: '',
@@ -81,13 +84,22 @@ export function toTalanTrail(s: TrailSummary): Trail {
     grad: GRADIENTS[Math.abs(hash) % GRADIENTS.length],
     peakM: s.heightMeters,
     description: s.description,
+    descriptionEn: s.descriptionEn,
     // Deliberately absent: gainM (no ascent in the catalogue), permit (no data),
     // packMB and profile (both belong to the offline-pack layer, not the catalogue).
   };
 }
 
-/** Every real trail, in the app's own shape. */
+/** Every real trail, in the app's own shape, in Chinese name order. */
 export const REAL_TRAILS: Trail[] = TRAIL_INDEX.map(toTalanTrail);
+
+/** The same trails in English name order, for the picker in English. */
+const REAL_TRAILS_EN: Trail[] = [...REAL_TRAILS].sort((a, b) =>
+  (a.nameEn ?? a.name).localeCompare(b.nameEn ?? b.name, 'en'),
+);
+
+const BY_ID = new Map(REAL_TRAILS.map((t) => [t.trailId as string, t]));
+const SEARCH_TEXT = new Map(TRAIL_INDEX.map((s) => [s.id, s.search]));
 
 /**
  * One trail by its catalogue id — a Forestry Agency TrailID it inherited, or an
@@ -97,19 +109,54 @@ export const REAL_TRAILS: Trail[] = TRAIL_INDEX.map(toTalanTrail);
  * outlive the entry it was planned from.
  */
 export function trailByFeedId(id: string): Trail | undefined {
-  return REAL_TRAILS.find((t) => t.trailId === id);
+  return BY_ID.get(id);
 }
 
-/** Substring search over name + alternate names. */
-export function searchTrails(query: string, limit = 30): Trail[] {
+/**
+ * Substring search over both names and the alternate names, in the order the list
+ * reads in `lang` — so an English list runs A–Z by English name, not by stroke order.
+ */
+export function searchTrails(query: string, limit = 30, lang: Language = 'zh'): Trail[] {
   const q = query.trim().toLowerCase();
-  if (!q) return REAL_TRAILS.slice(0, limit);
+  const ordered = lang === 'en' ? REAL_TRAILS_EN : REAL_TRAILS;
+  if (!q) return ordered.slice(0, limit);
   const hits: Trail[] = [];
-  for (const s of TRAIL_INDEX) {
-    if (s.search.includes(q)) {
-      hits.push(toTalanTrail(s));
+  for (const t of ordered) {
+    if (SEARCH_TEXT.get(t.trailId as string)?.includes(q)) {
+      hits.push(t);
       if (hits.length >= limit) break;
     }
   }
   return hits;
+}
+
+/** A trail as a screen shows it: its text in one language. */
+export type LocalizedTrail = Trail & {
+  /**
+   * The Chinese name, set only when `name` is the English one — for a small second
+   * line, so a tourist can match the trail against a Chinese-only sign.
+   */
+  nameZh?: string;
+};
+
+/**
+ * A trail's name, place and description in `lang`.
+ *
+ * Names are read from the catalogue by id rather than from the object handed in: a
+ * trip keeps a copy of its trail, and a copy stored before the catalogue had English
+ * (or before OSM renamed the trail) would otherwise show stale text. Mock rows have no
+ * id and no English, so they pass through unchanged.
+ */
+export function localizeTrail(trail: Trail, lang: Language): LocalizedTrail {
+  const current = (trail.trailId && BY_ID.get(trail.trailId)) || trail;
+  if (lang !== 'en' || !current.nameEn) {
+    return { ...trail, name: current.name, loc: current.loc, description: current.description };
+  }
+  return {
+    ...trail,
+    name: current.nameEn,
+    loc: current.locEn ?? current.loc,
+    description: current.descriptionEn ?? current.description,
+    nameZh: current.name,
+  };
 }

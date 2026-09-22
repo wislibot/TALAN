@@ -21,8 +21,16 @@ export interface Trail {
    * osm_r…/osm_w… id (data/trail-id-registry.json); absent for mock rows.
    */
   trailId?: string;
+  /**
+   * Catalogue name (Traditional Chinese for real trails). Screens show a trail through
+   * `useLocalizeTrail`, which swaps in the English fields below in English.
+   */
   name: string;
+  /** English name; real trails always carry one, mock rows none. */
+  nameEn?: string;
   loc: string;
+  /** English place, "Datong Township, Yilan County". */
+  locEn?: string;
   rating: string;
   revs: string;
   diff: Difficulty;
@@ -44,8 +52,10 @@ export interface Trail {
   packMB?: number;
   /** normalised elevation profile (0..1), sampled start -> end, for the sparkline */
   profile?: number[];
-  /** The feed's own description, shown on the trip detail screen. */
+  /** The feed's own description. */
   description?: string;
+  /** Its English, where the build has one. */
+  descriptionEn?: string;
 }
 
 export interface Partner {
