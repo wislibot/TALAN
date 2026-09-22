@@ -120,21 +120,32 @@ export function trailByFeedId(id: string): Trail | undefined {
 }
 
 /**
- * Substring search over both names and the alternate names, in the order the list
- * reads in `lang` — so an English list runs A–Z by English name, not by stroke order.
+ * How closely a trail's name matches a (lower-cased) query: 0 when a name starts with
+ * it, 1 when a word of the English name does, 2 when the query only turns up somewhere
+ * in the searchable text — so "jiaming" leads with Jiaming Lake National Trail rather
+ * than whichever trail happens to contain those letters first in A–Z order.
+ */
+function matchRank(t: Trail, q: string): number {
+  const en = (t.nameEn ?? '').toLowerCase();
+  if (t.name.toLowerCase().startsWith(q) || en.startsWith(q)) return 0;
+  if (en.split(/[\s(\-/]+/).some((w) => w.startsWith(q))) return 1;
+  return 2;
+}
+
+/**
+ * Search over both names and the alternate names. Closest matches come first (see
+ * `matchRank`); within a rank, and with no query, trails keep the order the list reads
+ * in `lang` — A–Z by English name in English, not by stroke order.
  */
 export function searchTrails(query: string, limit = 30, lang: Language = 'zh'): Trail[] {
   const q = query.trim().toLowerCase();
   const ordered = lang === 'en' ? REAL_TRAILS_EN : REAL_TRAILS;
   if (!q) return ordered.slice(0, limit);
-  const hits: Trail[] = [];
+  const byRank: Trail[][] = [[], [], []];
   for (const t of ordered) {
-    if (SEARCH_TEXT.get(t.trailId as string)?.includes(q)) {
-      hits.push(t);
-      if (hits.length >= limit) break;
-    }
+    if (SEARCH_TEXT.get(t.trailId as string)?.includes(q)) byRank[matchRank(t, q)].push(t);
   }
-  return hits;
+  return byRank.flat().slice(0, limit);
 }
 
 /** A trail as a screen shows it: its text in one language. */

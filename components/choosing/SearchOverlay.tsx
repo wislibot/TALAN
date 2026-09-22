@@ -1,7 +1,9 @@
 /**
  * SearchOverlay — port of the prototype's search-focus state: a blurred scrim over the
  * map plus a panel that reveals "Import a route" + Recent/Saved with a staggered fade,
- * swapping to live place results as soon as the user types.
+ * swapping to results as soon as the user types: matching trails from the bundled
+ * catalogue first (instant, offline, and the thing a trip is planned around), then
+ * places from the geocoder. They stay two sections — see lib/geocode.ts for why.
  *
  * Closing mirrors the opening: the overlay stays mounted for ~440ms so its sections can
  * fade + slide out on their own staggered delays before unmounting.
@@ -10,7 +12,7 @@
  * so this uses expo-blur's BlurView (native blur) with a dark tint to match.
  */
 import { BlurView } from 'expo-blur';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { makeStyles, useColors } from '@/state/ThemeContext';
@@ -19,7 +21,7 @@ import { Icon } from '@/components/Icon';
 import { TrailRow } from '@/components/choosing/TrailRow';
 import { useToast } from '@/components/ui/Toast';
 import { RECENT, type Trail } from '@/data/mock';
-import { trailByFeedId } from '@/data/trails';
+import { searchTrails, trailByFeedId } from '@/data/trails';
 import { searchPlaces, type PlaceHit } from '@/lib/geocode';
 import { useLanguage, useStrings } from '@/i18n';
 import { radius, tint } from '@/theme/tokens';
@@ -27,6 +29,9 @@ import { fonts } from '@/theme/typography';
 
 const IMPORT_FORMATS = ['GPX', 'KML', 'TCX'] as const;
 const CLOSE_MS = 440;
+
+/** Trail rows shown while typing: enough to find one, few enough that places still show. */
+const TRAIL_RESULTS = 6;
 
 interface SearchOverlayProps {
   visible: boolean;
@@ -116,6 +121,13 @@ export function SearchOverlay({
   const typing = query.trim().length > 0;
   const [hits, setHits] = useState<PlaceHit[]>([]);
 
+  // Local and synchronous, so trails appear on the first keystroke with or without a
+  // connection; places follow once the debounced request answers.
+  const trailHits = useMemo(
+    () => (typing ? searchTrails(query, TRAIL_RESULTS, lang) : []),
+    [query, typing, lang],
+  );
+
   /**
    * Ask Mapbox for places, debounced and abortable.
    *
@@ -164,28 +176,41 @@ export function SearchOverlay({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
           {typing ? (
-            hits.length > 0 ? (
-              hits.map((p, i) => (
-                <Staggered key={p.id} open={visible} inDelay={0} outDelay={i * 30}>
-                  <Pressable
-                    onPress={() => onSelectPlace(p)}
-                    accessibilityRole="button"
-                    style={styles.result}>
-                    <View style={styles.resultIc}>
-                      <Icon name="pin" size={16} color={colors.tsec} />
-                    </View>
-                    <View style={styles.resultTxt}>
-                      <Text style={styles.resultName} numberOfLines={1}>{p.name}</Text>
-                      <Text style={styles.resultSub} numberOfLines={1}>{p.sub}</Text>
-                    </View>
-                    <Icon name="chevronRight" size={18} color={colors.tmut} />
-                  </Pressable>
-                </Staggered>
-              ))
-            ) : (
+            trailHits.length === 0 && hits.length === 0 ? (
               <Staggered open={visible} inDelay={0} outDelay={0}>
-                <Text style={styles.empty}>No places match “{query.trim()}”</Text>
+                <Text style={styles.empty}>{s.choosing.searchNoMatch.replace('{q}', query.trim())}</Text>
               </Staggered>
+            ) : (
+              <>
+                {trailHits.length > 0 ? (
+                  <Staggered open={visible} inDelay={0} outDelay={0}>
+                    <Text style={styles.secLabel}>{s.choosing.searchTrails}</Text>
+                    {trailHits.map((t) => (
+                      <TrailRow key={t.trailId ?? t.name} trail={t} onPress={onSelectTrail} compact />
+                    ))}
+                  </Staggered>
+                ) : null}
+                {hits.length > 0 ? (
+                  <Text style={styles.secLabel}>{s.choosing.searchPlaces}</Text>
+                ) : null}
+                {hits.map((p, i) => (
+                  <Staggered key={p.id} open={visible} inDelay={0} outDelay={i * 30}>
+                    <Pressable
+                      onPress={() => onSelectPlace(p)}
+                      accessibilityRole="button"
+                      style={styles.result}>
+                      <View style={styles.resultIc}>
+                        <Icon name="pin" size={16} color={colors.tsec} />
+                      </View>
+                      <View style={styles.resultTxt}>
+                        <Text style={styles.resultName} numberOfLines={1}>{p.name}</Text>
+                        <Text style={styles.resultSub} numberOfLines={1}>{p.sub}</Text>
+                      </View>
+                      <Icon name="chevronRight" size={18} color={colors.tmut} />
+                    </Pressable>
+                  </Staggered>
+                ))}
+              </>
             )
           ) : (
             <>

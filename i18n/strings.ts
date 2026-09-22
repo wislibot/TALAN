@@ -426,6 +426,10 @@ export const en = {
      *  the trail's name has to be carried in the label or the control announces
      *  itself as "button" in a list of twenty identical buttons. */
     closeSearch: 'Close search',
+    /** Result sections while typing — trails first (they can be planned), then places. */
+    searchTrails: 'Trails',
+    searchPlaces: 'Places',
+    searchNoMatch: 'No trails or places match “{q}”',
     saveTrail: 'Save {name}',
     unsaveTrail: 'Remove {name} from saved',
     emptySaved: 'Trails you save will show up here.',
@@ -1065,6 +1069,9 @@ export const zh: Strings = {
     recent: '最近瀏覽',
     saved: '已收藏',
     closeSearch: '關閉搜尋',
+    searchTrails: '步道',
+    searchPlaces: '地點',
+    searchNoMatch: '找不到符合「{q}」的步道或地點',
     saveTrail: '收藏{name}',
     unsaveTrail: '將{name}從收藏中移除',
     emptySaved: '你收藏的步道會顯示在這裡。',
