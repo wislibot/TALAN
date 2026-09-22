@@ -28,6 +28,7 @@ function describe(t, fac) {
   return {
     id: r.id,
     name: r.name,
+    en: r.en,
     alt: r.alt ?? [],
     osm: t.c.osmId + (t.c.aliases?.length ? ` (+${t.c.aliases.join(',')})` : ''),
     lengthM: r.lengthM,
@@ -43,7 +44,7 @@ function describe(t, fac) {
 }
 
 export function writeBuildReport(ctx) {
-  const { cfg, root, pbf, model, cat, built, trails, dropped, thRules, demResult, idStats, idNotes, missingSeeded, fac, bytes, overBudget, agencyRaw } = ctx;
+  const { cfg, root, pbf, model, cat, built, trails, dropped, thRules, demResult, idStats, idNotes, missingSeeded, fac, bytes, overBudget, agencyRaw, english } = ctx;
   const dir = join(root, cfg.output.reportDir);
   mkdirSync(dir, { recursive: true });
   const mb = (b) => (b / 1e6).toFixed(2);
@@ -97,6 +98,7 @@ export function writeBuildReport(ctx) {
     ids: { ...idStats, notes: idNotes, missingSeeded, seeded: cfg.seededTrailIds.map((id) => ({ id, name: trails.find((t) => t.record.id === id)?.record.name ?? null })) },
     size: { ...bytes, budget: cfg.size.budgetBytes, overBudget },
     facilities: fac.stats,
+    english,
     dem: { ...demResult, failed: demResult.failed.slice(0, 50) },
     outliers,
     samples,
@@ -125,6 +127,10 @@ export function writeBuildReport(ctx) {
   }
   writeFileSync(join(dir, 'build-preview.geojson'), JSON.stringify({ type: 'FeatureCollection', features }));
 
+  // Every English name beside its Chinese, for review; fix one in scripts/osm-english.json.
+  const tsv = trails.map((t) => [t.record.id, t.record.name, t.record.en, t.enSource].join('\t'));
+  writeFileSync(join(dir, 'english-names.tsv'), ['id\tname\ten\tsource', ...tsv].join('\n'));
+
   const table = (rows, head) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...rows.map((r) => `| ${r.join(' | ')} |`)].join('\n');
   const sampleTable = (list) => table(list.map((s) => [s.id, s.name, s.lengthM, s.heightM, s.place, s.trailheadRule, s.stitch, s.facilities, s.agency]), ['id', 'name', 'length m', 'high m', 'place', 'trailhead rule', 'geometry', 'facilities', 'agency']);
   const md = [
@@ -137,19 +143,21 @@ export function writeBuildReport(ctx) {
     `## Ids\n\nInherited agency ids: ${idStats.inherited}; reused from registry: ${idStats.reused}; new osm ids: ${idStats.minted}; retired rows: ${idStats.retired}.\n\nSeeded trips: ${report.ids.seeded.map((s) => `${s.id} → ${s.name ?? '**MISSING**'}`).join('; ')}.\n\n${idNotes.length ? idNotes.map((n) => `- ${n}`).join('\n') : ''}\n`,
     `## Size\n\ntrails.json ${mb(bytes.trails)} MB + facilities ${mb(bytes.facilities)} MB = **${mb(bytes.total)} MB** (budget ${mb(cfg.size.budgetBytes)} MB)${overBudget ? ' — **OVER**' : ''}.\n`,
     `## Facilities\n\n${fac.stats.afterDedupe} POIs after de-duplication; ${fac.stats.trailsWithAny} trails have at least one; ${fac.stats.dropped} dropped by the per-trail cap. Shipped by type: ${fac.stats.byType.map(([k, v]) => `${k} ${v}`).join(', ')}.\n`,
+    `## English\n\nTrail names: ${english.names.osm} from OSM name:en, ${english.names.override} manual, ${english.names.generated} generated (every one is in english-names.tsv). Places: ${english.places}. Facility names: ${english.facilities.osm} from OSM, ${english.facilities.generated} generated. Descriptions: ${english.descriptions.osm} from OSM, ${english.descriptions.override} manual, ${english.untranslated.length} untranslated${english.stale.length ? `, **${english.stale.length} stale** (the Chinese changed since it was translated)` : ''}.${english.unusedOverrides.length ? ` Overrides for ids not shipped: ${english.unusedOverrides.join(', ')}.` : ''}\n\n${english.untranslated.length ? table(english.untranslated.map((u) => [u.id, u.name, u.desc]), ['id', 'name', 'description with no English']) : ''}\n`,
     `## DEM\n\n${demResult.tiles} tiles (z${cfg.dem.zoom}); fetched this run ${demResult.fetched} (${mb(demResult.bytes)} MB); failed ${demResult.failed.length}.\n`,
     `## Outliers against the agency (inherited ids): ${outliers.length} of ${inherited.length}\n\nLength ratio outside ${cfg.outliers.lengthRatio.join('–')} (vs published TrailLength; ratioGeom is vs the agency's own line) or height difference over ${cfg.outliers.heightDiffM} m.\n\n${table(outliers.map((o) => [o.id, o.name, o.agencyName, o.cls, o.lengthM, o.agencyLengthM, o.ratio, o.agencyGeomM, o.ratioGeom, o.heightM, o.agencyHeightM, o.dh, o.flags]), ['id', 'OSM name', 'agency name', 'class', 'len m', 'agency len', 'ratio', 'agency line m', 'ratio (line)', 'high m', 'agency high', 'Δ m', 'flag'])}\n`,
     `## Samples\n\n### 10 random\n\n${sampleTable(samples.random)}\n\n### Focus trails\n\n${sampleTable(samples.focus)}\n`,
   ];
   writeFileSync(join(dir, 'build-report.md'), md.join('\n'));
 
-  const line = (s) => `  ${s.id}  ${s.name}  ${(s.lengthM / 1000).toFixed(2)} km  ↑${s.heightM} m  ${s.place}  [${s.trailheadRule}]  ${s.stitch}  fac ${s.facilities}  ${s.agency !== '—' ? `← ${s.agency}` : ''}${s.alt.length ? `  alt: ${s.alt.join(' / ')}` : ''}`;
+  const line = (s) => `  ${s.id}  ${s.name} (${s.en})  ${(s.lengthM / 1000).toFixed(2)} km  ↑${s.heightM} m  ${s.place}  [${s.trailheadRule}]  ${s.stitch}  fac ${s.facilities}  ${s.agency !== '—' ? `← ${s.agency}` : ''}${s.alt.length ? `  alt: ${s.alt.join(' / ')}` : ''}`;
   return [
     `\n=== BUILD ${report.extract} (${report.seconds} s) ===`,
     `shipped ${trails.length} (candidates ${report.counts.candidates} → selected ${report.counts.catalogueKept} → stitched ${built.length}); build-stage drops ${dropped.length}: ${[...new Set(dropped.map((d) => d.reason))].map((r) => `${r} ${dropped.filter((d) => d.reason === r).length}`).join(', ') || 'none'}`,
     `trailhead rules: ${report.trailheadRules.map(([k, v]) => `${k} ${v}`).join(', ')}`,
     `ids: inherited ${idStats.inherited}, reused ${idStats.reused}, minted ${idStats.minted}, retired ${idStats.retired}; seeded: ${report.ids.seeded.map((s) => `${s.id}=${s.name ?? 'MISSING'}`).join(', ')}`,
     `size: trails ${mb(bytes.trails)} MB + facilities ${mb(bytes.facilities)} MB = ${mb(bytes.total)} MB / ${mb(cfg.size.budgetBytes)} MB${overBudget ? '  OVER BUDGET' : ''}`,
+    `english: names osm ${english.names.osm} / manual ${english.names.override} / generated ${english.names.generated}; descriptions untranslated ${english.untranslated.length}${english.stale.length ? `, STALE ${english.stale.length}` : ''}`,
     `facilities: ${JSON.stringify(fac.stats.byType)}; dem: ${demResult.tiles} tiles, ${demResult.failed.length} failed`,
     `outliers (inherited ids): ${outliers.length} of ${inherited.length} — see build-report.md`,
     `\n--- 10 random ---`,

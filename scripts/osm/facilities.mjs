@@ -35,6 +35,12 @@ function displayName(tags, label) {
   return n;
 }
 
+/** OSM's own English name, used only when the Chinese one it stands beside is shown. */
+function englishName(tags, label) {
+  const en = (tags['name:en'] ?? '').trim();
+  return displayName(tags, label) !== label && en && !/\p{Script=Han}/u.test(en) ? en : null;
+}
+
 /**
  * @param trails [{ id, lines: [lon,lat][][] }] — full-resolution shipped geometry
  * @param pois   extract().pois
@@ -87,7 +93,7 @@ export function buildFacilities(trails, pois, cfg) {
     for (const { p } of chosen) byType.set(p.type, (byType.get(p.type) ?? 0) + 1);
     byTrail.set(
       trails[ti].id,
-      chosen.map(({ p }) => ({ id: `osm_${p.osm}`, name: displayName(p.tags, p.label), lng: p.lon, lat: p.lat, type: p.type })),
+      chosen.map(({ p }) => ({ id: `osm_${p.osm}`, name: displayName(p.tags, p.label), nameEn: englishName(p.tags, p.label), lng: p.lon, lat: p.lat, type: p.type })),
     );
   }
   return { byTrail, stats: { poisConsidered: typed.length, afterDedupe: kept.length, trailsWithAny: byTrail.size, dropped: capped, byType: [...byType].sort((a, b) => b[1] - a[1]) } };

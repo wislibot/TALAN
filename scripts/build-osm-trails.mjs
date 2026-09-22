@@ -22,9 +22,10 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
-import { buildAdmin } from './osm/admin.mjs';
+import { buildAdmin, englishAreaName } from './osm/admin.mjs';
 import { buildCatalogue } from './osm/catalogue.mjs';
 import { createDem } from './osm/dem.mjs';
+import { createEnglishNamer, isEnglish, placeTerms } from './osm/english.mjs';
 import { extract } from './osm/extract.mjs';
 import { buildFacilities } from './osm/facilities.mjs';
 import { densify, haversine, simplifyLine } from './osm/geo.mjs';
@@ -39,6 +40,7 @@ import { roundLine, toWkt } from './osm/wkt.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const cfg = JSON.parse(readFileSync(join(root, 'scripts/osm-trails.config.json'), 'utf8'));
+const englishCfg = JSON.parse(readFileSync(join(root, 'scripts/osm-english.json'), 'utf8'));
 const args = new Set(process.argv.slice(2));
 const log = (...a) => console.log(...a);
 const at = (p) => join(root, p);
@@ -113,6 +115,26 @@ function descriptionOf(c, name) {
   return undefined;
 }
 
+/** OSM's own English name for a trail, when a mapper gave one. */
+function osmEnglishName(c) {
+  const tagSets = c.kind === 'relation' ? [c.tags] : c.ways.map((w) => w.tags);
+  for (const t of tagSets) {
+    const en = (t['name:en'] ?? '').trim();
+    if (isEnglish(en)) return en;
+  }
+  return null;
+}
+
+/** OSM's own English description, held to the same bar as the Chinese one. */
+function osmEnglishDescription(c) {
+  const tagSets = c.kind === 'relation' ? [c.tags] : c.ways.map((w) => w.tags);
+  for (const t of tagSets) {
+    const d = (t['description:en'] ?? '').trim();
+    if (d.length >= 10 && isEnglish(d) && !/^https?:\/\//.test(d) && !/fixme/i.test(d)) return d;
+  }
+  return undefined;
+}
+
 // ── Build ───────────────────────────────────────────────────────────────────────
 const t0 = Date.now();
 const pbf = await ensureExtract();
@@ -120,6 +142,13 @@ log(`extract: ${basename(pbf)}`);
 const model = extract(pbf, cfg.extract, log);
 const date = model.header.timestamp.slice(0, 10);
 const admin = buildAdmin(model);
+// County and township spellings from OSM (淡水 → Tamsui) feed the name generator, which
+// in turn names any area whose name:en is missing, unusable or listed as a typo.
+const areas = [...admin.counties, ...admin.towns];
+const toEnglish = createEnglishNamer(englishCfg, placeTerms(areas, englishCfg.readings, englishCfg.placeIgnore));
+for (const a of areas) {
+  if (!a.nameEn || englishCfg.placeIgnore.includes(a.name.slice(0, -1))) a.nameEn = englishAreaName(a.name, toEnglish(a.name.slice(0, -1)));
+}
 const agencyRaw = JSON.parse(readFileSync(at('data/source/TrailList.json'), 'utf8')).Trails;
 const agency = agencyRaw.map((t) => ({ id: t.TrailID, name: t.TrailName, lengthM: t.TrailLength, heightM: t.TrailHeight, lines: parseWktLines(t.Geometry) }));
 const cat = buildCatalogue(model, admin, agency, cfg, log);
@@ -210,9 +239,12 @@ for (const { c, st } of built) {
     trailheadRule: th,
     parts,
     shipped,
+    placeEn: where.placeEn,
     record: {
       id: null,
       name,
+      // Filled once the id is known, because a manual English name is keyed by id.
+      en: null,
       alt: altNames(c, name),
       geom: toWkt(shipped, G.decimals),
       lengthM: Math.round(st.lengthM),
@@ -229,6 +261,44 @@ const { idOf, stats: idStats, notes: idNotes } = assignIds(trails.map((t) => ({ 
 for (const t of trails) t.record.id = idOf.get(t.c.osmId);
 trails.sort((a, b) => a.record.id.localeCompare(b.record.id));
 
+// English: a manual name by id first, then OSM's name:en, then the generated one.
+// Descriptions: OSM's description:en, else a manual translation of the exact Chinese.
+const english = { names: { override: 0, osm: 0, generated: 0 }, descriptions: { osm: 0, override: 0 }, untranslated: [], stale: [], unusedOverrides: [] };
+const placesEn = {};
+for (const t of trails) {
+  const r = t.record;
+  const manual = englishCfg.trails[r.id];
+  const osmEn = osmEnglishName(t.c);
+  r.en = manual ?? osmEn ?? toEnglish(r.name);
+  t.enSource = manual ? 'override' : osmEn ? 'osm' : 'generated';
+  english.names[t.enSource]++;
+  // The English name is searched anyway; keep it out of `alt` so it ships once.
+  if (r.alt) {
+    r.alt = r.alt.filter((a) => a.toLowerCase() !== r.en.toLowerCase());
+    if (!r.alt.length) r.alt = undefined;
+  }
+  placesEn[r.place] ??= t.placeEn ?? toEnglish(r.place);
+  // A description a mapper wrote in English needs no translation; the app shows it as is.
+  if (r.desc && !isEnglish(r.desc)) {
+    const osmDesc = osmEnglishDescription(t.c);
+    const tr = englishCfg.descriptions[r.id];
+    if (osmDesc) {
+      r.descEn = osmDesc;
+      english.descriptions.osm++;
+    } else if (tr && tr.zh === r.desc) {
+      r.descEn = tr.en;
+      english.descriptions.override++;
+    } else {
+      if (tr) english.stale.push({ id: r.id, name: r.name, was: tr.zh, now: r.desc });
+      english.untranslated.push({ id: r.id, name: r.name, desc: r.desc });
+    }
+  }
+}
+const shippedIds = new Set(trails.map((t) => t.record.id));
+for (const id of [...Object.keys(englishCfg.trails), ...Object.keys(englishCfg.descriptions)]) {
+  if (!shippedIds.has(id)) english.unusedOverrides.push(id);
+}
+
 const missingSeeded = cfg.seededTrailIds.filter((id) => !trails.some((t) => t.record.id === id));
 
 // Facilities along the shipped line (full resolution, so a POI beside a switchback counts).
@@ -236,10 +306,25 @@ const fac = buildFacilities(trails.map((t) => ({ id: t.record.id, lines: t.parts
 
 // ── Output ──────────────────────────────────────────────────────────────────────
 const dp = G.decimals;
-const trailsJson = JSON.stringify({ updated: model.header.timestamp, provider: 'OpenStreetMap', trails: trails.map((t) => t.record) });
+// English facility names are shipped once per distinct Chinese name (1,000-odd, most of
+// them 廁所, 涼亭, 停車場…), not once per facility — OSM's name:en first, then generated.
+const facilityNamesEn = {};
+const facilityEnglish = { osm: 0, generated: 0 };
+for (const list of fac.byTrail.values()) {
+  for (const f of list) {
+    if (f.name in facilityNamesEn) continue;
+    facilityNamesEn[f.name] = f.nameEn ?? toEnglish(f.name);
+    facilityEnglish[f.nameEn ? 'osm' : 'generated']++;
+  }
+}
+english.facilities = facilityEnglish;
+english.places = Object.keys(placesEn).length;
+
+const trailsJson = JSON.stringify({ updated: model.header.timestamp, provider: 'OpenStreetMap', places: placesEn, trails: trails.map((t) => t.record) });
 const facilityJson = JSON.stringify({
   updated: model.header.timestamp,
   provider: 'OpenStreetMap',
+  FacilityNamesEn: facilityNamesEn,
   TrailFacilities: trails
     .filter((t) => fac.byTrail.has(t.record.id))
     .map((t) => ({
@@ -270,6 +355,7 @@ const summary = writeBuildReport({
   overBudget,
   agency,
   agencyRaw,
+  english,
   seconds: (Date.now() - t0) / 1000,
 });
 log(summary);

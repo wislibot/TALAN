@@ -13,6 +13,8 @@
  *              highway=trailhead node near exactly one end must start at that end
  *   duplicates no two entries that are the same line
  *   facilities each within reach of its own trail
+ *   english    every trail, place and facility name has English (Latin script, no Han),
+ *              and so does every description that is not already English
  *   seeded     both seeded trips' trail ids exist
  *   size       trails + facilities within the budget
  *
@@ -23,6 +25,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { isEnglish } from './osm/english.mjs';
 import { SegmentGrid, densify, haversine } from './osm/geo.mjs';
 import { nameKey } from './osm/names.mjs';
 import { openPbf } from './osm/pbf.mjs';
@@ -63,6 +66,10 @@ for (const t of data.trails) {
   if (t.minutes !== null) fail('figures', `${id}: minutes must never be estimated (got ${t.minutes})`);
   if (typeof t.place !== 'string' || !t.place) fail('fields', `${id}: no place`);
   if (t.alt !== undefined && !(Array.isArray(t.alt) && t.alt.every((a) => typeof a === 'string' && a))) fail('fields', `${id}: bad alt`);
+  if (!isEnglish(t.en)) fail('english', `${id} ${t.name}: English name ${JSON.stringify(t.en)}`);
+  if (!isEnglish(data.places?.[t.place])) fail('english', `${id}: place ${t.place} has no English`);
+  if (t.descEn !== undefined && !isEnglish(t.descEn)) fail('english', `${id}: descEn is not English`);
+  if (t.desc && !isEnglish(t.desc) && t.descEn === undefined) notes.push(`${id}: description has no English (the app shows the Chinese)`);
 
   if (!/^(LINESTRING|MULTILINESTRING)\(/.test(t.geom)) fail('geometry', `${id}: not LINESTRING/MULTILINESTRING`);
   // "lon lat" pairs only: a third ordinate would be Z, which the build must strip.
@@ -200,6 +207,7 @@ for (const { t } of parsed.values()) {
       if (seen.has(f.TrailFacilityID)) fail('facilities', `${g.TrailID}: duplicate facility ${f.TrailFacilityID}`);
       seen.add(f.TrailFacilityID);
       if (!f.TrailFacilityName) fail('facilities', `${f.TrailFacilityID}: no name`);
+      else if (!isEnglish(facData.FacilityNamesEn?.[f.TrailFacilityName])) fail('english', `${f.TrailFacilityID}: facility ${f.TrailFacilityName} has no English`);
       const d = grid.nearest([f.PositionLon, f.PositionLat], reach).get(0);
       if (d === undefined) fail('facilities', `${g.TrailID}: ${f.TrailFacilityID} ${f.TrailFacilityName} is more than ${reach} m from the trail`);
     }

@@ -1,0 +1,439 @@
+{
+  "$comment": "English names for the OSM trail build (scripts/osm/english.mjs). OSM's own name:en always wins; otherwise the name is generated: proper parts in pinyin, generic words translated. 'trails' overrides a whole trail name by app id; 'descriptions' holds English for OSM descriptions, keyed by app id with the Chinese it translates (a changed Chinese text makes the English stale, and the build then drops it and says so).",
+  "glossary": {
+    "國家步道": "National Trail",
+    "國家級綠道": "National Greenway",
+    "綠道": "Greenway",
+    "登山步道": "Hiking Trail",
+    "登山路線": "Hiking Route",
+    "登山路徑": "Hiking Path",
+    "登山口": "Trailhead",
+    "親山步道": "Hillside Trail",
+    "自然步道": "Nature Trail",
+    "生態步道": "Eco Trail",
+    "森林步道": "Forest Trail",
+    "環狀步道": "Loop Trail",
+    "環湖步道": "Lake Loop Trail",
+    "環山步道": "Loop Trail",
+    "健康步道": "Fitness Trail",
+    "景觀步道": "Scenic Trail",
+    "文學步道": "Literary Trail",
+    "河堤步道": "Riverbank Trail",
+    "越嶺古道": "Cross-Ridge Historic Trail",
+    "越嶺步道": "Cross-Ridge Trail",
+    "越嶺路": "Cross-Ridge Trail",
+    "山腰古道": "Mountainside Historic Trail",
+    "古道": "Historic Trail",
+    "步道": "Trail",
+    "山徑": "Mountain Path",
+    "小徑": "Path",
+    "路徑": "Path",
+    "路線": "Route",
+    "棧道": "Boardwalk",
+    "林道": "Forest Road",
+    "產業道路": "Farm Road",
+    "自行車道": "Bike Path",
+    "支線": "Branch",
+    "主線": "Main Route",
+    "大縱走": "Grand Traverse",
+    "縱走": "Traverse",
+    "稜線": "Ridge",
+    "保甲路": "Baojia Road",
+    "瀑布": "Waterfall",
+    "溫泉": "Hot Spring",
+    "森林遊樂區": "Forest Recreation Area",
+    "公園": "Park",
+    "河濱": "Riverside",
+    "堤防": "Embankment",
+    "水岸": "Waterfront",
+    "廊道": "Corridor",
+    "巨木群": "Giant Trees",
+    "巨木": "Giant Tree",
+    "神木": "Sacred Tree",
+    "天際線": "Skyline",
+    "紅樹林": "Mangrove",
+    "濕地": "Wetland",
+    "溼地": "Wetland",
+    "主峰": "Main Peak",
+    "前峰": "Front Peak",
+    "後峰": "Rear Peak",
+    "三角點": "Triangulation Point",
+    "山頂": "Summit",
+    "廁所": "Toilet",
+    "公廁": "Public Toilet",
+    "公共廁所": "Public Toilet",
+    "洗手間": "Restroom",
+    "涼亭": "Pavilion",
+    "觀景點": "Viewpoint",
+    "觀景台": "Viewing Deck",
+    "觀景平台": "Viewing Platform",
+    "觀景亭": "Viewing Pavilion",
+    "瞭望台": "Lookout",
+    "展望台": "Lookout",
+    "展望點": "Viewpoint",
+    "展望": "Viewpoint",
+    "停車場": "Parking",
+    "小車停車場": "Car Park",
+    "飲水處": "Drinking Water",
+    "飲水機": "Water Fountain",
+    "避難處": "Shelter",
+    "避難山屋": "Refuge Hut",
+    "避難小屋": "Refuge Hut",
+    "營地": "Campsite",
+    "露營區": "Campground",
+    "露營地": "Campsite",
+    "山屋": "Cabin",
+    "山莊": "Lodge",
+    "工寮": "Work Hut",
+    "獵寮": "Hunting Hut",
+    "休憩平台": "Rest Platform",
+    "休息區": "Rest Area",
+    "平台": "Platform",
+    "服務站": "Service Station",
+    "服務小站": "Service Kiosk",
+    "服務中心": "Service Center",
+    "遊客中心": "Visitor Center",
+    "訪客中心": "Visitor Center",
+    "管理站": "Ranger Station",
+    "管理處": "Administration Office",
+    "解說站": "Information Station",
+    "資訊站": "Information Point",
+    "步道群": "Trails",
+    "聯絡道": "Connector",
+    "捷徑": "Shortcut",
+    "海堤": "Seawall",
+    "舊線": "Old Route",
+    "新線": "New Route",
+    "保線道": "Maintenance Path",
+    "隘勇線": "Guard Line",
+    "溯溪": "River Tracing",
+    "橫斷": "Traverse",
+    "公路": "Highway",
+    "老街": "Old Street",
+    "砲台": "Fort",
+    "燈塔": "Lighthouse",
+    "海岸": "Coast",
+    "濱海": "Coastal",
+    "社區": "Community",
+    "休閒": "Leisure",
+    "森林": "Forest",
+    "生態": "Eco",
+    "景觀": "Scenic",
+    "親水": "Waterside",
+    "櫻花": "Cherry Blossom",
+    "杜鵑": "Azalea",
+    "茉莉": "Jasmine",
+    "銀杏": "Ginkgo",
+    "桐花": "Tung Blossom",
+    "螢火蟲": "Firefly",
+    "賞螢": "Firefly",
+    "小休憩平台": "Small Rest Platform",
+    "觀景涼亭": "Viewing Pavilion",
+    "休息亭": "Rest Pavilion",
+    "休憩亭": "Rest Pavilion",
+    "休息站": "Rest Stop",
+    "眺望台": "Lookout",
+    "露營場": "Campground",
+    "露營": "Camping",
+    "賞鳥區": "Birdwatching Area",
+    "賞鳥": "Birdwatching",
+    "賞蝶區": "Butterfly Area",
+    "視野點": "Viewpoint",
+    "驛站": "Rest Stop",
+    "廣場": "Plaza",
+    "碼頭": "Pier",
+    "漁港": "Fishing Harbor",
+    "茶園": "Tea Garden",
+    "遊覽車": "Coaches",
+    "舞台": "Stage",
+    "至": "to",
+    "往": "to",
+    "接": "to",
+    "觀景": "Viewing",
+    "賞景": "Scenic",
+    "水道": "Waterway",
+    "越嶺道": "Cross-Ridge Trail"
+  },
+  "directions": {
+    "東": "East",
+    "西": "West",
+    "南": "South",
+    "北": "North",
+    "東北": "Northeast",
+    "東南": "Southeast",
+    "西北": "Northwest",
+    "西南": "Southwest"
+  },
+  "directionSuffixes": {
+    "峰": "Peak",
+    "稜": "Ridge",
+    "稜線": "Ridge",
+    "段": "Section",
+    "線": "Route",
+    "支線": "Branch"
+  },
+  "suffixes": {
+    "山": {
+      "en": "Mountain",
+      "merge": true,
+      "boundary": true
+    },
+    "湖": {
+      "en": "Lake",
+      "merge": true,
+      "alsoAfterMerge": "Lake"
+    },
+    "峰": {
+      "en": "Peak",
+      "merge": true
+    },
+    "宮": {
+      "en": "Temple",
+      "merge": true
+    },
+    "寺": {
+      "en": "Temple",
+      "merge": true
+    },
+    "廟": {
+      "en": "Temple",
+      "merge": true
+    },
+    "亭": {
+      "en": "Pavilion",
+      "merge": true
+    },
+    "洞": {
+      "en": "Cave",
+      "merge": true
+    },
+    "橋": {
+      "en": "Bridge",
+      "merge": true
+    },
+    "路": {
+      "en": "Road",
+      "merge": true
+    },
+    "線": {
+      "en": "Route",
+      "merge": true
+    },
+    "徑": {
+      "en": "Path",
+      "merge": true
+    },
+    "稜": {
+      "en": "Ridge",
+      "merge": true
+    },
+    "島": {
+      "en": "Island",
+      "merge": true
+    }
+  },
+  "terms": {
+    "臺北大縱走": "Taipei Grand Trail",
+    "台北大縱走": "Taipei Grand Trail",
+    "象山": "Elephant Mountain",
+    "陽明山": "Yangmingshan",
+    "合歡山": "Hehuanshan",
+    "阿里山": "Alishan",
+    "太魯閣": "Taroko",
+    "日月潭": "Sun Moon Lake",
+    "抹茶山": "Matcha Mountain",
+    "臺灣": "Taiwan",
+    "台灣": "Taiwan",
+    "奮起湖": "Fenqihu",
+    "龜山島": "Guishan Island",
+    "太平山": "Taipingshan"
+  },
+  "readings": {
+    "圳": "zun",
+    "阿": "a"
+  },
+  "$placeIgnore": "County and township names whose OSM name:en is a typo, never used as spellings.",
+  "placeIgnore": [
+    "民雄",
+    "東港"
+  ],
+  "trails": {},
+  "descriptions": {
+    "osm_r10553460": {
+      "zh": "國家公園公告禁止進入區域，違反者依國家公園法開單",
+      "en": "Closed area under a national park notice; anyone entering can be fined under the National Park Act."
+    },
+    "osm_r16329368": {
+      "zh": "全程長度：約1500公尺\n步行時間：約32分鐘\n步道等級：親子級",
+      "en": "Length: about 1,500 m\nWalking time: about 32 minutes\nGrade: family-friendly"
+    },
+    "osm_r16362776": {
+      "zh": "台北天際線第一段 新店到石碇。別名：環台北天際線、大台北天際線、環大台北天際線",
+      "en": "Taipei Skyline section 1, Xindian to Shiding. Also called the Taipei Skyline Loop or Greater Taipei Skyline."
+    },
+    "osm_r16362777": {
+      "zh": "台北天際線第二段 石碇到汐止。別名：環台北天際線、大台北天際線、環大台北天際線",
+      "en": "Taipei Skyline section 2, Shiding to Xizhi. Also called the Taipei Skyline Loop or Greater Taipei Skyline."
+    },
+    "osm_r16362827": {
+      "zh": "台北天際線第三段 汐止到猴硐。別名：環台北天際線、大台北天際線、環大台北天際線",
+      "en": "Taipei Skyline section 3, Xizhi to Houtong. Also called the Taipei Skyline Loop or Greater Taipei Skyline."
+    },
+    "osm_r16362969": {
+      "zh": "台北天際線第四段 猴硐到基隆。別名：環台北天際線、大台北天際線、環大台北天際線",
+      "en": "Taipei Skyline section 4, Houtong to Keelung. Also called the Taipei Skyline Loop or Greater Taipei Skyline."
+    },
+    "osm_r16364502": {
+      "zh": "台北天際線非原版支線 五分山-四腳亭-獅球嶺",
+      "en": "Unofficial Taipei Skyline branch: Wufenshan – Sijiaoting – Shiqiuling."
+    },
+    "osm_r16364983": {
+      "zh": "台北天際線第五段 基隆到風櫃嘴。別名：環台北天際線、大台北天際線、環大台北天際線",
+      "en": "Taipei Skyline section 5, Keelung to Fengguizui. Also called the Taipei Skyline Loop or Greater Taipei Skyline."
+    },
+    "osm_r16365322": {
+      "zh": "台北天際線第六段 風櫃嘴到淡水。別名：環台北天際線、大台北天際線、環大台北天際線",
+      "en": "Taipei Skyline section 6, Fengguizui to Tamsui. Also called the Taipei Skyline Loop or Greater Taipei Skyline."
+    },
+    "osm_r16366214": {
+      "zh": "台北天際線第二段支線 公館至汐止。別名：環台北天際線、大台北天際線、環大台北天際線",
+      "en": "Taipei Skyline section 2 branch, Gongguan to Xizhi. Also called the Taipei Skyline Loop or Greater Taipei Skyline."
+    },
+    "osm_r16368806": {
+      "zh": "台北天際線第五段支線 五指山到劍潭(界寮縱走後段)。別名：環台北天際線、大台北天際線、環大台北天際線",
+      "en": "Taipei Skyline section 5 branch, Wuzhishan to Jiantan (the second half of the Jieliao Traverse). Also called the Taipei Skyline Loop or Greater Taipei Skyline."
+    },
+    "osm_r16369844": {
+      "zh": "台北天際線非原版支線 向天池到關渡，台灣山野樂活協會改編版本。由於下一段以八里渡船頭做為起點交通不便，改由關渡做為終點；走清天宮路線下山即為台北大縱走第一段的路線。",
+      "en": "Unofficial Taipei Skyline branch from Xiangtian Pond to Guandu, a version adapted by the Taiwan Mountain LOHAS Association. The next section starts at the Bali ferry pier, which is hard to reach, so this version ends at Guandu instead; coming down by the Qingtian Temple route follows section 1 of the Taipei Grand Trail."
+    },
+    "osm_r16376090": {
+      "zh": "台北天際線第八段 林口到鶯歌。別名：環台北天際線、大台北天際線、環大台北天際線\n長距離步道：台北天際線步道施作構想 http://taiwanmt.nchu.edu.tw/2015/download/06-2%E9%BB%83%E7%A6%8F%E6%A3%AE.pdf",
+      "en": "Taipei Skyline section 8, Linkou to Yingge. Also called the Taipei Skyline Loop or Greater Taipei Skyline.\nLong-distance trail: Taipei Skyline trail construction plan http://taiwanmt.nchu.edu.tw/2015/download/06-2%E9%BB%83%E7%A6%8F%E6%A3%AE.pdf"
+    },
+    "osm_r16376620": {
+      "zh": "台北天際線第八段若選擇以五股為起點，可走此路線再於尖凍山路線會合。",
+      "en": "To start Taipei Skyline section 8 from Wugu, take this route and join the Jiandongshan route."
+    },
+    "osm_r16377299": {
+      "zh": "台北天際線第九段 鶯歌到三峽。別名：環台北天際線、大台北天際線、環大台北天際線\n長距離步道：台北天際線步道施作構想",
+      "en": "Taipei Skyline section 9, Yingge to Sanxia. Also called the Taipei Skyline Loop or Greater Taipei Skyline.\nLong-distance trail: Taipei Skyline trail construction plan"
+    },
+    "osm_r16377668": {
+      "zh": "台北天際線第十段 三峽到新店。別名：環台北天際線、大台北天際線、環大台北天際線",
+      "en": "Taipei Skyline section 10, Sanxia to Xindian. Also called the Taipei Skyline Loop or Greater Taipei Skyline."
+    },
+    "osm_r16717545": {
+      "zh": "台北大縱走第七段 世界山莊到政大後山",
+      "en": "Taipei Grand Trail section 7, Shijie Shanzhuang to the hill behind National Chengchi University."
+    },
+    "osm_r16717546": {
+      "zh": "台北大縱走第六段 中華科技大學到捷運麟光站",
+      "en": "Taipei Grand Trail section 6, China University of Technology to MRT Linguang Station."
+    },
+    "osm_r16717547": {
+      "zh": "台北大縱走第五段 劍潭支線 捷運劍潭站到碧山巖",
+      "en": "Taipei Grand Trail section 5, Jiantan branch: MRT Jiantan Station to Bishanyan Temple."
+    },
+    "osm_r16717548": {
+      "zh": "台北大縱走第四段 風櫃口經捷運大湖公園站到中華科技大學",
+      "en": "Taipei Grand Trail section 4, Fengguikou via MRT Dahu Park Station to China University of Technology."
+    },
+    "osm_r16717549": {
+      "zh": "台北大縱走第三段 小油坑服務站到風櫃口",
+      "en": "Taipei Grand Trail section 3, Xiaoyoukeng Visitor Station to Fengguikou."
+    },
+    "osm_r16717550": {
+      "zh": "台北大縱走第二段 面天坪涼亭到小油坑服務站",
+      "en": "Taipei Grand Trail section 2, Miantianping Pavilion to Xiaoyoukeng Visitor Station."
+    },
+    "osm_r16717551": {
+      "zh": "台北大縱走第一段 捷運關渡站到二子坪服務站",
+      "en": "Taipei Grand Trail section 1, MRT Guandu Station to Erziping Visitor Station."
+    },
+    "osm_r9774443": {
+      "zh": "部分路段70-80度陡峭路線是特色。從鷹仔尖-摩天嶺-潮音洞-占山-潮音尖-盤絲尖-凌雲尖集大成後可挑戰領顆觀音大士身旁金童玉女獨立岩善財岩與龍女岩後接上硬漢嶺步道向觀音山朝聖。",
+      "en": "Known for stretches as steep as 70–80 degrees. After Yingzaijian, Motianling, Chaoyin Cave, Zhanshan, Chaoyinjian, Pansijian and Lingyunjian, you can take on the free-standing rocks beside Guanyin — the Golden Boy and Jade Girl, Shancai Rock and Longnü Rock — then join the Yinghanling Trail up to Guanyinshan."
+    },
+    "osm_r9792777": {
+      "zh": "基隆新北市與台北市界線縱走",
+      "en": "A traverse along the boundary between Keelung and New Taipei on one side and Taipei on the other."
+    },
+    "osm_r9795772": {
+      "zh": "日本帝國草山水道維護路線，日本在台第二大水利工程，目前是台北市指定系統文化古蹟之一。起至台北市竹子湖到圓山水神社。",
+      "en": "The maintenance route of the Japanese-era Caoshan Aqueduct, the second-largest waterworks Japan built in Taiwan and now a designated heritage site of Taipei City. It runs from Zhuzihu in Taipei to the Yuanshan Water Shrine."
+    },
+    "osm_r9799508": {
+      "zh": "從捷運唭哩岸站看清初台北第一街後上稜看打石場遺址、荷蘭時期地圖圖根點#34後拉繩攀岩上唭哩岸山看360度台北盆地環景、欣賞軍艦岩唭哩岸岩石美麗紋路後沿稜線走到丹鳳山看新北投市區後轉入日本帝國弘法大師遺址、台灣幸福石下新北投市區",
+      "en": "From MRT Qilian Station, see Taipei's first street from the early Qing era, then climb the ridge past an old quarry and survey point #34 from the Dutch-era map, and use the ropes up Qilianshan for a 360° view of the Taipei Basin. Take in the patterned rock of Junjianyan (Battleship Rock) and Qilian, follow the ridge to Danfengshan for a view over Xinbeitou, then pass the Japanese-era Kobo Daishi site and the Taiwan Happiness Stone down into Xinbeitou."
+    },
+    "osm_w1160386140": {
+      "zh": "根本古道(艱難路徑慎入)",
+      "en": "Essentially a historic trail (a difficult path — enter with caution)."
+    },
+    "osm_w1457396945": {
+      "zh": "2025-12-10踏查https://hiking.biji.co/index.php?q=trail&act=gpx_detail&id=5216178\n新增：紙坑古道與紙坑山步道...等等",
+      "en": "Surveyed 2025-12-10 https://hiking.biji.co/index.php?q=trail&act=gpx_detail&id=5216178\nAdded: Zhikeng Historic Trail, Zhikengshan Trail and others."
+    },
+    "osm_w1458215581": {
+      "zh": "2025-12-13踏查新增小徑\nhttps://hiking.biji.co/index.php?q=trail&act=gpx_detail&id=5220994",
+      "en": "Surveyed 2025-12-13; new paths added\nhttps://hiking.biji.co/index.php?q=trail&act=gpx_detail&id=5220994"
+    },
+    "osm_w1466376727": {
+      "zh": "2026-01-12 踏查\nhttps://hiking.biji.co/index.php?q=trail&act=gpx_detail&id=5281841\n增小徑：1灣穹上稜路 2武山煤礦山腰路 3 武山煤礦稜線路 \n改小徑：電塔#030的左右路   改成艱難路線　修正煤礦過溪點\n增點：1池塘 2古早厝地 3福德祠",
+      "en": "Surveyed 2026-01-12\nhttps://hiking.biji.co/index.php?q=trail&act=gpx_detail&id=5281841\nPaths added: 1 Wanqiong ridge path, 2 Wushan coal mine mountainside path, 3 Wushan coal mine ridge path\nPaths changed: the paths either side of pylon #030 marked as difficult; coal mine stream crossing corrected\nPoints added: 1 pond, 2 old house site, 3 Fude shrine"
+    },
+    "osm_w1467748352": {
+      "zh": "2026-01-17踏查 新增\nhttps://hiking.biji.co/index.php?q=trail&act=gpx_detail&id=5291459",
+      "en": "Surveyed and added 2026-01-17\nhttps://hiking.biji.co/index.php?q=trail&act=gpx_detail&id=5291459"
+    },
+    "osm_w235608559": {
+      "zh": "207003 2.7公里 , 1小時 23分 - 親子",
+      "en": "207003 2.7 km, 1 h 23 min - family-friendly"
+    },
+    "osm_w244796704": {
+      "zh": "新北市府指定路線350m",
+      "en": "Route designated by the New Taipei City Government, 350 m"
+    },
+    "osm_w325895853": {
+      "zh": "244001 2.53公里 , 1小時 2分 - 親子",
+      "en": "244001 2.53 km, 1 h 2 min - family-friendly"
+    },
+    "osm_w408871564": {
+      "zh": "207007 4.1公里 , 4小時 45分 - 健行",
+      "en": "207007 4.1 km, 4 h 45 min - hiking"
+    },
+    "osm_w408871567": {
+      "zh": "207007 4.1公里 , 4小時 45分 - 健行",
+      "en": "207007 4.1 km, 4 h 45 min - hiking"
+    },
+    "osm_w411094680": {
+      "zh": "出乾溝路線(2018/01/04福美路620巷)",
+      "en": "Route out via Gangou (2018/01/04, Lane 620, Fumei Road)"
+    },
+    "osm_w413320644": {
+      "zh": "從管制站進入後的林道非常溼滑，極危險！",
+      "en": "Past the checkpoint the forest road is very slippery and extremely dangerous!"
+    },
+    "osm_w419185380": {
+      "zh": "237008 1.9公里 , 2小時 0分 - 健行",
+      "en": "237008 1.9 km, 2 h 0 min - hiking"
+    },
+    "osm_w523331795": {
+      "zh": "廢棄纜線路線 雲霧雷雨請勿行走",
+      "en": "Abandoned power-line route. Do not walk it in cloud, fog or thunderstorms."
+    },
+    "osm_w897246262": {
+      "zh": "南北坑山登山路徑 2021.1.19吳濬戎",
+      "en": "Nanbeikeng Mountain hiking path, 2021.1.19, Wu Junrong"
+    },
+    "Trail_345040000G_002400": {
+      "zh": "有大型崩塌預計2019-12-31開放",
+      "en": "Major landslide; expected to reopen 2019-12-31."
+    },
+    "Trail_A15011000H_000300": {
+      "zh": "硬漢嶺海拔616公尺，是觀音山的最高山峰，昔日憲兵學校曾在此訓練「硬漢精神」而得名。硬漢嶺坡度為14.87%，坡度較陡，屬於二級坡，單程距離約1563公尺，大多為石階，緩步慢行需要至少60分鐘，才能抵達步道頂端硬漢嶺，因此被分類為「鍛鍊級」步道，適合經常登山健行或者體力較佳者行走，步道全線森林茂密，植物生態豐富，處處有林蔭，夏日行走期間也不致於太酷熱，沿途可稍作休息欣賞豐富生態環境。",
+      "en": "Yinghanling (616 m) is the highest peak of Guanyinshan. It takes its name from the \"tough guy spirit\" the military police school once trained here. The trail has a 14.87% gradient — fairly steep, grade 2 — and runs about 1,563 m one way, mostly on stone steps; at an easy pace it takes at least 60 minutes to reach Yinghanling at the top. It is classed as a \"training\" trail, suited to regular hikers or those in good shape. The whole route is under dense, shady forest with rich plant life, so it is not too hot even in summer, and there are places along the way to rest and enjoy the scenery."
+    }
+  }
+}

@@ -99,6 +99,20 @@ function displayName(tags) {
 }
 
 /**
+ * English area name with its type always spelt out, because OSM's name:en is
+ * inconsistent about it ("Datong" beside "Lugu Township", "Taipei" beside "Taoyuan
+ * City"). The type comes from the Chinese: 縣 County, 市 City, 區 District, 鄉/鎮 Township.
+ */
+const AREA_TYPE = { 縣: 'County', 市: 'City', 區: 'District', 鄉: 'Township', 鎮: 'Township' };
+export function englishAreaName(name, en) {
+  const core = (en ?? '').trim().replace(/\s+(County|City|District|Township|Town|Village)$/i, '');
+  // ASCII only: some name:en values are Taiwanese romanisation (鹽埕 "Iamtiaⁿ").
+  if (!/^[A-Za-z][A-Za-z' -]*$/.test(core)) return null;
+  const type = AREA_TYPE[name.at(-1)];
+  return type ? `${core} ${type}` : core;
+}
+
+/**
  * Build the county and township areas. Returns `locate(pt)` plus a report of which
  * relations could not be assembled (so a missing county is loud, not silent).
  */
@@ -117,19 +131,23 @@ export function buildAdmin(model) {
       if (rings.length === 0) continue;
     }
     const all = rings.flat();
-    const area = { id: a.id, level: a.level, name: displayName(a.tags), rings, bbox: ringBbox(all) };
+    const name = displayName(a.tags);
+    const area = { id: a.id, level: a.level, name, nameEn: englishAreaName(name, a.tags['name:en']), rings, bbox: ringBbox(all) };
     (isTwCounty ? counties : towns).push(area);
   }
 
   function locate(pt) {
     const county = counties.find((c) => contains(c, pt)) ?? null;
-    if (!county) return { inTaiwan: false, county: null, town: null, place: null };
+    if (!county) return { inTaiwan: false, county: null, town: null, place: null, placeEn: null };
     const town = towns.find((t) => contains(t, pt)) ?? null;
     return {
       inTaiwan: true,
       county: county.name,
       town: town?.name ?? null,
       place: town ? `${county.name}${town.name}` : county.name,
+      // English runs small to large, the way an English address does: "Datong Township,
+      // Yilan County". Null when OSM has no name:en for either part.
+      placeEn: county.nameEn && (!town || town.nameEn) ? [town?.nameEn, county.nameEn].filter(Boolean).join(', ') : null,
     };
   }
 

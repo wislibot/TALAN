@@ -15,6 +15,7 @@
     "lint": "expo lint",
     "trails": "node scripts/build-osm-trails.mjs",
     "trails:check": "node scripts/check-osm-trails.mjs",
+    "trails:test": "node --test scripts/osm/",
     "trails:discover": "node scripts/osm-discover.mjs",
     "trails:agency": "node ./scripts/prepare-trails.mjs",
     "track:check": "npx --yes esbuild@0.25.0 scripts/track-check.ts --bundle --platform=node --format=esm --external:node:sqlite --outfile=build-output/track-check.mjs && node build-output/track-check.mjs",
@@ -76,7 +77,9 @@
     "eslint": "^9.25.0",
     "eslint-config-expo": "~10.0.0",
     "geographiclib-geodesic": "^2.2.0",
+    "opencc-js": "^1.4.2",
     "pbf": "^5.1.2",
+    "pinyin-pro": "^3.29.4",
     "pngjs": "^7.0.0",
     "typescript": "~5.9.2"
   },
