@@ -76,7 +76,7 @@ npx tsc --noEmit
 | `components/map/` | Vendored offline-map feature — import only from its `index.ts` |
 | `theme/` | Design tokens and the type scale |
 | `state/` | React contexts (theme, trip, chrome) |
-| `hooks/` | Cross-cutting hooks (colour scheme, basemap style) |
+| `hooks/` | Cross-cutting hooks (colour scheme, basemap style, map label language, a trail in the app's language) |
 | `i18n/` | UI strings — `en` is canonical, `zh` (繁體中文) must match its shape |
 | `data/trails.ts` | Bridges the bundled trail catalogue to the app's `Trail` shape |
 | `data/mock.ts` | Stand-in data for everything the catalogue does not cover |
@@ -84,6 +84,7 @@ npx tsc --noEmit
 | `data/source/` | Build inputs, never bundled: the agency export (id crosswalk) and, under `osm/` (gitignored), the OSM extract and DEM cache |
 | `scripts/build-osm-trails.mjs` | Builds `assets/data/trails.json` + `TrailFacilityList.json` from OpenStreetMap (`npm run trails`) |
 | `scripts/osm/`, `scripts/osm-trails.config.json` | The build's modules, and every threshold it uses |
+| `scripts/osm-english.json` | Glossary, spellings and manual translations for the English names |
 | `scripts/prepare-trails.mjs` | The previous agency-feed build, kept as `npm run trails:agency` |
 
 ## Data
@@ -95,12 +96,13 @@ app, so the picker, every route line and every facility work with no network. Ab
 
 | Field | Where it comes from |
 | --- | --- |
-| `name`, `alt` | OSM `name`; `alt` adds `name:en`, `alt_name`, `official_name`, `old_name` and the 台/臺 twin of each, so either spelling finds a trail |
+| `name`, `alt` | OSM `name`; `alt` adds `alt_name`, `official_name`, `old_name` and the 台/臺 twin of each, so either spelling finds a trail |
+| `en` | English name — see [English](#english) below |
 | `geom` | The trail's OSM ways stitched into one line (plus branches), simplified to 8 m; **coordinates[0] is the trailhead** |
 | `lengthM` | Geodesic length of the de-duplicated, full-resolution trail |
 | `heightM` | Highest point, sampled every 30 m from AWS Terrain Tiles — never null; a trail without one is not shipped |
-| `place` | County + township of the trailhead, from OSM admin boundaries |
-| `desc` | OSM `description`, only where there is a real one |
+| `place` | County + township of the trailhead, from OSM admin boundaries; its English is in the file's `places` table |
+| `desc`, `descEn` | OSM `description`, only where there is a real one, and its English |
 | `minutes` | Always null — OSM has no walking times and the app does not estimate one |
 
 **Nothing in the UI shows a figure the source does not carry.** The one computed value is
@@ -112,6 +114,7 @@ appears — see `estimateDifficulty` in `data/trails.ts`.
 ```bash
 npm run trails          # download the extract if needed, build, write assets + registry
 npm run trails:check    # validate what the app will read
+npm run trails:test     # unit tests for the English name generator
 ```
 
 The first run downloads the Geofabrik extract (~330 MB) and ~1,100 DEM tiles (~47 MB)
@@ -139,6 +142,33 @@ Every threshold lives in `scripts/osm-trails.config.json`. In short:
   sections.
 - **Trailhead:** a `highway=trailhead` node at one end; else the relation's `from`/`to`;
   else the end nearer a road or car park; else the lower end. Overrides go in the config.
+
+### English
+
+The app shows the catalogue in the language picked in Settings: trail names, places,
+facility labels, and the basemap's own labels (Mapbox `localizeLabels`, `en` / `zh-Hant`).
+In English a trail's Chinese name sits beneath the English on trail rows and the route
+step, because it is what the signs say.
+
+OSM has English for about 7% of these trails, so the build supplies the rest:
+
+- **Trails:** a manual name by id in `scripts/osm-english.json`, else OSM's `name:en`, else
+  generated the way Taiwan writes place names — the proper part in Hanyu Pinyin, the
+  generic part translated: 挑硫古道 → Tiaoliu Historic Trail, 大霸尖山登山步道 → Dabajian
+  Mountain Hiking Trail. County and township spellings come from OSM (淡水 → Tamsui), and
+  Traditional names are read through their Simplified twin so polyphones come out right.
+- **Places:** OSM's county and township `name:en`, with the type spelt out ("Datong
+  Township, Yilan County").
+- **Facilities:** one English name per distinct Chinese one. A name romanised with nothing
+  translated leads with the facility's type: "Viewpoint (…)".
+- **Descriptions:** `description:en`, else a manual translation in `osm-english.json`,
+  keyed by id *and* the Chinese it translates — when OSM's Chinese changes, the build drops
+  the stale English and lists it in the report.
+
+The glossary, suffix rules, curated spellings and per-character readings all live in
+`scripts/osm-english.json`; every generated name is listed beside its Chinese in
+`data/source/osm/build/english-names.tsv` for review. `trails:check` fails on any trail,
+place or facility without English.
 
 ### Trail ids
 
