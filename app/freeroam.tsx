@@ -55,8 +55,9 @@ import { ACTIVITIES, type Activity } from '@/lib/tracking/activity';
 import { degradedPct, getSessionExtent } from '@/lib/tracking/db';
 import { MapControls, nextFollowMode, type FollowMode } from '@/components/ui/MapControls';
 import { useToast } from '@/components/ui/Toast';
-import { useStrings } from '@/i18n';
+import { useLanguage, useStrings } from '@/i18n';
 import type { Strings } from '@/i18n/strings';
+import { useMapLabelLocale } from '@/hooks/use-map-label-locale';
 import { useMapStyle } from '@/hooks/use-map-style';
 import { useTrackRecorder } from '@/lib/tracking/useTrackRecorder';
 import { ACTIVITY_KEY, readPreference, writePreference } from '@/state/preferences';
@@ -124,8 +125,10 @@ export default function FreeroamScreen() {
   const c = useColors();
   const styles = useStyles();
   const s = useStrings();
+  const { lang } = useLanguage();
   const toast = useToast();
   const mapStyle = useMapStyle();
+  const labelLocale = useMapLabelLocale();
   const { scheme, terrain, basemap, setBasemap, pitch3d } = useTheme();
 
   const [height, setHeight] = useState(0);
@@ -425,6 +428,7 @@ export default function FreeroamScreen() {
       <MapView
         style={StyleSheet.absoluteFill}
         styleURL={mapStyle}
+        localizeLabels={labelLocale}
         attributionEnabled={false}
         logoEnabled={false}
         compassEnabled={false}
@@ -517,7 +521,7 @@ export default function FreeroamScreen() {
            the back button, and a locate button up there is nowhere any thumb goes. */
         aboveSheet={
           <>
-            <Attribution />
+            <Attribution lang={lang} />
             <MapControls
               follow={follow}
               onFollowPress={onFollowPress}

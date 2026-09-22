@@ -434,6 +434,8 @@ export const en = {
     permitPark: '入園證',
     permitMountain: '入山證',
     packReady: 'Pack',
+    /** Difficulty chip labels, keyed by the `Difficulty` value a trail carries. */
+    diff: { Easy: 'Easy', Moderate: 'Moderate', Hard: 'Hard' },
     diffEstimated: 'estimated',
     diffEstimatedNote:
       'Difficulty is estimated from the trail’s length and high point. It is not a surveyed grade — check conditions and a recent trip report before you go.',
@@ -1062,6 +1064,7 @@ export const zh: Strings = {
     permitPark: '入園證',
     permitMountain: '入山證',
     packReady: '離線包',
+    diff: { Easy: '簡單', Moderate: '中等', Hard: '困難' },
     diffEstimated: '估算',
     diffEstimatedNote: '難度由步道長度與最高點推估，並非實地分級。出發前請確認天候與最近的行程紀錄。',
     densityPhoto: '圖片',

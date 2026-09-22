@@ -49,8 +49,9 @@ import {
 import { SORTS, type Trail } from '@/data/mock';
 import { searchTrails, trailByFeedId } from '@/data/trails';
 import type { PlaceHit } from '@/lib/geocode';
+import { useMapLabelLocale } from '@/hooks/use-map-label-locale';
 import { useMapStyle } from '@/hooks/use-map-style';
-import { useStrings } from '@/i18n';
+import { useLanguage, useStrings } from '@/i18n';
 import { makeStyles, useColors, useTheme } from '@/state/ThemeContext';
 import { useTrip } from '@/state/TripContext';
 import { radius, tint } from '@/theme/tokens';
@@ -82,6 +83,7 @@ const PLACE_ZOOM = 12;
 export default function ChoosingScreen() {
   const insets = useSafeAreaInsets();
   const s = useStrings();
+  const { lang } = useLanguage();
   const toast = useToast();
   const { setTrail } = useTrip();
   const c = useColors();
@@ -97,9 +99,10 @@ export default function ChoosingScreen() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [activeChips, setActiveChips] = useState<string[]>([]);
 
-  // 202 real trails from the Forestry Agency feed; the query narrows them, and the
-  // list is capped so the sheet never tries to mount every row at once.
-  const visibleTrails = useMemo(() => searchTrails(query, 60), [query]);
+  // The OSM catalogue, in the order the list reads in this language; the query narrows
+  // it (either language finds a trail), and the list is capped so the sheet never
+  // tries to mount every row at once.
+  const visibleTrails = useMemo(() => searchTrails(query, 60, lang), [query, lang]);
 
   const onLayout = (e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height);
 
@@ -124,6 +127,7 @@ export default function ChoosingScreen() {
   };
 
   const mapStyle = useMapStyle();
+  const labelLocale = useMapLabelLocale();
   const { scheme, terrain, basemap, setBasemap, pitch3d } = useTheme();
   const { position, lastKnown, permission } = useUserLocation({ request: false });
   const cameraRef = useRef<Camera>(null);
@@ -227,6 +231,7 @@ export default function ChoosingScreen() {
       <MapView
         style={StyleSheet.absoluteFill}
         styleURL={mapStyle}
+        localizeLabels={labelLocale}
         attributionEnabled={false}
         logoEnabled={false}
         compassEnabled={false}

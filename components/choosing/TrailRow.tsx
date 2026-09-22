@@ -16,6 +16,7 @@ import { Pressable, Text, View } from 'react-native';
 import { ElevationSpark } from '@/components/ElevationSpark';
 import { Icon } from '@/components/Icon';
 import type { Trail } from '@/data/mock';
+import { useLocalizeTrail } from '@/hooks/use-localize-trail';
 import { useStrings } from '@/i18n';
 import { makeStyles, useColors } from '@/state/ThemeContext';
 import { useTrip } from '@/state/TripContext';
@@ -31,7 +32,10 @@ interface TrailRowProps {
   dense?: boolean;
 }
 
-export function TrailRow({ trail, onPress, compact, dense }: TrailRowProps) {
+export function TrailRow({ trail: source, onPress, compact, dense }: TrailRowProps) {
+  // Shown in the app's language; `source` is what a tap hands back, so the trip keeps
+  // the catalogue's own record rather than one language's rendering of it.
+  const trail = useLocalizeTrail()(source);
   const { savedTrailIds, toggleSaved } = useTrip();
   const c = useColors();
   const s = useStrings();
@@ -57,13 +61,15 @@ export function TrailRow({ trail, onPress, compact, dense }: TrailRowProps) {
 
   // "~" marks a difficulty we computed from length and altitude rather than read off
   // a survey. It is one character on a crowded chip; the screen reader gets the word.
-  const diffLabel = trail.diffEstimated ? `~${trail.diff}` : trail.diff;
-  const diffSpoken = trail.diffEstimated ? `${trail.diff} (${s.choosing.diffEstimated})` : trail.diff;
+  const diffWord = s.choosing.diff[trail.diff];
+  const diffLabel = trail.diffEstimated ? `~${diffWord}` : diffWord;
+  const diffSpoken = trail.diffEstimated ? `${diffWord} (${s.choosing.diffEstimated})` : diffWord;
 
   // Spoken as one phrase, so a screen-reader user gets the permit warning without
   // having to explore the row.
   const a11yLabel = [
     trail.name,
+    trail.nameZh,
     trail.loc,
     diffSpoken,
     trail.len,
@@ -75,7 +81,7 @@ export function TrailRow({ trail, onPress, compact, dense }: TrailRowProps) {
   if (dense) {
     return (
       <Pressable
-        onPress={() => onPress(trail)}
+        onPress={() => onPress(source)}
         accessibilityRole="button"
         accessibilityLabel={a11yLabel}
         style={styles.denseRow}>
@@ -83,7 +89,7 @@ export function TrailRow({ trail, onPress, compact, dense }: TrailRowProps) {
         <View style={styles.denseInfo}>
           <Text style={styles.name} numberOfLines={1}>{trail.name}</Text>
           <Text style={styles.denseStats} numberOfLines={1}>
-            {[trail.gainM ? `↑${trail.gainM.toLocaleString()}` : null, ...stats].filter(Boolean).join(' · ')}
+            {[trail.nameZh, trail.gainM ? `↑${trail.gainM.toLocaleString()}` : null, ...stats].filter(Boolean).join(' · ')}
           </Text>
         </View>
         <View style={styles.denseRight}>
@@ -98,7 +104,7 @@ export function TrailRow({ trail, onPress, compact, dense }: TrailRowProps) {
 
   return (
     <Pressable
-      onPress={() => onPress(trail)}
+      onPress={() => onPress(source)}
       accessibilityRole="button"
       accessibilityLabel={a11yLabel}
       style={[styles.row, compact && styles.rowCompact]}>
@@ -140,6 +146,8 @@ export function TrailRow({ trail, onPress, compact, dense }: TrailRowProps) {
             </View>
           ) : null}
         </View>
+        {/* In English, the Chinese name too: it is what the trail signs say. */}
+        {trail.nameZh ? <Text style={styles.nameZh} numberOfLines={1}>{trail.nameZh}</Text> : null}
         {trail.loc ? <Text style={styles.loc} numberOfLines={1}>{trail.loc}</Text> : null}
 
         {/* Ratings come from a social layer the real Forestry Agency feed has no
@@ -215,6 +223,7 @@ const useStyles = makeStyles((c) => ({
   info: { flex: 1, gap: 3 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   name: { ...type.bodySemibold, color: c.tprim, flexShrink: 1 },
+  nameZh: { ...type.caption, color: c.tsec },
   loc: { ...type.caption, color: c.tmut },
   rate: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   rateNum: { ...type.captionMedium, color: c.tprim },

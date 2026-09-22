@@ -21,7 +21,7 @@ import { useToast } from '@/components/ui/Toast';
 import { RECENT, type Trail } from '@/data/mock';
 import { trailByFeedId } from '@/data/trails';
 import { searchPlaces, type PlaceHit } from '@/lib/geocode';
-import { useStrings } from '@/i18n';
+import { useLanguage, useStrings } from '@/i18n';
 import { radius, tint } from '@/theme/tokens';
 import { fonts } from '@/theme/typography';
 
@@ -87,6 +87,7 @@ export function SearchOverlay({
   const colors = useColors();
   const styles = useStyles();
   const s = useStrings();
+  const { lang } = useLanguage();
   const toast = useToast();
   const { savedTrailIds } = useTrip();
 
@@ -129,7 +130,7 @@ export function SearchOverlay({
     }
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      void searchPlaces(query, process.env.EXPO_PUBLIC_MAPBOX_TOKEN, controller.signal).then(
+      void searchPlaces(query, process.env.EXPO_PUBLIC_MAPBOX_TOKEN, controller.signal, lang).then(
         setHits,
       );
     }, DEBOUNCE_MS);
@@ -137,7 +138,7 @@ export function SearchOverlay({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, visible, typing]);
+  }, [query, visible, typing, lang]);
 
   if (!mounted) return null;
 

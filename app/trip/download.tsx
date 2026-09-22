@@ -35,6 +35,7 @@ import {
 import { RoutePreview } from '@/components/trip/RoutePreview';
 import { StepLayout } from '@/components/trip/StepLayout';
 import { useToast } from '@/components/ui/Toast';
+import { useLocalizeTrail } from '@/hooks/use-localize-trail';
 import { useStrings } from '@/i18n';
 import { makeStyles, useColors } from '@/state/ThemeContext';
 import { useTrip } from '@/state/TripContext';
@@ -85,6 +86,11 @@ function DownloadableArea({
   const s = useStrings();
   const toast = useToast();
   const { status, busy, error, download, remove } = useOfflineRegion(region);
+  // The pack is named after the catalogue's (Chinese) name; the card shows the trail in
+  // the app's language.
+  const { trail } = useTrip();
+  const localize = useLocalizeTrail();
+  const areaName = trail ? localize(trail).name : region.name;
 
   // Whether fonts and sprites are already stored decides most of the estimate —
   // the difference between quoting ~17 MB and quoting a few hundred KB.
@@ -157,7 +163,7 @@ function DownloadableArea({
         <View style={styles.cardHead}>
           <View style={styles.cardTitleWrap}>
             <Text style={styles.cardLabel}>{s.download.areaLabel}</Text>
-            <Text style={styles.cardTitle} numberOfLines={1}>{region.name}</Text>
+            <Text style={styles.cardTitle} numberOfLines={1}>{areaName}</Text>
           </View>
           <View
             style={[

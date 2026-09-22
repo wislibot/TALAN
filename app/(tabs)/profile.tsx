@@ -26,6 +26,7 @@ import { ElevationSpark } from '@/components/ElevationSpark';
 import { Icon } from '@/components/Icon';
 import { formatDistance, formatSessionDate } from '@/components/record/RecordStats';
 import { trailByFeedId } from '@/data/trails';
+import { useLocalizeTrail } from '@/hooks/use-localize-trail';
 import { useStrings } from '@/i18n';
 import { BADGES, badgeProgress } from '@/lib/badges';
 import { getAuthState, isSupabaseConfigured } from '@/lib/supabase';
@@ -125,9 +126,11 @@ export default function ProfileScreen() {
 
   // Bookmarks are stored as feed ids and resolved against the bundled catalogue, so an
   // id that has left the feed drops out rather than rendering an empty row.
+  const localize = useLocalizeTrail();
   const saved = savedTrailIds
     .map(trailByFeedId)
-    .filter((t): t is NonNullable<typeof t> => t != null);
+    .filter((t): t is NonNullable<typeof t> => t != null)
+    .map(localize);
 
   const walked = (totals?.lifetime.count ?? 0) > 0;
 

@@ -25,7 +25,9 @@ import { Icon } from '@/components/Icon';
 import { boundsOf, ReliefLayer, SavedRouteLayer } from '@/components/map';
 import { formatDistance } from '@/components/record/RecordStats';
 import { useToast } from '@/components/ui/Toast';
+import { useMapLabelLocale } from '@/hooks/use-map-label-locale';
 import { useMapStyle } from '@/hooks/use-map-style';
+import { useLocalizeTrail } from '@/hooks/use-localize-trail';
 import { useStrings } from '@/i18n';
 import { getReport, getRoute, saveRoute, type FeedReport, type ReportRoute } from '@/lib/feed';
 import { makeStyles, useColors, useTheme } from '@/state/ThemeContext';
@@ -43,6 +45,8 @@ export default function PostScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const mapStyle = useMapStyle();
+  const labelLocale = useMapLabelLocale();
+  const localize = useLocalizeTrail();
   const { scheme, terrain, basemap } = useTheme();
 
   const [report, setReport] = useState<FeedReport | null>(null);
@@ -130,7 +134,7 @@ export default function PostScreen() {
       </View>
 
       <Text style={styles.meta}>
-        {[report.authorName ?? s.post.someone, report.trail?.name ?? report.place]
+        {[report.authorName ?? s.post.someone, report.trail ? localize(report.trail).name : report.place]
           .filter(Boolean)
           .join(' · ')}
       </Text>
@@ -140,6 +144,7 @@ export default function PostScreen() {
           <MapView
             style={styles.mapFill}
             styleURL={mapStyle}
+            localizeLabels={labelLocale}
             logoEnabled={false}
             attributionEnabled={false}
             scaleBarEnabled={false}>

@@ -15,6 +15,7 @@ import { DatePickerSheet, dateOnly, isBeforeDay, timeOf } from '@/components/tri
 import { FullscreenMap } from '@/components/trip/FullscreenMap';
 import { RoutePreview } from '@/components/trip/RoutePreview';
 import { StepLayout } from '@/components/trip/StepLayout';
+import { useLocalizeTrail } from '@/hooks/use-localize-trail';
 import { useStrings } from '@/i18n';
 import { useTrip } from '@/state/TripContext';
 
@@ -32,7 +33,9 @@ export default function RouteStepScreen() {
   const colors = useColors();
   const styles = useStyles();
   const s = useStrings();
-  const { trail, tripName, startDate, returnDate, patch } = useTrip();
+  const { trail: chosen, tripName, startDate, returnDate, patch } = useTrip();
+  const localize = useLocalizeTrail();
+  const trail = chosen ? localize(chosen) : chosen;
 
   const [mapOpen, setMapOpen] = useState(false);
   const [dateTarget, setDateTarget] = useState<DateTarget>(null);
@@ -71,7 +74,9 @@ export default function RouteStepScreen() {
   return (
     <>
       <StepLayout active={0} ctaLabel={s.common.continue} onContinue={handleContinue} warning={warning}>
-        <Text style={styles.title}>“{trail?.name ?? 'Trail'}”</Text>
+        <Text style={[styles.title, trail?.nameZh ? styles.titleWithZh : null]}>“{trail?.name ?? 'Trail'}”</Text>
+        {/* In English, the Chinese name as well — it is what the signs at the trailhead say. */}
+        {trail?.nameZh ? <Text style={styles.titleZh}>{trail.nameZh}</Text> : null}
 
         <RoutePreview trailId={trail?.trailId} onExpand={() => setMapOpen(true)} />
         <ConditionsRow trail={trail ?? undefined} />
@@ -162,6 +167,8 @@ const useStyles = makeStyles((c) => ({
     fontFamily: fonts.bold, fontSize: 26, color: c.tprim, lineHeight: 30,
     marginTop: 8, marginBottom: 18, marginHorizontal: 2,
   },
+  titleWithZh: { marginBottom: 4 },
+  titleZh: { fontFamily: fonts.medium, fontSize: 15, color: c.tsec, marginBottom: 18, marginHorizontal: 4 },
 
   details: { gap: 16 },
   detailsLabel: { fontFamily: fonts.bold, fontSize: 18, color: c.tprim },

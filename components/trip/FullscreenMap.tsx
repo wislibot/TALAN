@@ -35,8 +35,9 @@ import {
 } from '@/components/map';
 import { RouteSketch } from '@/components/trip/RouteSketch';
 import { useMapReady } from '@/hooks/use-map-ready';
+import { useMapLabelLocale } from '@/hooks/use-map-label-locale';
 import { useMapStyle } from '@/hooks/use-map-style';
-import { useStrings } from '@/i18n';
+import { useLanguage, useStrings } from '@/i18n';
 import { makeStyles, useColors, useTheme } from '@/state/ThemeContext';
 import { radius, tint } from '@/theme/tokens';
 import { fonts } from '@/theme/typography';
@@ -55,6 +56,7 @@ export function FullscreenMap({ visible, onClose, trailId }: FullscreenMapProps)
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const s = useStrings();
+  const { lang } = useLanguage();
 
   return (
     <Modal visible={visible} animationType="fade" onRequestClose={onClose} presentationStyle="fullScreen">
@@ -76,7 +78,7 @@ export function FullscreenMap({ visible, onClose, trailId }: FullscreenMapProps)
 
         {trailId ? (
           <View style={[styles.credit, { bottom: insets.bottom + 16 }]} pointerEvents="none">
-            <Attribution />
+            <Attribution lang={lang} />
           </View>
         ) : null}
       </View>
@@ -86,11 +88,17 @@ export function FullscreenMap({ visible, onClose, trailId }: FullscreenMapProps)
 
 function RealMap({ trailId }: { trailId: string }) {
   const track = useMemo(() => getTrailTrack(trailId), [trailId]);
-  const facilities = useMemo(() => getTrailFacilities(trailId), [trailId]);
+  const { lang } = useLanguage();
+  // Labelled in the app's language: 廁所 or Toilet, 排雲山莊 or Paiyun Lodge.
+  const facilities = useMemo(
+    () => getTrailFacilities(trailId).map((f) => (lang === 'en' ? { ...f, name: f.nameEn } : f)),
+    [trailId, lang],
+  );
   // Show the dot if location is already granted, but never prompt from here — this
   // opens off a planning card, and the prompt has no visible reason at that moment.
   const { permission } = useUserLocation({ request: false });
   const mapStyle = useMapStyle();
+  const labelLocale = useMapLabelLocale();
   const { scheme, terrain, basemap, pitch3d } = useTheme();
   const { failed, attempt, retry, mapEvents } = useMapReady();
 
@@ -117,6 +125,7 @@ function RealMap({ trailId }: { trailId: string }) {
       key={attempt}
       style={StyleSheet.absoluteFill}
       styleURL={mapStyle}
+      localizeLabels={labelLocale}
       {...mapEvents}
       attributionEnabled={false}
       logoEnabled={false}

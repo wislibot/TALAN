@@ -393,6 +393,8 @@ export const CONTOUR_OPACITY_DARK = 0.5;
 
 /** Credit for the NLSC relief, contours and orthophoto. Their licence requires it on screen. */
 export const NLSC_ATTRIBUTION = '地形/影像 © 內政部國土測繪中心';
+/** The same credit in English: the National Land Surveying and Mapping Center. */
+export const NLSC_ATTRIBUTION_EN = 'Terrain/imagery © NLSC, Ministry of the Interior';
 
 /** Attribution text we must keep visible on the map (OSM requirement). */
 export const OSM_ATTRIBUTION = '© OpenStreetMap contributors';

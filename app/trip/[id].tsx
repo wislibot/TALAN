@@ -13,6 +13,7 @@ import { Icon, type IconName } from '@/components/Icon';
 import { getTrailTrack } from '@/components/map';
 import { RoutePreview } from '@/components/trip/RoutePreview';
 import { useToast } from '@/components/ui/Toast';
+import { useLocalizeTrail } from '@/hooks/use-localize-trail';
 import { useStrings } from '@/i18n';
 import { makeStyles, useColors } from '@/state/ThemeContext';
 import { openDirectionsTo, trailheadOf } from '@/lib/directions';
@@ -28,6 +29,7 @@ export default function TripDetailScreen() {
   const styles = useStyles();
   const toast = useToast();
   const { trips, startPlannedTrip, deleteTrip } = useTrip();
+  const localize = useLocalizeTrail();
 
   const trip = trips.find((t) => t.id === id);
 
@@ -44,14 +46,15 @@ export default function TripDetailScreen() {
     );
   }
 
-  const diff = difficultyColorFor(c)[trip.trail.diff];
+  const trail = localize(trip.trail);
+  const diff = difficultyColorFor(c)[trail.diff];
   const planned = trip.status === 'planned';
 
   const rows: { icon: IconName; label: string; value: string }[] = [
     {
       icon: 'pin',
       label: s.tripDetail.route,
-      value: [trip.trail.name, trip.trail.loc].filter(Boolean).join(' · '),
+      value: [trail.name, trail.nameZh, trail.loc].filter(Boolean).join(' · '),
     },
     {
       icon: 'calendar',
@@ -113,11 +116,11 @@ export default function TripDetailScreen() {
           </View>
         </View>
 
-        <Text style={styles.title}>{trip.tripName || trip.trail.name}</Text>
+        <Text style={styles.title}>{trip.tripName || trail.name}</Text>
         <View style={styles.diffRow}>
           <View style={[styles.diffDot, { backgroundColor: diff }]} />
           <Text style={styles.diffText}>
-            {trip.trail.diff}
+            {s.choosing.diff[trail.diff]}
             {trip.trail.diffEstimated ? ` (${s.choosing.diffEstimated})` : ''}
           </Text>
           {trip.trail.gainM ? <Text style={styles.diffText}>· ↑{trip.trail.gainM.toLocaleString()}m</Text> : null}

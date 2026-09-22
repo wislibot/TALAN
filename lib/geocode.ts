@@ -1,8 +1,8 @@
 /**
  * Worldwide place search, for the half of the search box that is not a trail.
  *
- * Talan's own 202 trails come from the Forestry Agency feed and are searched locally by
- * `searchTrails`. This is the other half — 玉山, a village, a car park, a trailhead in
+ * Talan's own trails come from the bundled OpenStreetMap catalogue and are searched
+ * locally by `searchTrails`. This is the other half — 玉山, a village, a car park, a trailhead in
  * Nepal — and it exists because the app is meant to work outside Taiwan, where the trail
  * feed says nothing at all.
  *
@@ -22,6 +22,13 @@ const REVERSE_ENDPOINT = 'https://api.mapbox.com/search/geocode/v6/reverse';
 
 /** Enough to choose from, few enough to read in a sheet — and few enough to bill for. */
 const LIMIT = 6;
+
+/**
+ * Mapbox's name for the app's language. Results come back in it where Mapbox has a
+ * translation — the context line almost always, the name itself when the place has one
+ * (玉山林道 stays 玉山林道 in English; its "Xinyi Township, Nantou County" does not).
+ */
+const GEOCODER_LANGUAGE = { en: 'en', zh: 'zh-Hant' } as const;
 
 /**
  * Bias results toward Taiwan without excluding anywhere.
@@ -64,13 +71,14 @@ export async function searchPlaces(
   query: string,
   token: string | undefined,
   signal?: AbortSignal,
+  lang: keyof typeof GEOCODER_LANGUAGE = 'en',
 ): Promise<PlaceHit[]> {
   const q = query.trim();
   if (!q || !token) return [];
 
   const url =
     `${ENDPOINT}?q=${encodeURIComponent(q)}` +
-    `&limit=${LIMIT}&proximity=${TAIWAN_CENTER}&access_token=${token}`;
+    `&limit=${LIMIT}&proximity=${TAIWAN_CENTER}&language=${GEOCODER_LANGUAGE[lang]}&access_token=${token}`;
 
   try {
     const res = await fetch(url, { signal });
@@ -121,12 +129,13 @@ export async function reversePlace(
   lat: number,
   token: string | undefined,
   signal?: AbortSignal,
+  lang: keyof typeof GEOCODER_LANGUAGE = 'en',
 ): Promise<string | null> {
   if (!token) return null;
 
   const url =
     `${REVERSE_ENDPOINT}?longitude=${lng}&latitude=${lat}` +
-    `&types=neighborhood,locality,place,district,region&limit=1&access_token=${token}`;
+    `&types=neighborhood,locality,place,district,region&limit=1&language=${GEOCODER_LANGUAGE[lang]}&access_token=${token}`;
 
   try {
     const res = await fetch(url, { signal });

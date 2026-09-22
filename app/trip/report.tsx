@@ -45,7 +45,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { formatDistance } from '@/components/record/RecordStats';
 import { useToast } from '@/components/ui/Toast';
-import { useStrings } from '@/i18n';
+import { useLocalizeTrail } from '@/hooks/use-localize-trail';
+import { useLanguage, useStrings } from '@/i18n';
 import { getDisplayName, publishReport, setDisplayName } from '@/lib/feed';
 import { reversePlace } from '@/lib/geocode';
 import { getAuthState } from '@/lib/supabase';
@@ -85,6 +86,8 @@ export default function ReportScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const { trips } = useTrip();
+  const localize = useLocalizeTrail();
+  const { lang } = useLanguage();
 
   const trip = id ? trips.find((t) => t.id === id) : undefined;
 
@@ -124,8 +127,8 @@ export default function ReportScreen() {
   // Prefill from the trip: its own name, else the trail's. Editable — a headline about
   // conditions is a different sentence from the name of a plan.
   useEffect(() => {
-    if (trip && !title) setTitle((trip.tripName || trip.trail.name).slice(0, TITLE_MAX));
-  }, [trip, title]);
+    if (trip && !title) setTitle((trip.tripName || localize(trip.trail).name).slice(0, TITLE_MAX));
+  }, [trip, title, localize]);
 
   /**
    * Load the recording, its geometry, and a guess at where it happened.
@@ -161,6 +164,8 @@ export default function ReportScreen() {
           coords[0][0],
           coords[0][1],
           process.env.EXPO_PUBLIC_MAPBOX_TOKEN,
+          undefined,
+          lang,
         );
         if (alive && named) setPlace((prev) => prev || named);
       }
@@ -169,7 +174,7 @@ export default function ReportScreen() {
     return () => {
       alive = false;
     };
-  }, [sessionId]);
+  }, [sessionId, lang]);
 
   /**
    * What would actually be published, recomputed as the trim changes.

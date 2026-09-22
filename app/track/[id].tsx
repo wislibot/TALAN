@@ -39,8 +39,9 @@ import { TrackProfileCard } from '@/components/record/TrackProfileCard';
 import { RouteSketch } from '@/components/trip/RouteSketch';
 import { useToast } from '@/components/ui/Toast';
 import { useMapReady } from '@/hooks/use-map-ready';
+import { useMapLabelLocale } from '@/hooks/use-map-label-locale';
 import { useMapStyle } from '@/hooks/use-map-style';
-import { useStrings } from '@/i18n';
+import { useLanguage, useStrings } from '@/i18n';
 import {
   deleteSession,
   renameSession,
@@ -276,6 +277,7 @@ function TrackMapCard({
   const styles = useStyles();
   const { scheme, terrain, basemap } = useTheme();
   const mapStyle = useMapStyle();
+  const labelLocale = useMapLabelLocale();
   const { failed, attempt, mapEvents } = useMapReady();
 
   const c = useColors();
@@ -295,6 +297,7 @@ function TrackMapCard({
         key={attempt}
         style={StyleSheet.absoluteFill}
         styleURL={mapStyle}
+        localizeLabels={labelLocale}
         {...mapEvents}
         attributionEnabled={false}
         logoEnabled={false}
@@ -364,9 +367,11 @@ function TrackFullscreen({
 }) {
   const c = useColors();
   const s = useStrings();
+  const { lang } = useLanguage();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const mapStyle = useMapStyle();
+  const labelLocale = useMapLabelLocale();
   const { scheme, terrain, basemap, pitch3d } = useTheme();
 
   return (
@@ -376,6 +381,7 @@ function TrackFullscreen({
           <MapView
             style={StyleSheet.absoluteFill}
             styleURL={mapStyle}
+            localizeLabels={labelLocale}
             attributionEnabled={false}
             logoEnabled={false}
             compassEnabled={false}
@@ -414,7 +420,7 @@ function TrackFullscreen({
         </Pressable>
 
         <View style={[styles.fullCredit, { bottom: insets.bottom + 16 }]} pointerEvents="none">
-          <Attribution />
+          <Attribution lang={lang} />
         </View>
       </View>
     </Modal>

@@ -26,6 +26,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { ReliefLayer, RouteLayer, getTrailTrack, toCameraBounds, type BoundingBox } from '@/components/map';
 import { RouteSketch } from '@/components/trip/RouteSketch';
 import { useMapReady } from '@/hooks/use-map-ready';
+import { useMapLabelLocale } from '@/hooks/use-map-label-locale';
 import { useMapStyle } from '@/hooks/use-map-style';
 import { useTheme } from '@/state/ThemeContext';
 
@@ -53,6 +54,7 @@ export function RouteMiniMap({ trailId, style }: RouteMiniMapProps) {
   // Geometry is parsed per trail on demand, so memoise across re-renders of the card.
   const track = useMemo(() => getTrailTrack(trailId), [trailId]);
   const mapStyle = useMapStyle();
+  const labelLocale = useMapLabelLocale();
   const { scheme, terrain, basemap } = useTheme();
   const { failed, attempt, mapEvents } = useMapReady();
 
@@ -77,6 +79,7 @@ export function RouteMiniMap({ trailId, style }: RouteMiniMapProps) {
         key={attempt}
         style={StyleSheet.absoluteFill}
         styleURL={mapStyle}
+        localizeLabels={labelLocale}
         {...mapEvents}
         // Talan renders its own credit in the card corner; the built-in badge would
         // sit under the overlay chrome.

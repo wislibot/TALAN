@@ -34,6 +34,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { formatDistance } from '@/components/record/RecordStats';
+import { useLocalizeTrail } from '@/hooks/use-localize-trail';
 import { useStrings } from '@/i18n';
 import type { FeedReport } from '@/lib/feed';
 import { makeStyles, useColors } from '@/state/ThemeContext';
@@ -103,7 +104,8 @@ export function PostCard({ report, onPress, onUseful }: PostCardProps) {
   const s = useStrings();
   const styles = useStyles();
 
-  const trail = report.trail;
+  const localize = useLocalizeTrail();
+  const trail = report.trail ? localize(report.trail) : null;
   const diff = trail ? (difficultyColorFor(c)[trail.diff] ?? c.tmut) : c.tmut;
   const name = report.authorName ?? s.post.someone;
   // The trail names the place when there is one; otherwise the author's own answer,
@@ -140,7 +142,7 @@ export function PostCard({ report, onPress, onUseful }: PostCardProps) {
           style={styles.photo}>
           {trail?.diff ? (
             <View style={[styles.chip, styles.chipOnPhoto, { backgroundColor: diff }]}>
-              <Text style={[styles.chipText, styles.chipOnPhotoText]}>{trail.diff}</Text>
+              <Text style={[styles.chipText, styles.chipOnPhotoText]}>{s.choosing.diff[trail.diff] ?? trail.diff}</Text>
             </View>
           ) : null}
           {/* A line somebody can follow is worth more than a difficulty grade, so it

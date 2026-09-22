@@ -29,6 +29,7 @@ import { HoldButton } from '@/components/trip/HoldButton';
 import { useUserLocation } from '@/components/map';
 import { RoutePreview } from '@/components/trip/RoutePreview';
 import { useToast } from '@/components/ui/Toast';
+import { useLocalizeTrail } from '@/hooks/use-localize-trail';
 import { useStrings } from '@/i18n';
 import { makeStyles, useColors } from '@/state/ThemeContext';
 import { useTrip } from '@/state/TripContext';
@@ -54,6 +55,7 @@ export function ActiveTripDashboard() {
   // Reads the *saved* trip, not the wizard draft, so planning a new trip while one is
   // running cannot move a live deadline.
   const { activeTrip, checkIn, extendDeadline, finishTrip } = useTrip();
+  const localize = useLocalizeTrail();
   const [mapOpen, setMapOpen] = useState(false);
   const { position, accuracyMeters, altitudeMeters, permission, failure } = useUserLocation();
 
@@ -129,7 +131,8 @@ export function ActiveTripDashboard() {
 
   // The Trips tab owns the no-trip case; this component only renders a live trip.
   if (!activeTrip) return null;
-  const { trail, tripName, returnDate, lastCheckIn } = activeTrip;
+  const { tripName, returnDate, lastCheckIn } = activeTrip;
+  const trail = localize(activeTrip.trail);
 
   return (
     <View style={styles.screen}>

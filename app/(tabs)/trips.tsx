@@ -16,6 +16,7 @@ import { Icon } from '@/components/Icon';
 import { formatDistance, formatDuration, formatSessionDate } from '@/components/record/RecordStats';
 import { parseDate } from '@/components/trip/DatePickerSheet';
 import { ActiveTripDashboard } from '@/components/trip/ActiveTripDashboard';
+import { useLocalizeTrail } from '@/hooks/use-localize-trail';
 import { useStrings } from '@/i18n';
 import { getSavedSessions, type TrackSession } from '@/lib/tracking/db';
 import { makeStyles, useColors } from '@/state/ThemeContext';
@@ -152,7 +153,8 @@ function TripRow({ trip }: { trip: SavedTrip }) {
   const s = useStrings();
   const c = useColors();
   const styles = useStyles();
-  const diff = difficultyColorFor(c)[trip.trail.diff];
+  const trail = useLocalizeTrail()(trip.trail);
+  const diff = difficultyColorFor(c)[trail.diff];
   const planned = trip.status === 'planned';
   const countdown = planned ? describeCountdown(trip.startDate, s) : null;
 
@@ -160,13 +162,13 @@ function TripRow({ trip }: { trip: SavedTrip }) {
     <Pressable
       onPress={() => router.push({ pathname: '/trip/[id]', params: { id: trip.id } })}
       accessibilityRole="button"
-      accessibilityLabel={`${trip.tripName || trip.trail.name}, ${trip.startDate}`}
+      accessibilityLabel={`${trip.tripName || trail.name}, ${trip.startDate}`}
       style={styles.row}>
       <View style={styles.rowHead}>
         <View style={styles.rowText}>
-          <Text style={styles.rowTitle} numberOfLines={1}>{trip.tripName || trip.trail.name}</Text>
+          <Text style={styles.rowTitle} numberOfLines={1}>{trip.tripName || trail.name}</Text>
           <Text style={styles.rowSub} numberOfLines={1}>
-            {[trip.trail.name, trip.trail.loc].filter(Boolean).join(' · ')}
+            {[trail.name, trail.loc].filter(Boolean).join(' · ')}
           </Text>
         </View>
         {countdown ? (
@@ -187,7 +189,7 @@ function TripRow({ trip }: { trip: SavedTrip }) {
           {trip.returnDate && trip.returnDate !== trip.startDate ? ` → ${trip.returnDate}` : ''}
         </Text>
         <View style={[styles.diffDot, { backgroundColor: diff }]} />
-        <Text style={styles.rowMetaText}>{trip.trail.diff}</Text>
+        <Text style={styles.rowMetaText}>{s.choosing.diff[trail.diff]}</Text>
       </View>
     </Pressable>
   );

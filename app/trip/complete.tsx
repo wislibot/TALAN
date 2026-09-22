@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
 import { daysBetween } from '@/components/trip/DatePickerSheet';
+import { useLocalizeTrail } from '@/hooks/use-localize-trail';
 import { useStrings } from '@/i18n';
 import { badgeProgress } from '@/lib/badges';
 import { makeStyles, useColors } from '@/state/ThemeContext';
@@ -32,6 +33,7 @@ export default function TripCompleteScreen() {
   const c = useColors();
   const styles = useStyles();
   const { trips } = useTrip();
+  const localize = useLocalizeTrail();
 
   const trip = trips.find((t) => t.id === id);
   const completed = trips.filter((t) => t.status === 'completed');
@@ -67,7 +69,7 @@ export default function TripCompleteScreen() {
 
         <Animated.Text entering={FadeInDown.delay(120)} style={styles.title}>{s.complete.title}</Animated.Text>
         <Animated.Text entering={FadeInDown.delay(200)} style={styles.sub}>
-          {trip ? `${trip.tripName || trip.trail.name} · ` : ''}{s.complete.sub}
+          {trip ? `${trip.tripName || localize(trip.trail).name} · ` : ''}{s.complete.sub}
         </Animated.Text>
 
         <Animated.View entering={FadeIn.delay(320)} style={styles.headline}>

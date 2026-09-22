@@ -13,6 +13,7 @@ import { daysBetween } from '@/components/trip/DatePickerSheet';
 import { SectionHead } from '@/components/trip/GroupCard';
 import { StepLayout } from '@/components/trip/StepLayout';
 import { useToast } from '@/components/ui/Toast';
+import { useLocalizeTrail } from '@/hooks/use-localize-trail';
 import { PARTNERS } from '@/data/mock';
 import { useStrings } from '@/i18n';
 import { useTrip } from '@/state/TripContext';
@@ -25,6 +26,7 @@ export default function ConfirmStepScreen() {
   const s = useStrings();
   const toast = useToast();
   const { trail, startDate, returnDate, trustedContact, alerts, partnerIds, graceHours, startTrip } = useTrip();
+  const localize = useLocalizeTrail();
 
   // Everything below is derived from the earlier steps — nothing is stored twice.
   // Trip length comes from the date range now that Route has no separate "Days Out".
@@ -46,7 +48,7 @@ export default function ConfirmStepScreen() {
       : `${added.length} partner${added.length > 1 ? 's' : ''} · ${added.map((p) => p.name).join(', ')}`;
 
   const rows: { icon: IconName; label: string; value: string }[] = [
-    { icon: 'pin', label: s.confirm.destination, value: trail?.name ?? '—' },
+    { icon: 'pin', label: s.confirm.destination, value: trail ? localize(trail).name : '—' },
     { icon: 'calendar', label: s.confirm.duration, value: duration },
     { icon: 'comment', label: s.confirm.alerts, value: alertsVal },
     { icon: 'users', label: s.confirm.group, value: groupVal },
