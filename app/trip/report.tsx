@@ -38,7 +38,7 @@
  * what publishing costs.
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -88,6 +88,13 @@ export default function ReportScreen() {
   const { trips } = useTrip();
   const localize = useLocalizeTrail();
   const { lang } = useLanguage();
+  // Read by the load effect below without being one of its triggers: the recording is
+  // read once per session, and a language switch must not re-read it (or pay for a
+  // second reverse geocode whose answer `prev || named` would discard anyway).
+  const langRef = useRef(lang);
+  useEffect(() => {
+    langRef.current = lang;
+  }, [lang]);
 
   const trip = id ? trips.find((t) => t.id === id) : undefined;
 
@@ -165,7 +172,7 @@ export default function ReportScreen() {
           coords[0][1],
           process.env.EXPO_PUBLIC_MAPBOX_TOKEN,
           undefined,
-          lang,
+          langRef.current,
         );
         if (alive && named) setPlace((prev) => prev || named);
       }
@@ -174,7 +181,7 @@ export default function ReportScreen() {
     return () => {
       alive = false;
     };
-  }, [sessionId, lang]);
+  }, [sessionId]);
 
   /**
    * What would actually be published, recomputed as the trim changes.
