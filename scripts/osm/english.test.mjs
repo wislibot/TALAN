@@ -90,3 +90,10 @@ test('every output is displayable English', () => {
     assert.ok(isEnglish(en(n)), `${n} → ${en(n)}`);
   }
 });
+
+test('describe says whether anything was translated', () => {
+  assert.deepEqual(en.describe('向陽山屋'), { text: 'Xiangyang Cabin', translated: true });
+  assert.equal(en.describe('寬稜可紮營').translated, false);
+  // A one-syllable mountain is romanised whole, so nothing was translated.
+  assert.equal(en.describe('雪山').translated, false);
+});

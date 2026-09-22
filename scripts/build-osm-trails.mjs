@@ -313,8 +313,16 @@ const facilityEnglish = { osm: 0, generated: 0 };
 for (const list of fac.byTrail.values()) {
   for (const f of list) {
     if (f.name in facilityNamesEn) continue;
-    facilityNamesEn[f.name] = f.nameEn ?? toEnglish(f.name);
     facilityEnglish[f.nameEn ? 'osm' : 'generated']++;
+    if (f.nameEn) {
+      facilityNamesEn[f.name] = f.nameEn;
+      continue;
+    }
+    // A name romanised end to end is often a description (看台北港夕陽, "watch the sunset
+    // over Taipei Port"), so lead with what the thing is: "Viewpoint (Kantai …)".
+    // A name already in English ("Toilets") stands as it is.
+    const { text, translated } = toEnglish.describe(f.name);
+    facilityNamesEn[f.name] = translated || isEnglish(f.name) ? text : `${englishCfg.facilityTypes[f.type]} (${text})`;
   }
 }
 english.facilities = facilityEnglish;

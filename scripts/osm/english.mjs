@@ -89,6 +89,10 @@ export function createEnglishNamer(dict, places = {}) {
   // the end, a non-Han character, a generic word or another known name.
   const endsNameAt = (s, j) => j >= s.length || !HAN.test(s[j]) || !!glossaryAt(s, j) || !!termAt(s, j);
 
+  // Whether the name being rendered had any generic word translated, as opposed to
+  // being romanised end to end — see `describe` below.
+  let translated = false;
+
   /** Words for one run of Han characters. */
   function hanRun(s) {
     const words = [];
@@ -110,6 +114,7 @@ export function createEnglishNamer(dict, places = {}) {
       if (gloss) {
         flush();
         words.push(gloss[1]);
+        translated = true;
         i += gloss[0].length;
         continue;
       }
@@ -130,6 +135,7 @@ export function createEnglishNamer(dict, places = {}) {
         } else {
           flush();
           words.push(suffix.en);
+          translated = true;
         }
         i += 1;
         continue;
@@ -142,7 +148,8 @@ export function createEnglishNamer(dict, places = {}) {
   }
 
   /** English for a Chinese name. Latin text, digits and punctuation pass through. */
-  return function english(name) {
+  function render(name) {
+    translated = false;
     let s = name.normalize('NFKC').replace(/[、，]/g, ', ').replace(/[。．]/g, '. ');
     // 第六段 → Section 6; 2號 → No. 2; 第二停車場 → 停車場 2 (the number after the noun).
     s = s.replace(new RegExp(`第(${NUMERAL})段`, 'g'), (m, n) => ` Section ${numeralValue(n) ?? n} `);
@@ -173,7 +180,19 @@ export function createEnglishNamer(dict, places = {}) {
       // 阿玉山 + 山徑 would read "Ayu Mountain Mountain Path".
       .replace(/\b(Mountain|Trail|Route|Path|Road|Peak) (?=\1\b)/g, '')
       .trim();
+  }
+
+  const english = (name) => render(name);
+  /**
+   * The English plus whether any of it was translated. A name romanised end to end
+   * (看台北港夕陽 → Kan Taipei Gangxiyang) says nothing to an English reader about
+   * what the thing is, so a caller that knows the type can lead with it instead.
+   */
+  english.describe = (name) => {
+    const text = render(name);
+    return { text, translated };
   };
+  return english;
 }
 
 /**

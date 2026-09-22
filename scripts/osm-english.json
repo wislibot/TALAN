@@ -153,7 +153,8 @@
     "賞景": "Scenic",
     "水道": "Waterway",
     "越嶺道": "Cross-Ridge Trail",
-    "環形步道": "Loop Trail"
+    "環形步道": "Loop Trail",
+    "替代道路": "Alternative Road"
   },
   "directions": {
     "東": "East",
@@ -258,6 +259,19 @@
     "民雄",
     "東港"
   ],
+  "$facilityTypes": "English for each facility type the build classifies, led with when a facility name is romanised with nothing translated.",
+  "facilityTypes": {
+    "hut": "Cabin",
+    "refuge": "Shelter",
+    "pavilion": "Pavilion",
+    "camp_site": "Campsite",
+    "drinking_water": "Drinking Water",
+    "toilets": "Toilet",
+    "parking": "Parking",
+    "visitor_centre": "Visitor Center",
+    "information": "Service Station",
+    "viewpoint": "Viewpoint"
+  },
   "trails": {},
   "descriptions": {
     "osm_r10553460": {
