@@ -331,7 +331,7 @@ export default function ProfileScreen() {
             {currentBadge ? (
               <View style={styles.badge}>
                 <Icon name="shield" size={14} color={c.acc} />
-                <Text style={styles.badgeText}>{currentBadge.name}</Text>
+                <Text style={styles.badgeText}>{s.badges[currentBadge.id]}</Text>
               </View>
             ) : null}
           </View>
@@ -343,7 +343,7 @@ export default function ProfileScreen() {
             {badge.next
               ? s.profile.nextBadge
                   .replace('{n}', String(badge.toNext))
-                  .replace('{badge}', badge.next.name)
+                  .replace('{badge}', s.badges[badge.next.id])
               : s.profile.badgeMax}
           </Text>
         </View>

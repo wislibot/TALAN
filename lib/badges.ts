@@ -7,18 +7,20 @@
  * exactly one copy of it is the entire point.
  *
  * Pure by design — no React, no strings lookup, no storage, nothing that could put a
- * badge calculation on a critical path. The names stay as literals rather than i18n keys
- * because a badge is an award, not UI copy: it is the same word to a Taiwanese hiker and
- * to a visiting one.
+ * badge calculation on a critical path. A badge carries an id; its name is UI copy like
+ * any other (`strings.badges[id]`), so a visitor reading English sees English.
  *
  * Nothing here ever phrases a badge as something to protect. The streak counts returns,
  * and a person deciding to turn back must never be deciding against a number.
  */
 
+/** A badge's key into `strings.badges` — 初登, 常客, 山友, 縱走者 in Chinese. */
+export type BadgeId = 'firstClimb' | 'regular' | 'mountainFriend' | 'traverser';
+
 /** One rung of the ladder: earned on the `at`-th safe return. */
 export interface Badge {
   at: number;
-  name: string;
+  id: BadgeId;
 }
 
 /**
@@ -29,10 +31,10 @@ export interface Badge {
  * cosmetic bug — it would silently hand out the wrong badge.
  */
 export const BADGES: Badge[] = [
-  { at: 1, name: '初登' },
-  { at: 5, name: '常客' },
-  { at: 10, name: '山友' },
-  { at: 25, name: '縱走者' },
+  { at: 1, id: 'firstClimb' },
+  { at: 5, id: 'regular' },
+  { at: 10, id: 'mountainFriend' },
+  { at: 25, id: 'traverser' },
 ];
 
 /** Where a given count of safe returns sits on the ladder. */

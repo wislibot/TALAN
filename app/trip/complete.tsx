@@ -90,7 +90,7 @@ export default function TripCompleteScreen() {
             <View style={styles.badgeIcon}>
               <Icon name="star" size={20} color={c.warning} />
             </View>
-            <Text style={styles.badgeText}>{s.complete.badgeEarned.replace('{name}', earned.name)}</Text>
+            <Text style={styles.badgeText}>{s.complete.badgeEarned.replace('{name}', s.badges[earned.id])}</Text>
           </Animated.View>
         ) : null}
 

@@ -3,8 +3,10 @@
  * must satisfy the same `Strings` type, so a missing or misspelt key is a compile error.
  * Keep user-facing copy here — never buried in JSX — so translation stays a data task.
  *
- * Note: several labels intentionally keep both scripts inline (e.g. "Start trip 開始",
- * "留守人"), mirroring how the prototype presents them to a bilingual audience.
+ * Each locale is written wholly in its own language. The prototype mixed scripts inline
+ * ("Start trip 開始", "留守人") for a bilingual audience; the app is also for visitors who
+ * read no Chinese, so English is English throughout and 中文 is Chinese throughout. The
+ * one exception is the brand mark, 踏嵐, which is the name rather than a label.
  */
 
 export const en = {
@@ -427,12 +429,11 @@ export const en = {
     saveTrail: 'Save {name}',
     unsaveTrail: 'Remove {name} from saved',
     emptySaved: 'Trails you save will show up here.',
-    /** Trip type. Kept in Chinese in both locales — these are the terms the
-     *  Taiwanese outdoor community actually uses, English has no crisp equivalent. */
-    kind: { hike: '登山', traverse: '縱走', river: '溯溪' },
-    /** Access permits, likewise the official Taiwanese terms. */
-    permitPark: '入園證',
-    permitMountain: '入山證',
+    /** Trip type — 登山 / 縱走 / 溯溪 in Chinese. */
+    kind: { hike: 'Hike', traverse: 'Traverse', river: 'River tracing' },
+    /** Access permits, by their official English names (入園證 / 入山證). */
+    permitPark: 'Park entry permit',
+    permitMountain: 'Mountain entry permit',
     packReady: 'Pack',
     /** Difficulty chip labels, keyed by the `Difficulty` value a trail carries. */
     diff: { Easy: 'Easy', Moderate: 'Moderate', Hard: 'Hard' },
@@ -483,7 +484,7 @@ export const en = {
   },
   contact: {
     alertHead: 'Who should we alert?',
-    trustedContact: 'Trusted contact (留守人)',
+    trustedContact: 'Trusted contact',
     lineTitle: 'LINE Notify',
     lineBadge: 'RECOMMENDED',
     lineSub: 'The way most people in Taiwan stay reachable',
@@ -542,7 +543,7 @@ export const en = {
   },
   confirm: {
     title: 'Confirm & share.',
-    sub: '確認並分享 · Step 4 of 4',
+    sub: 'Step 4 of 4',
     reviewHead: 'Review your plan',
     destination: 'Destination',
     duration: 'Duration',
@@ -560,12 +561,12 @@ export const en = {
     expires: 'Expires when the trip ends',
     ownNote:
       "Your data stays yours — export the whole trip as GPX anytime. It's never sold, and it's shared only through the tracking link you choose to create.",
-    startTrip: 'Start trip 開始',
+    startTrip: 'Start trip',
     copied: 'Link copied',
     shareFallback: 'Share sheet — placeholder',
   },
   learn: {
-    title: 'Learn 學習',
+    title: 'Learn',
     sub: 'Trail-ready skills for your trip',
     sectionHead: 'Before you head out',
     note: 'Placeholder — the full lessons land in a future update.',
@@ -750,6 +751,13 @@ export const en = {
      * an image in somebody else's feed cannot be, so this is the last honest moment to say so.
      */
     permanent: 'An image cannot be un-shared. Check the route before you send it.',
+  },
+  /** The safe-return ladder in lib/badges.ts, keyed by badge id (初登 / 常客 / 山友 / 縱走者). */
+  badges: {
+    firstClimb: 'First Climb',
+    regular: 'Regular',
+    mountainFriend: 'Mountain Friend',
+    traverser: 'Traverser',
   },
 };
 
@@ -1161,7 +1169,7 @@ export const zh: Strings = {
   },
   confirm: {
     title: '確認並分享。',
-    sub: 'Confirm & share · 第 4 步，共 4 步',
+    sub: '第 4 步，共 4 步',
     reviewHead: '檢視你的計畫',
     destination: '目的地',
     duration: '行程長度',
@@ -1179,12 +1187,12 @@ export const zh: Strings = {
     expires: '行程結束後失效',
     ownNote:
       '你的資料屬於你 — 隨時可將整趟行程匯出為 GPX。我們絕不販售，且僅透過你自行建立的追蹤連結分享。',
-    startTrip: '開始行程 Start',
+    startTrip: '開始行程',
     copied: '連結已複製',
     shareFallback: '分享面板 — 示意功能',
   },
   learn: {
-    title: '學習 Learn',
+    title: '學習',
     sub: '為你的行程準備的山野技能',
     sectionHead: '出發前必看',
     note: '這是預留位置 — 完整課程將於後續版本推出。',
@@ -1301,6 +1309,12 @@ export const zh: Strings = {
     renderFailed: '無法製作分享圖。',
     noRoute: '這條軌跡沒有可以繪製的路線。',
     permanent: '圖片送出後就收不回來，送出前請先確認路線。',
+  },
+  badges: {
+    firstClimb: '初登',
+    regular: '常客',
+    mountainFriend: '山友',
+    traverser: '縱走者',
   },
 };
 
