@@ -151,6 +151,11 @@ function pointCountOf(geom: GeoJSON.LineString | GeoJSON.MultiLineString): numbe
 const trailById = new Map<string, RawTrail>();
 for (const t of trailFile.trails) trailById.set(t.id, t);
 
+// One collator for the whole sort. `localeCompare(b, locale)` builds a fresh one on
+// every call, and on Android that is a trip into Java each time — thousands of them
+// at module load, before the first screen can draw.
+const zhCollator = new Intl.Collator('zh-Hant');
+
 /** All trails as lightweight summaries for the picker, sorted by Chinese name. */
 export const TRAIL_INDEX: TrailSummary[] = trailFile.trails
   .map((t) => ({
@@ -167,7 +172,7 @@ export const TRAIL_INDEX: TrailSummary[] = trailFile.trails
     description: t.desc,
     descriptionEn: t.descEn,
   }))
-  .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+  .sort((a, b) => zhCollator.compare(a.name, b.name));
 
 /**
  * One point per trail, for the picker's map.

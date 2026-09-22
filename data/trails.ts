@@ -93,10 +93,17 @@ export function toTalanTrail(s: TrailSummary): Trail {
 /** Every real trail, in the app's own shape, in Chinese name order. */
 export const REAL_TRAILS: Trail[] = TRAIL_INDEX.map(toTalanTrail);
 
-/** The same trails in English name order, for the picker in English. */
-const REAL_TRAILS_EN: Trail[] = [...REAL_TRAILS].sort((a, b) =>
-  (a.nameEn ?? a.name).localeCompare(b.nameEn ?? b.name, 'en'),
-);
+/**
+ * The same trails in English name order, for the picker in English. English names are
+ * plain Latin text, so a case-folded comparison sorts them correctly without paying for
+ * locale collation (see the note on the Chinese sort in components/map/route/trails.ts).
+ */
+const englishKey = (t: Trail) => (t.nameEn ?? t.name).toLowerCase();
+const REAL_TRAILS_EN: Trail[] = [...REAL_TRAILS].sort((a, b) => {
+  const x = englishKey(a);
+  const y = englishKey(b);
+  return x < y ? -1 : x > y ? 1 : 0;
+});
 
 const BY_ID = new Map(REAL_TRAILS.map((t) => [t.trailId as string, t]));
 const SEARCH_TEXT = new Map(TRAIL_INDEX.map((s) => [s.id, s.search]));
