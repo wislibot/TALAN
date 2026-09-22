@@ -42,6 +42,14 @@ test('山 inside a name is not a mountain', () => {
   assert.equal(en('大尖山天秀宮公廁'), 'Dajian Mountain Tianxiu Temple Public Toilet');
 });
 
+test('a temple mid-name is still a temple', () => {
+  assert.match(en('指南宮竹柏參道'), /^Zhinan Temple /);
+  assert.equal(en('鎮南宮後山步道'), 'Zhennan Temple Houshan Trail');
+  assert.equal(en('壽山步道龍泉寺線'), 'Shoushan Trail Longquan Temple Route');
+  // One character before it is not enough to call it a name.
+  assert.doesNotMatch(en('宮前步道'), /Temple/);
+});
+
 test('official place spellings replace pinyin, bad ones are ignored', () => {
   assert.equal(en('淡水紅樹林自然步道'), 'Tamsui Mangrove Nature Trail');
   assert.equal(en('基隆山雷霆岩路線'), 'Keelung Mountain Leitingyan Route');

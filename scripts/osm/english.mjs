@@ -119,10 +119,11 @@ export function createEnglishNamer(dict, places = {}) {
         continue;
       }
       const suffix = suffixes[s[i]];
-      // 山 after two or more name characters, or straight after a known name, is a
-      // boundary even mid-name (大尖山天秀宮 is Dajian Mountain + Tianxiu Temple, 基隆山
-      // 雷霆岩 is Keelung Mountain + Leitingyan); otherwise a suffix needs the name to end
-      // there, so 大湖尖山 stays one name (Dahujian Mountain) rather than a lake.
+      // A `boundary` suffix (山, and the temples 宮/寺/廟) after two or more name
+      // characters, or straight after a known name, closes the name even mid-string:
+      // 大尖山天秀宮 is Dajian Mountain + Tianxiu Temple, 基隆山雷霆岩 Keelung Mountain +
+      // Leitingyan, 指南宮竹柏參道 Zhinan Temple + …. Any other suffix needs the name to
+      // end there, so 大湖尖山 stays one name (Dahujian Mountain) rather than a lake.
       const afterName = proper.length >= 2 || (!proper && words.length > 0);
       const closes = suffix && ((suffix.boundary && afterName) || endsNameAt(s, i + 1));
       if (closes && (proper || words.length)) {

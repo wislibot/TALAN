@@ -191,15 +191,18 @@
     },
     "宮": {
       "en": "Temple",
-      "merge": true
+      "merge": true,
+      "boundary": true
     },
     "寺": {
       "en": "Temple",
-      "merge": true
+      "merge": true,
+      "boundary": true
     },
     "廟": {
       "en": "Temple",
-      "merge": true
+      "merge": true,
+      "boundary": true
     },
     "亭": {
       "en": "Pavilion",
