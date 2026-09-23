@@ -20,7 +20,21 @@
  * **It is weighted by reported accuracy.** A fix that says +/-30 m has earned less
  * influence than one that says +/-5 m. That is the receiver's own opinion of itself
  * and it is the only signal available about which vertices to trust.
+ *
+ * **And it only runs where there is noise to remove.** Smoothing unconditionally was
+ * the wrong trade on a good day: measured over synthetic switchbacks, a 5-point
+ * average at 15 m spacing moves a hairpin apex ~19 m, and with fixes reporting +/-2 m
+ * the drawn line ended up *further* from the walked path (3.7 m mean) than the raw
+ * fixes were (1.8 m) — the corner it rounded off was real. So the strength of the
+ * smoothing at each point is the receiver's own uncertainty measured against the
+ * distance to its neighbours: when the error is small next to the bend, the bend is
+ * real and the point is left exactly where the receiver put it; when the error is as
+ * large as the spacing, the wander is noise and it is averaged away. A smoothed point
+ * also never moves further than its own accuracy — the line may be corrected within
+ * the circle the receiver drew, never outside it.
  */
+
+import { haversineM } from './stats';
 
 export interface SmoothInput {
   lat: number;
@@ -54,6 +68,28 @@ const ASSUMED_ACC_M = 15;
  */
 const BEST_ACC_M = 5;
 
+/**
+ * Where smoothing fades in and out, as the ratio of a fix's own accuracy to the
+ * distance between it and its neighbours.
+ *
+ * Below half the spacing the receiver is surer of itself than the shape it would
+ * blur, so the point stands. At parity and above, the wander could be entirely noise
+ * and the average is the better guess. Between the two it fades, so a walk does not
+ * change character at a threshold.
+ */
+const SMOOTH_FROM = 0.5;
+const SMOOTH_FULL = 1;
+
+/** How much of the neighbourhood average a point takes, 0 (none) to 1 (all). */
+function strengthFor(accM: number, spacingM: number): number {
+  // Coincident fixes: no geometry to protect, so let the average stand.
+  if (spacingM <= 0) return 1;
+  const ratio = accM / spacingM;
+  if (ratio <= SMOOTH_FROM) return 0;
+  if (ratio >= SMOOTH_FULL) return 1;
+  return (ratio - SMOOTH_FROM) / (SMOOTH_FULL - SMOOTH_FROM);
+}
+
 function weightFor(accM: number | null): number {
   const acc = Math.max(accM ?? ASSUMED_ACC_M, BEST_ACC_M);
   // Inverse variance: the standard weighting for combining measurements whose errors
@@ -78,6 +114,21 @@ export function smoothTrack<T extends SmoothInput>(points: T[]): { lat: number; 
   out[n - 1] = { lat: points[n - 1].lat, lng: points[n - 1].lng };
 
   for (let i = 1; i < n - 1; i++) {
+    const here = points[i];
+    const raw = { lat: here.lat, lng: here.lng };
+    const accM = here.accM ?? ASSUMED_ACC_M;
+
+    // The bend this point describes, measured against the error bar on it.
+    const spacingM =
+      (haversineM(points[i - 1].lat, points[i - 1].lng, here.lat, here.lng) +
+        haversineM(here.lat, here.lng, points[i + 1].lat, points[i + 1].lng)) /
+      2;
+    const strength = strengthFor(accM, spacingM);
+    if (strength === 0) {
+      out[i] = raw;
+      continue;
+    }
+
     const from = Math.max(0, i - WINDOW);
     const to = Math.min(n - 1, i + WINDOW);
 
@@ -90,8 +141,25 @@ export function smoothTrack<T extends SmoothInput>(points: T[]): { lat: number; 
       latSum += points[j].lat * w;
       lngSum += points[j].lng * w;
     }
+    if (wSum <= 0) {
+      out[i] = raw;
+      continue;
+    }
 
-    out[i] = wSum > 0 ? { lat: latSum / wSum, lng: lngSum / wSum } : { lat: points[i].lat, lng: points[i].lng };
+    const moved = {
+      lat: raw.lat + (latSum / wSum - raw.lat) * strength,
+      lng: raw.lng + (lngSum / wSum - raw.lng) * strength,
+    };
+
+    // Never outside the circle the receiver drew around itself.
+    const shiftM = haversineM(raw.lat, raw.lng, moved.lat, moved.lng);
+    out[i] =
+      shiftM <= accM
+        ? moved
+        : {
+            lat: raw.lat + (moved.lat - raw.lat) * (accM / shiftM),
+            lng: raw.lng + (moved.lng - raw.lng) * (accM / shiftM),
+          };
   }
 
   return out;

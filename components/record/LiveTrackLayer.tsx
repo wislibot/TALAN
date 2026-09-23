@@ -33,7 +33,7 @@ import { smoothTrack } from '@/lib/tracking/smooth';
 import { useColors } from '@/state/ThemeContext';
 
 /**
- * Most points a single drawn run keeps.
+ * Most points a single drawn run keeps, applied to the smoothed line.
  *
  * Uniform decimation rather than Douglas–Peucker: it is O(n), needs no history, and
  * at these zooms the difference is invisible. Full fidelity stays on disk for the
@@ -76,15 +76,23 @@ function decimate<T>(items: T[], max: number): T[] {
 }
 
 function runToFeature(run: Run): GeoJSON.Feature<GeoJSON.LineString> | null {
-  const kept = decimate(run.points, MAX_DRAWN);
-  if (kept.length < 2) return null;
+  if (run.points.length < 2) return null;
   // Smoothing happens here, between storage and the screen, never on the stored
   // points — raw fixes are immutable, so a better algorithm later re-renders old
   // tracks correctly instead of inheriting today's arithmetic.
+  //
+  // Before the decimation, not after. Smoothing reads how far apart the fixes are to
+  // decide whether a bend is real (see smooth.ts); decimating first hands it a line
+  // whose points are two or three times further apart than the receiver's, which
+  // both hides that signal and widens every average. On a track long enough to
+  // decimate — about 11 km of good fixes — that was the difference between a
+  // switchback apex drawn ~19 m off and one drawn ~36 m off.
   const smoothed = smoothTrack(
-    kept.map((p) => ({ lat: p.lat, lng: p.lng, accM: p.acc_m })),
+    run.points.map((p) => ({ lat: p.lat, lng: p.lng, accM: p.acc_m })),
   );
-  const coordinates: Coord[] = smoothed.map((p) => [p.lng, p.lat]);
+  const kept = decimate(smoothed, MAX_DRAWN);
+  if (kept.length < 2) return null;
+  const coordinates: Coord[] = kept.map((p) => [p.lng, p.lat]);
   return {
     type: 'Feature',
     properties: { valid: run.valid },

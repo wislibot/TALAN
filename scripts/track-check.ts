@@ -330,6 +330,52 @@ console.log('\nVehicle speed and smoothing');
   );
 }
 
+{
+  // A bend a confident receiver reported is a bend, not noise: leave it alone.
+  const M_PER_DEG_LNG = M_PER_DEG_LAT * Math.cos((LAT0 * Math.PI) / 180);
+  const hairpin = (accM: number) => {
+    const pts: { lat: number; lng: number; accM: number }[] = [];
+    for (let d = -60; d <= 0; d += 15) pts.push({ lat: LAT0 + d / M_PER_DEG_LAT, lng: LNG0, accM });
+    for (let d = 15; d <= 60; d += 15) pts.push({ lat: LAT0 - d / M_PER_DEG_LAT, lng: LNG0 + 12 / M_PER_DEG_LNG, accM });
+    return pts;
+  };
+  const apexShift = (accM: number) => {
+    const raw = hairpin(accM);
+    const out = smoothTrack(raw);
+    return Math.max(...raw.map((p, i) => haversineM(p.lat, p.lng, out[i].lat, out[i].lng)));
+  };
+  const trusted = apexShift(5);
+  const doubted = apexShift(30);
+  check(
+    'a switchback stands where a confident receiver drew it',
+    trusted < 0.001 && doubted > 2,
+    'hairpin at 15 m spacing: fixes reporting +/-5 m move ' + trusted.toFixed(2) +
+      ' m, the same shape reporting +/-30 m moves ' + doubted.toFixed(1) + ' m',
+  );
+}
+
+{
+  // Whatever the smoothing decides, it may only correct a fix within its own error bar.
+  const M_PER_DEG_LNG = M_PER_DEG_LAT * Math.cos((LAT0 * Math.PI) / 180);
+  // A wandering walk with the accuracy varying the way a real one does. However the
+  // rule decides, a point may only ever be corrected within its own error bar.
+  const raw = Array.from({ length: 80 }, (_, i) => ({
+    lat: LAT0 + (Math.sin(i * 2.399963) * 9) / M_PER_DEG_LAT,
+    lng: LNG0 + ((i * 9) + Math.cos(i * 1.7) * 4) / M_PER_DEG_LNG,
+    accM: 6 + (i % 7) * 6,
+  }));
+  const out = smoothTrack(raw);
+  const moves = raw.map((p, i) => haversineM(p.lat, p.lng, out[i].lat, out[i].lng));
+  const withinOwnError = moves.every((m, i) => m <= (raw[i].accM ?? 15) + 1e-6);
+  const smoothedSome = moves.filter((m) => m > 0.5).length;
+  check(
+    'a smoothed point never leaves the circle the receiver drew',
+    withinOwnError && smoothedSome > 0,
+    smoothedSome + ' of ' + moves.length + ' points were corrected, the furthest by ' +
+      Math.max(...moves).toFixed(1) + ' m, none beyond its own +/-6 to 42 m',
+  );
+}
+
 // ------------------------------------------------------------------ fold cost
 console.log('\nFold cost — 20,000 points in realistic batches');
 {
