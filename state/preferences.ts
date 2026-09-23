@@ -65,6 +65,16 @@ export const TERRAIN_KEY = 'talan.terrain.v1';
  */
 export const BASEMAP_KEY = 'talan.basemap.v1';
 /**
+ * Draw the raw fixes beside the recorded line — a field-debugging aid, not a feature.
+ *
+ * The drawn line is smoothed where the receiver was unsure of itself, so "the track
+ * does not follow my GPS" is a claim about two lines nobody can see at once. With
+ * this on, the map draws the untouched fixes over the top in magenta, and the two can
+ * be compared on the walk that provoked the question. Off by default, set from the
+ * probe in Settings (dev and checkpoint builds only), and read when a map mounts.
+ */
+export const RAW_TRACK_KEY = 'talan.rawTrack.v1';
+/**
  * Whether full-screen maps tilt into a 3D view of the terrain.
  *
  * Off by default, and for the same reason `TERRAIN_KEY` exists at all: a tester found

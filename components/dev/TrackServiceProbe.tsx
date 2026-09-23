@@ -41,6 +41,7 @@ import {
   requestNotificationPermission,
 } from '@/lib/tracking/notifications';
 import { recordingOptions } from '@/lib/tracking/options';
+import { RAW_TRACK_KEY, readPreference, writePreference } from '@/state/preferences';
 import { makeStyles } from '@/state/ThemeContext';
 import { radius, tint } from '@/theme/tokens';
 import { fonts } from '@/theme/typography';
@@ -54,6 +55,11 @@ export function TrackServiceProbe() {
   const [bench, setBench] = useState<string[]>([]);
   const [diag, setDiag] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  // Draws the stored fixes over the recorded line, in magenta, so the smoothing can be
+  // judged on a real walk rather than argued about. Maps read it when they mount.
+  const [rawLine, setRawLine] = useState(
+    () => readPreference(RAW_TRACK_KEY, ['on', 'off'] as const, 'off') === 'on',
+  );
 
   const refresh = useCallback(async () => {
     try {
@@ -228,6 +234,22 @@ export function TrackServiceProbe() {
       </View>
 
       {note ? <Text style={styles.note}>{note}</Text> : null}
+
+      <Pressable
+        onPress={() => {
+          const next = !rawLine;
+          setRawLine(next);
+          writePreference(RAW_TRACK_KEY, next ? 'on' : 'off');
+        }}
+        accessibilityRole="switch"
+        accessibilityState={{ checked: rawLine }}
+        style={styles.btn}>
+        <Text style={styles.btnText}>Raw fixes on the map: {rawLine ? 'ON' : 'off'}</Text>
+      </Pressable>
+      <Text style={styles.note}>
+        Draws the stored fixes in magenta over the recorded line. Takes effect the next time a
+        map opens.
+      </Text>
 
       <Pressable
         onPress={analyse}
