@@ -30,6 +30,7 @@ import { ROUTE_LINE_COLOR, ROUTE_LINE_WIDTH } from '@/components/map';
 import { UI_POLL_MS } from '@/lib/tracking/constants';
 import { getPointsSince, type TrackPoint } from '@/lib/tracking/db';
 import { smoothTrack } from '@/lib/tracking/smooth';
+import { RAW_TRACK_KEY, readPreference } from '@/state/preferences';
 import { useColors } from '@/state/ThemeContext';
 
 /**
@@ -40,6 +41,12 @@ import { useColors } from '@/state/ThemeContext';
  * summary and any later export.
  */
 const MAX_DRAWN = 800;
+
+/**
+ * The debug overlay's colour: nothing else on this map is magenta, and nothing about
+ * it should read as part of the walk.
+ */
+const RAW_LINE_COLOR = '#FF2BD1';
 
 type Coord = [number, number];
 
@@ -75,8 +82,18 @@ function decimate<T>(items: T[], max: number): T[] {
   return out;
 }
 
-function runToFeature(run: Run): GeoJSON.Feature<GeoJSON.LineString> | null {
+function runToFeature(run: Run, smooth = true): GeoJSON.Feature<GeoJSON.LineString> | null {
   if (run.points.length < 2) return null;
+  if (!smooth) {
+    // The fixes as the receiver reported them, for the debug overlay.
+    const raw = decimate(run.points, MAX_DRAWN);
+    if (raw.length < 2) return null;
+    return {
+      type: 'Feature',
+      properties: { valid: run.valid },
+      geometry: { type: 'LineString', coordinates: raw.map((p) => [p.lng, p.lat] as Coord) },
+    };
+  }
   // Smoothing happens here, between storage and the screen, never on the stored
   // points — raw fixes are immutable, so a better algorithm later re-renders old
   // tracks correctly instead of inheriting today's arithmetic.
@@ -88,7 +105,7 @@ function runToFeature(run: Run): GeoJSON.Feature<GeoJSON.LineString> | null {
   // decimate — about 11 km of good fixes — that was the difference between a
   // switchback apex drawn ~19 m off and one drawn ~36 m off.
   const smoothed = smoothTrack(
-    run.points.map((p) => ({ lat: p.lat, lng: p.lng, accM: p.acc_m })),
+    run.points.map((p) => ({ lat: p.lat, lng: p.lng, accM: p.acc_m, at: p.at })),
   );
   const kept = decimate(smoothed, MAX_DRAWN);
   if (kept.length < 2) return null;
@@ -116,19 +133,28 @@ export function LiveTrackLayer({ sessionId, live = true }: LiveTrackLayerProps) 
   const runs = useRef<Run[]>([]);
   const lastSeq = useRef(-1);
   const [fc, setFc] = useState<GeoJSON.FeatureCollection<GeoJSON.LineString> | null>(null);
+  const [rawFc, setRawFc] = useState<GeoJSON.FeatureCollection<GeoJSON.LineString> | null>(null);
+  // Read once, when the map mounts: a debug switch flipped in Settings applies the
+  // next time this screen is opened, which is soon enough and costs nothing per tick.
+  const [showRaw] = useState(() => readPreference(RAW_TRACK_KEY, ['on', 'off'] as const, 'off') === 'on');
 
   const rebuild = useCallback(() => {
-    const features = runs.current
-      .map(runToFeature)
-      .filter((f): f is GeoJSON.Feature<GeoJSON.LineString> => f !== null);
-    setFc({ type: 'FeatureCollection', features });
-  }, []);
+    const collect = (smooth: boolean) => ({
+      type: 'FeatureCollection' as const,
+      features: runs.current
+        .map((run) => runToFeature(run, smooth))
+        .filter((f): f is GeoJSON.Feature<GeoJSON.LineString> => f !== null),
+    });
+    setFc(collect(true));
+    if (showRaw) setRawFc(collect(false));
+  }, [showRaw]);
 
   useEffect(() => {
     // A different session starts from nothing; leaving the refs would draw the last one.
     runs.current = [];
     lastSeq.current = -1;
     setFc(null);
+    setRawFc(null);
   }, [sessionId]);
 
   useEffect(() => {
@@ -152,6 +178,7 @@ export function LiveTrackLayer({ sessionId, live = true }: LiveTrackLayerProps) 
   if (!fc || fc.features.length === 0) return null;
 
   return (
+    <>
     <ShapeSource id="live-track" shape={fc}>
       {/* Solid where the fix was trustworthy. */}
       <LineLayer
@@ -177,5 +204,21 @@ export function LiveTrackLayer({ sessionId, live = true }: LiveTrackLayerProps) 
         }}
       />
     </ShapeSource>
+    {/* Debug overlay: the fixes exactly as stored, on top of the drawn line. */}
+    {showRaw && rawFc ? (
+      <ShapeSource id="live-track-raw" shape={rawFc}>
+        <LineLayer
+          id="live-track-raw-line"
+          style={{
+            lineCap: 'butt',
+            lineJoin: 'round',
+            lineColor: RAW_LINE_COLOR,
+            lineWidth: 1.5,
+            lineDasharray: [1, 2],
+          }}
+        />
+      </ShapeSource>
+    ) : null}
+    </>
   );
 }

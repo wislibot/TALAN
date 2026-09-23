@@ -448,7 +448,7 @@ function SketchFallback({ sessionId, bounds }: { sessionId: string; bounds: Trac
       // happen. The map layer keeps them, drawn dashed, where the distinction survives.
       const usable = points.filter((p) => p.valid === 1);
       if (usable.length < 2) return;
-      const smoothed = smoothTrack(usable.map((p) => ({ lat: p.lat, lng: p.lng, accM: p.acc_m })));
+      const smoothed = smoothTrack(usable.map((p) => ({ lat: p.lat, lng: p.lng, accM: p.acc_m, at: p.at })));
       setTrack({
         id: `track-${sessionId}`,
         name: s.track.detailTitle,

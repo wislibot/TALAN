@@ -32,6 +32,11 @@
  * large as the spacing, the wander is noise and it is averaged away. A smoothed point
  * also never moves further than its own accuracy — the line may be corrected within
  * the circle the receiver drew, never outside it.
+ *
+ * **And it never reaches across a break.** Fixes either side of a pause, a resume or
+ * a long silence are not neighbours; averaging one into the other bends the line at
+ * the place a walker is most likely to be looking at. Points carrying an `at` are
+ * split into stretches, and each stretch is smoothed on its own.
  */
 
 import { haversineM } from './stats';
@@ -41,7 +46,23 @@ export interface SmoothInput {
   lng: number;
   /** Reported accuracy in metres, or null when the platform gave none. */
   accM: number | null;
+  /**
+   * When the fix was taken. Optional, and only used to find breaks: without it a
+   * whole track is treated as one continuous stretch, which is what it was before.
+   */
+  at?: number;
 }
+
+/**
+ * A silence longer than this ends a stretch: a pause, a resume's warm-up, a phone in
+ * a pack with no sky, a battery saver asleep. Whatever happened, the fixes either
+ * side are not neighbours, and averaging one into the other drags the line sideways
+ * at exactly the place a walker looks — where they stopped.
+ *
+ * A minute, because fixes arrive every few seconds while recording, so anything this
+ * long is an interruption rather than slow walking.
+ */
+const GAP_BREAK_MS = 60_000;
 
 /**
  * Half-width of the smoothing window, in points.
@@ -113,7 +134,27 @@ export function smoothTrack<T extends SmoothInput>(points: T[]): { lat: number; 
   out[0] = { lat: points[0].lat, lng: points[0].lng };
   out[n - 1] = { lat: points[n - 1].lat, lng: points[n - 1].lng };
 
+  // Where each point's stretch starts and ends. Both ends of a stretch are pinned
+  // exactly, the way the ends of the whole track are.
+  const stretchStart = new Array<number>(n);
+  const stretchEnd = new Array<number>(n);
+  let start = 0;
+  for (let i = 0; i < n; i++) {
+    const prev = points[i - 1];
+    const here = points[i];
+    if (i > 0 && prev.at !== undefined && here.at !== undefined && here.at - prev.at > GAP_BREAK_MS) {
+      for (let j = start; j < i; j++) stretchEnd[j] = i - 1;
+      start = i;
+    }
+    stretchStart[i] = start;
+  }
+  for (let j = start; j < n; j++) stretchEnd[j] = n - 1;
+
   for (let i = 1; i < n - 1; i++) {
+    if (i === stretchStart[i] || i === stretchEnd[i]) {
+      out[i] = { lat: points[i].lat, lng: points[i].lng };
+      continue;
+    }
     const here = points[i];
     const raw = { lat: here.lat, lng: here.lng };
     const accM = here.accM ?? ASSUMED_ACC_M;
@@ -129,8 +170,8 @@ export function smoothTrack<T extends SmoothInput>(points: T[]): { lat: number; 
       continue;
     }
 
-    const from = Math.max(0, i - WINDOW);
-    const to = Math.min(n - 1, i + WINDOW);
+    const from = Math.max(stretchStart[i], i - WINDOW);
+    const to = Math.min(stretchEnd[i], i + WINDOW);
 
     let wSum = 0;
     let latSum = 0;

@@ -376,6 +376,36 @@ console.log('\nVehicle speed and smoothing');
   );
 }
 
+{
+  // A pause splits a track. Fixes either side are not neighbours, and averaging one
+  // into the other bends the line exactly where the walker stopped.
+  const M_PER_DEG_LNG = M_PER_DEG_LAT * Math.cos((LAT0 * Math.PI) / 180);
+  const leg = (fromM: number, at0: number) =>
+    Array.from({ length: 6 }, (_, i) => ({
+      lat: LAT0 + fromM / M_PER_DEG_LAT,
+      lng: LNG0 + (i * 10) / M_PER_DEG_LNG,
+      accM: 30,
+      at: at0 + i * 4000,
+    }));
+  // A rest under trees: the walk resumes 30 m along and ten minutes later, with the
+  // fixes doubting themselves enough that smoothing would otherwise run right through.
+  const raw = [...leg(0, START), ...leg(30, START + 600_000)];
+  const out = smoothTrack(raw);
+  const moved = raw.map((p, i) => haversineM(p.lat, p.lng, out[i].lat, out[i].lng));
+  const acrossTheGap = Math.max(moved[5], moved[6]);
+  const joined = smoothTrack(raw.map((p) => ({ lat: p.lat, lng: p.lng, accM: p.accM })));
+  const ifJoined = Math.max(
+    haversineM(raw[5].lat, raw[5].lng, joined[5].lat, joined[5].lng),
+    haversineM(raw[6].lat, raw[6].lng, joined[6].lat, joined[6].lng),
+  );
+  check(
+    'smoothing never reaches across a pause',
+    acrossTheGap < 0.001 && ifJoined > 10,
+    'the fixes either side of a 10-minute gap move ' + acrossTheGap.toFixed(2) +
+      ' m; treated as one stretch they would move ' + ifJoined.toFixed(0) + ' m',
+  );
+}
+
 // ------------------------------------------------------------------ fold cost
 console.log('\nFold cost — 20,000 points in realistic batches');
 {
