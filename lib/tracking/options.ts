@@ -19,9 +19,18 @@ export function recordingOptions(
   notificationBody: string,
 ): Location.LocationTaskOptions {
   return {
-    accuracy: Location.Accuracy.High,
+    // `Highest`, not `High`. They are the same request on Android (both map to
+    // PRIORITY_HIGH_ACCURACY) but not on iOS, where `High` is
+    // kCLLocationAccuracyNearestTenMeters — the receiver is told ten metres is good
+    // enough, and it obliges. `Highest` is kCLLocationAccuracyBest, what a fitness
+    // app asks for. `BestForNavigation` goes further still by fusing extra sensors
+    // for turn-by-turn, which is not what a walker needs and costs more battery.
+    accuracy: Location.Accuracy.Highest,
     timeInterval: 3_000,
-    distanceInterval: 10,
+    // Five metres, not ten: at ten a switchback is two fixes and a chord across it.
+    // This is the shape of the line, not its accuracy — the trade is battery and
+    // roughly twice as many rows for a walk, both of which the fold absorbs.
+    distanceInterval: 5,
     deferredUpdatesInterval: 15_000,
     deferredUpdatesDistance: 20,
 

@@ -140,9 +140,9 @@ Recording options for this scope — one profile, no tiering yet:
 
 ```ts
 {
-  accuracy: Location.Accuracy.High,
+  accuracy: Location.Accuracy.Highest,             // iOS: Best, not nearest-ten-metres
   timeInterval: 3_000,
-  distanceInterval: 10,
+  distanceInterval: 5,                             // a switchback needs more than a chord
   deferredUpdatesInterval: 15_000,
   deferredUpdatesDistance: 20,
   showsBackgroundLocationIndicator: true,          // iOS
