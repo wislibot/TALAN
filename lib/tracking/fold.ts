@@ -9,9 +9,25 @@
  *
  * Pure: no I/O, no clock, no randomness. Same input, same output, always.
  */
-import { ALT_SMOOTH_N, MAX_SPEED_MS, STILL_SPEED_MS } from './constants';
+import { ALT_SMOOTH_N, MAX_SPEED_MS, MEASURE_ACC_K, STILL_SPEED_MS } from './constants';
 import { classify, type AnchorPoint, type RawFix } from './filter';
-import { accumulateAscent, smoothAltitude, type AscentState } from './stats';
+import { accumulateAscent, haversineM, smoothAltitude, type AscentState } from './stats';
+
+/**
+ * The baseline a weak-signal stretch is measured from.
+ *
+ * Separate from `AnchorPoint`, which advances on every kept fix. This one is HELD while
+ * the receiver is unsure of itself, so a displacement can be compared against the error
+ * bars on it rather than being summed step by step inside its own noise. It carries the
+ * accuracy of the fix it was taken from, because the uncertainty in a displacement
+ * belongs to both of its ends.
+ */
+export interface MeasurePoint {
+  at: number;
+  lat: number;
+  lng: number;
+  accM: number | null;
+}
 
 /** A point ready to insert. Mirrors the table, minus the session id. */
 export interface NewPoint {
@@ -40,6 +56,12 @@ export interface FoldState {
    */
   warmupFrom: number;
   anchor: AnchorPoint | null;
+  /**
+   * The held baseline for weak-signal stretches. Null before the first kept point, and
+   * restored from the session row between batches like the anchor — a drive is longer
+   * than one batch, and a baseline that reset every 15 s would measure nothing.
+   */
+  measure: MeasurePoint | null;
   ascent: AscentState;
   /** Raw altitudes for the median window, oldest first, at most ALT_SMOOTH_N. */
   altWindow: number[];
@@ -72,7 +94,7 @@ export function warmupFromSession(s: { started_at: number; service_started_at: n
 }
 
 export function foldBatch(state: FoldState, fixes: RawFix[]): FoldOutput {
-  let { anchor, ascent, distanceM, movingMs, pointCount, nextSeq } = state;
+  let { anchor, measure, ascent, distanceM, movingMs, pointCount, nextSeq } = state;
   const altWindow = [...state.altWindow];
   const points: NewPoint[] = [];
   let dropped = 0;
@@ -88,6 +110,12 @@ export function foldBatch(state: FoldState, fixes: RawFix[]): FoldOutput {
     // degraded point still lands in the table and still draws — the gap in the line
     // is honest — but a multipath jump must not be added to the number on screen.
     if (verdict.valid && anchor !== null) {
+      // A confident fix resets the baseline, so the next weak stretch is measured from
+      // here rather than from wherever the last one left it. Any displacement still
+      // pending at that moment is dropped rather than credited — it never proved itself,
+      // and under-reporting a few metres is the right way to be wrong about a distance
+      // somebody may plan a walk out on.
+      measure = { at: fix.at, lat: fix.lat, lng: fix.lng, accM: fix.accM };
       distanceM += verdict.movedM;
 
       // Moving time is credited per interval, and NOT on `verdict.moving`.
@@ -118,6 +146,40 @@ export function foldBatch(state: FoldState, fixes: RawFix[]): FoldOutput {
         // `min` for a zero-length interval, where implied speed is null rather than large.
         movingMs += Math.min(dtMs, Math.round((verdict.movedM / doppler) * 1000));
       }
+    } else if (measure !== null && verdict.speedOk && !verdict.accOk) {
+      // A weak signal, measured over a longer ruler instead of thrown away.
+      //
+      // `accOk` failing does not mean the walker did not move — a phone inside a car
+      // reports 50-100 m because it cannot see the sky, and the drive is real. What it
+      // means is that any ONE step is smaller than its own error bar and summing those
+      // steps would sum the noise with them. So the displacement is taken from a HELD
+      // baseline, and credited only once it is unambiguous.
+      //
+      // Note `speedOk` is still required. Poor accuracy is a real displacement waiting
+      // for a longer ruler; a multipath teleport across a ridge is not, and no baseline
+      // makes it one.
+      const dispM = haversineM(measure.lat, measure.lng, fix.lat, fix.lng);
+      // The worse of the two ends, because the uncertainty in a displacement belongs to
+      // both. A null on the baseline simply does not raise the bar — the current fix is
+      // non-null here, or `accOk` would have passed.
+      const refAccM = Math.max(measure.accM ?? 0, fix.accM ?? 0);
+      const dtMs = fix.at - measure.at;
+
+      // Displacement alone is not enough. A bias that creeps 150 m over ten minutes
+      // clears any distance threshold eventually, and it is still not a journey; what
+      // separates it from a car is that the car covered the same ground in seconds.
+      const baselineSpeedMs = dtMs > 0 ? (dispM / dtMs) * 1000 : 0;
+      if (dispM >= MEASURE_ACC_K * refAccM && baselineSpeedMs >= STILL_SPEED_MS) {
+        distanceM += dispM;
+        // The whole span, because every fix inside it was credited nothing.
+        movingMs += dtMs;
+        measure = { at: fix.at, lat: fix.lat, lng: fix.lng, accM: fix.accM };
+      }
+    }
+
+    // The first point kept in a session is where both rulers start.
+    if (measure === null) {
+      measure = { at: fix.at, lat: fix.lat, lng: fix.lng, accM: fix.accM };
     }
 
     if (fix.altM !== null && Number.isFinite(fix.altM)) {
@@ -146,6 +208,7 @@ export function foldBatch(state: FoldState, fixes: RawFix[]): FoldOutput {
     state: {
       warmupFrom: state.warmupFrom,
       anchor,
+      measure,
       ascent,
       altWindow,
       distanceM,

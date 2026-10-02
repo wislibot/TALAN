@@ -39,6 +39,11 @@ export interface TrackSession {
   last_lng: number | null;
   last_alt_m: number | null;
   last_at: number | null;
+  /** The held baseline for weak-signal stretches. Null before the first point. */
+  measure_lat: number | null;
+  measure_lng: number | null;
+  measure_at: number | null;
+  measure_acc_m: number | null;
   /**
    * When the task last delivered a batch, whether or not anything survived the gate.
    *
@@ -612,6 +617,17 @@ export async function appendPoints(sessionId: string, fixes: RawFix[]): Promise<
           session.last_lat !== null && session.last_lng !== null && session.last_at !== null
             ? { at: session.last_at, lat: session.last_lat, lng: session.last_lng }
             : null,
+        measure:
+          session.measure_lat !== null &&
+          session.measure_lng !== null &&
+          session.measure_at !== null
+            ? {
+                at: session.measure_at,
+                lat: session.measure_lat,
+                lng: session.measure_lng,
+                accM: session.measure_acc_m,
+              }
+            : null,
         ascent: { refM: session.last_alt_m, ascentM: session.ascent_m },
         altWindow: tail.map((r) => r.alt_m as number).reverse(),
         distanceM: session.distance_m,
@@ -655,7 +671,8 @@ export async function appendPoints(sessionId: string, fixes: RawFix[]): Promise<
       await db.runAsync(
         `update track_sessions
             set point_count = ?, distance_m = ?, ascent_m = ?, moving_ms = ?,
-                last_lat = ?, last_lng = ?, last_alt_m = ?, last_at = ?
+                last_lat = ?, last_lng = ?, last_alt_m = ?, last_at = ?,
+                measure_lat = ?, measure_lng = ?, measure_at = ?, measure_acc_m = ?
           where id = ?`,
         [
           next.pointCount,
@@ -666,6 +683,12 @@ export async function appendPoints(sessionId: string, fixes: RawFix[]): Promise<
           last.lng,
           next.ascent.refM,
           last.at,
+          // The baseline, which is NOT `last` — it is held across every fix the receiver
+          // was unsure of, and only moves when a displacement has proved itself.
+          next.measure?.lat ?? null,
+          next.measure?.lng ?? null,
+          next.measure?.at ?? null,
+          next.measure?.accM ?? null,
           sessionId,
         ],
       );

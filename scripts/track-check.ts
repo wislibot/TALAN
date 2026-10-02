@@ -73,6 +73,7 @@ function freshState(startedAt = START): FoldState {
   return {
     warmupFrom: startedAt,
     anchor: null,
+    measure: null,
     ascent: { refM: null, ascentM: 0 },
     altWindow: [],
     distanceM: 0,
@@ -279,6 +280,99 @@ console.log('\nVehicle speed and smoothing');
   out.points.filter((p) => p.valid === 0).length >= 1 && out.state.distanceM < 200,
     out.points.filter((p) => p.valid === 0).length + ' flagged invalid, distance ' +
       out.state.distanceM.toFixed(0) + ' m',
+  );
+}
+
+// ------------------------------------------------- measuring through a weak signal
+//
+// A drive inside a car reports 50-100 m accuracy — a metal roof and metallised
+// windscreen cost the phone its view of the sky. Every such fix fails ACC_DEGRADED_M,
+// and when `valid` alone decided what counted, a 10 km drive added exactly 0 m and the
+// trip read as though recording had stopped. These four pin down the replacement: a
+// displacement is measured when it is unambiguously larger than the error bars on it,
+// whatever those error bars are, and not otherwise.
+{
+  // 60 km/h with 60 m accuracy: each 3 s step is 50 m, smaller than its own error bar,
+  // but three of them are not.
+  const CAR_MS = 60 / 3.6;
+  const STEP_M = CAR_MS * 3;
+  const fixes = Array.from({ length: 60 }, (_, i) =>
+    fix(i, { northM: i * STEP_M, accM: 60, speedMs: CAR_MS }),
+  );
+  const out = foldBatch(freshState(), fixes);
+  const truth = (fixes.length - 1) * STEP_M;
+  check(
+    'a drive through a weak signal still counts toward distance',
+    out.state.distanceM > truth * 0.85,
+    `${(CAR_MS * 3.6).toFixed(0)} km/h at 60 m accuracy → ${out.state.distanceM.toFixed(0)} m ` +
+      `of a real ${truth.toFixed(0)} m (was 0 m when the accuracy gate decided this)`,
+  );
+}
+
+{
+  // The same weak signal, standing still. Wander inside the error bars is not travel,
+  // and this is the case the old flat gate existed to protect.
+  const fixes = Array.from({ length: 2_000 }, (_, i) =>
+    fix(i, { northM: Math.sin(i * 2.399963) * 50, accM: 60, speedMs: 0 }),
+  );
+  const out = foldBatch(freshState(), fixes);
+  check(
+    'a parked phone on a weak signal still travels nowhere',
+    out.state.distanceM < 50,
+    `±50 m of wander at 60 m accuracy over ${((fixes.length * 3) / 60).toFixed(0)} min → ` +
+      `${out.state.distanceM.toFixed(1)} m`,
+  );
+}
+
+{
+  // Drift that does escape the error bars, but takes ten minutes to do it. A bias that
+  // creeps is still not a journey, and displacement alone cannot tell them apart.
+  const fixes = Array.from({ length: 200 }, (_, i) =>
+    fix(i, { northM: i * 0.75, accM: 60, speedMs: 0 }), // 150 m over 10 min = 0.25 m/s
+  );
+  const out = foldBatch(freshState(), fixes);
+  check(
+    'slow drift beyond the error bars is still not travel',
+    out.state.distanceM === 0,
+    `150 m over 10 min (0.25 m/s) at 60 m accuracy → ${out.state.distanceM.toFixed(1)} m`,
+  );
+}
+
+{
+  // The baseline has to outlive a batch, which is the entire reason it is a column on
+  // the session row. The OS hands over five fixes at a time; a baseline that reset on
+  // each delivery would never see a displacement big enough to credit, and the drive
+  // above would silently go back to measuring nothing.
+  const CAR_MS = 60 / 3.6;
+  const STEP_M = CAR_MS * 3;
+  const fixes = Array.from({ length: 60 }, (_, i) =>
+    fix(i, { northM: i * STEP_M, accM: 60, speedMs: CAR_MS }),
+  );
+  const whole = foldBatch(freshState(), fixes);
+
+  let state = freshState();
+  for (let i = 0; i < fixes.length; i += 5) state = foldBatch(state, fixes.slice(i, i + 5)).state;
+
+  check(
+    'a weak-signal baseline survives the batch boundary',
+    Math.abs(state.distanceM - whole.state.distanceM) < 1,
+    `${(fixes.length / 5).toFixed(0)} batches of 5 → ${state.distanceM.toFixed(0)} m, ` +
+      `one batch of ${fixes.length} → ${whole.state.distanceM.toFixed(0)} m`,
+  );
+}
+
+{
+  // The guard that matters most: a walk the receiver was confident about must be
+  // measured exactly as it was before any of this existed.
+  const STEP_M = 9;
+  const fixes = Array.from({ length: 120 }, (_, i) => fix(i, { northM: i * STEP_M, accM: 8 }));
+  const out = foldBatch(freshState(), fixes);
+  const truth = (fixes.length - 1) * STEP_M;
+  check(
+    'a confident walk is measured step by step, unchanged',
+    Math.abs(out.state.distanceM - truth) < truth * 0.005 && out.points.every((p) => p.valid === 1),
+    `${truth} m walked at 8 m accuracy → ${out.state.distanceM.toFixed(2)} m, ` +
+      `${out.points.filter((p) => p.valid === 0).length} flagged`,
   );
 }
 

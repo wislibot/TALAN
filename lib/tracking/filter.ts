@@ -41,8 +41,30 @@ export type Verdict =
       keep: true;
       /** 0 when standing still — the difference between elapsed and moving time. */
       moving: boolean;
-      /** 0 when the fix is not trustworthy enough to measure with. */
+      /**
+       * 0 when the fix is not trustworthy enough to draw as a confident line.
+       *
+       * This is a statement about the FIX, and it is what the map reads. It is no longer
+       * what decides whether the point counts toward distance: see `accOk` below and the
+       * baseline in `fold.ts`.
+       */
       valid: boolean;
+      /**
+       * Whether the fix's own reported accuracy is good enough to measure step by step.
+       *
+       * Separated from `valid` so the fold can treat a weak stretch as something to
+       * measure over a longer baseline rather than something to discard — a drive with a
+       * poor sky view is a real journey, not an error.
+       */
+      accOk: boolean;
+      /**
+       * Whether the step from the anchor is physically possible.
+       *
+       * A multipath teleport must not be measured with at ANY baseline — unlike poor
+       * accuracy, a jump across a ridge is not a real displacement waiting for a longer
+       * ruler.
+       */
+      speedOk: boolean;
       /** Metres from the anchor. 0 for the first point of a session. */
       movedM: number;
       /** m/s implied by anchor→fix, or null when there is no anchor. */
@@ -82,10 +104,14 @@ export function classify(
   if (anchor === null) {
     // First accepted point: the anchor everything else is measured from. Nothing to
     // compare against, so it is kept and trusted on accuracy alone.
+    const firstAccOk = fix.accM === null || fix.accM <= ACC_DEGRADED_M;
     return {
       keep: true,
       moving: (fix.speedMs ?? 0) >= STILL_SPEED_MS,
-      valid: fix.accM === null || fix.accM <= ACC_DEGRADED_M,
+      valid: firstAccOk,
+      accOk: firstAccOk,
+      // Nothing to measure against yet, so nothing to disprove.
+      speedOk: true,
       movedM: 0,
       impliedSpeedMs: null,
     };
@@ -125,6 +151,8 @@ export function classify(
     keep: true,
     moving: speedForMoving >= STILL_SPEED_MS,
     valid: accOk && speedOk,
+    accOk,
+    speedOk,
     movedM,
     impliedSpeedMs,
   };

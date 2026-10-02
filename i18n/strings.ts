@@ -704,9 +704,16 @@ export const en = {
     detailTitle: 'Recorded track',
     delete: 'Delete this track',
     deleted: 'Track deleted',
-    /** Shown on a track whose points were partly unusable. */
+    /**
+     * Shown on a track whose points were partly unusable.
+     *
+     * It no longer promises those stretches are uncounted, because they are: a drive with
+     * the sky blocked is a real journey, and it is measured over a longer baseline rather
+     * than discarded. The dashes still mean "do not trust this line to the metre", which
+     * is the honest thing for the map to say and a different claim entirely.
+     */
     degradedNote:
-      '{n}% of this track was recorded with a weak GPS fix. Those parts are drawn dashed and are not counted in the distance.',
+      '{n}% of this track was recorded with a weak GPS fix. Those parts are drawn dashed — the distance is still counted, but the line through them is approximate.',
   },
 
   /**
@@ -1287,7 +1294,7 @@ export const zh: Strings = {
     detailTitle: '記錄的軌跡',
     delete: '刪除這條軌跡',
     deleted: '軌跡已刪除',
-    degradedNote: '這條軌跡有 {n}% 的訊號較弱，那些段落以虛線顯示，且不計入距離。',
+    degradedNote: '這條軌跡有 {n}% 的訊號較弱，那些段落以虛線顯示；距離仍會計入，但該段路線僅供參考。',
   },
 
   shareCard: {

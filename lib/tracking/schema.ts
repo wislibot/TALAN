@@ -21,6 +21,10 @@ export const CREATE_SQL = [
   `  ascent_m           real    not null default 0,`,
   `  moving_ms          integer not null default 0,`,
   `  last_lat real, last_lng real, last_alt_m real, last_at integer,`,
+  // The held baseline a weak-signal stretch is measured from — see MEASURE_ACC_K. It has
+  // to outlive a batch because a drive does: a baseline that reset every 15 s would never
+  // accumulate the displacement that proves the movement was real.
+  `  measure_lat real, measure_lng real, measure_at integer, measure_acc_m real,`,
   `  last_batch_at      integer,`,
   // When the location service last (re)started — the moment the GNSS lock went cold.
   // Null on a row written before the column existed; read as `started_at` then.
@@ -70,6 +74,29 @@ export const ADDED_COLUMNS: { table: string; column: string; ddl: string }[] = [
     table: 'track_sessions',
     column: 'service_started_at',
     ddl: 'alter table track_sessions add column service_started_at integer',
+  },
+  // Null on a recording that was already open when the app updated. The fold seeds the
+  // baseline from the next point it keeps, so such a track measures weak stretches from
+  // mid-journey rather than not at all.
+  {
+    table: 'track_sessions',
+    column: 'measure_lat',
+    ddl: 'alter table track_sessions add column measure_lat real',
+  },
+  {
+    table: 'track_sessions',
+    column: 'measure_lng',
+    ddl: 'alter table track_sessions add column measure_lng real',
+  },
+  {
+    table: 'track_sessions',
+    column: 'measure_at',
+    ddl: 'alter table track_sessions add column measure_at integer',
+  },
+  {
+    table: 'track_sessions',
+    column: 'measure_acc_m',
+    ddl: 'alter table track_sessions add column measure_acc_m real',
   },
 ];
 

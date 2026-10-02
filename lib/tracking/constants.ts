@@ -39,6 +39,28 @@ export const ACC_DEGRADED_M = 50;
  * case, not an error.
  */
 export const MAX_SPEED_MS = 35;
+/**
+ * How many accuracy radii a displacement must cover before a weak-signal stretch is
+ * measured with.
+ *
+ * `ACC_DEGRADED_M` answers "is this fix precise?", which is the right question for
+ * drawing and the wrong one for distance. A phone inside a car reports 50-100 m — a
+ * metal roof and metallised windscreen cost it its view of the sky — so every fix on a
+ * drive failed that gate and `fold.ts` added nothing for the whole journey. The trip
+ * read as though recording had stopped, which is the same failure the MAX_SPEED_MS note
+ * above describes, arriving by a different route.
+ *
+ * The question distance actually needs is whether the MOVEMENT is larger than the error
+ * bars on it. One 50 m step inside a 60 m circle proves nothing; three of them in a row
+ * do. So a weak stretch is measured from a held baseline rather than step by step, and
+ * only once the displacement from it clears this many accuracy radii.
+ *
+ * Two, because the error is a 2D radius: a stationary phone's wander exceeds twice its
+ * own reported accuracy only about one sample in eight, and `STILL_SPEED_MS` catches the
+ * slow bias creep that does. One would let a parked phone drift kilometres overnight,
+ * which is the exact failure `MIN_MOVE_M` exists to prevent.
+ */
+export const MEASURE_ACC_K = 2;
 /** Below this the walker is standing still — `moving = 0`. */
 export const STILL_SPEED_MS = 0.5;
 /** Median window over altitude before summing ascent. GNSS altitude is tens of metres off. */
