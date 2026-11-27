@@ -1,0 +1,20 @@
+{
+  "name": "E220-900T22D UART model",
+  "author": "TALAN",
+  "pins": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "GND",
+    "VCC",
+    "AUX",
+    "TXD",
+    "RXD",
+    "M1",
+    "M0"
+  ]
+}

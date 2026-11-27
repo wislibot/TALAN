@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1060" role="img" aria-labelledby="title desc">
+  <title id="title">TALAN ESP-32S to E220-900T22D wiring</title>
+  <desc id="desc">Seven direct connections: ESP 3V3 to E220 VCC, GPIO27 to AUX, GPIO26 receive to E220 TXD, GPIO25 transmit to E220 RXD, GPIO33 to M1, GPIO32 to M0, and GND to GND.</desc>
+  <style>
+    .bg { fill:#f7f9fc } .panel { fill:#fff; stroke:#d6deea; stroke-width:2 }
+    .board { fill:#172231; stroke:#2e4055; stroke-width:2 }
+    .module { fill:#203a31; stroke:#355746; stroke-width:2 }
+    .title { fill:#142032; font-weight:700; font-size:36px; font-family:Arial,sans-serif }
+    .subtitle { fill:#5c6a7b; font-size:18px; font-family:Arial,sans-serif }
+    .boxtitle { fill:#fff; font-weight:700; font-size:25px; font-family:Arial,sans-serif }
+    .boxsub { fill:#c5d2df; font-size:17px; font-family:Arial,sans-serif }
+    .pin { fill:#fff; font-weight:700; font-size:20px; font-family:Arial,sans-serif }
+    .number { fill:#617187; font-weight:700; font-size:17px; font-family:Arial,sans-serif }
+    .small { fill:#526174; font-size:17px; font-family:Arial,sans-serif }
+    .tiny { fill:#69788b; font-size:15px; font-family:Arial,sans-serif }
+    .wire { fill:none; stroke-width:5; stroke-linecap:round }
+    .dot { stroke:#fff; stroke-width:3 }
+    .power { stroke:#e65656; fill:#e65656 } .aux { stroke:#e8af23; fill:#e8af23 }
+    .rx { stroke:#e98637; fill:#e98637 } .tx { stroke:#24a978; fill:#24a978 }
+    .m1 { stroke:#8a6ce0; fill:#8a6ce0 } .m0 { stroke:#4298de; fill:#4298de }
+    .ground { stroke:#3d5168; fill:#3d5168 }
+  </style>
+  <rect class="bg" width="1600" height="1060"/>
+  <text class="title" x="90" y="74">ESP-32S ↔ E220-900T22D</text>
+  <text class="subtitle" x="90" y="111">Wiring for the current TALAN firmware · repeat for each relay · symbolic pin positions</text>
+  <rect class="panel" x="60" y="150" width="1480" height="720" rx="28"/>
+
+  <!-- The two devices are symbols, so the horizontal rows describe electrical nets rather than physical header order. -->
+  <rect class="board" x="92" y="209" width="363" height="625" rx="24"/>
+  <text class="boxtitle" x="125" y="258">NodeMCU-32S</text>
+  <text class="boxsub" x="125" y="288">ESP-32S kit · 3.3 V logic</text>
+  <rect x="216" y="782" width="112" height="28" rx="5" fill="#a6b4c2"/>
+  <text x="236" y="774" fill="#b8c8d7" font-family="Arial,sans-serif" font-size="14">USB end</text>
+  <rect class="module" x="1150" y="209" width="358" height="625" rx="24"/>
+  <text class="boxtitle" x="1180" y="258">E220-900T22D</text>
+  <text class="boxsub" x="1180" y="288">Ebyte UART LoRa module</text>
+  <circle cx="1329" cy="770" r="20" fill="none" stroke="#c5aa61" stroke-width="5"/>
+  <text x="1257" y="815" fill="#c8d9ce" font-family="Arial,sans-serif" font-size="14">Attach antenna</text>
+
+  <!-- Pin rows. Signal direction is expressed by the RX/TX labels, not an arrow on the wire. -->
+  <text class="pin" x="126" y="357">3V3</text><text class="pin" x="1184" y="357">VCC</text>
+  <text class="pin" x="126" y="437">GPIO27 · AUX input</text><text class="pin" x="1184" y="437">AUX</text>
+  <text class="pin" x="126" y="517">GPIO26 · UART RX</text><text class="pin" x="1184" y="517">TXD</text>
+  <text class="pin" x="126" y="597">GPIO25 · UART TX</text><text class="pin" x="1184" y="597">RXD</text>
+  <text class="pin" x="126" y="677">GPIO33 · mode</text><text class="pin" x="1184" y="677">M1</text>
+  <text class="pin" x="126" y="757">GPIO32 · mode</text><text class="pin" x="1184" y="757">M0</text>
+  <text class="pin" x="126" y="817">GND</text><text class="pin" x="1184" y="817">GND</text>
+
+  <path class="wire power" d="M455 350 H1150"/>
+  <path class="wire aux" d="M455 430 H1150"/>
+  <path class="wire rx" d="M455 510 H1150"/>
+  <path class="wire tx" d="M455 590 H1150"/>
+  <path class="wire m1" d="M455 670 H1150"/>
+  <path class="wire m0" d="M455 750 H1150"/>
+  <path class="wire ground" d="M455 810 H1150"/>
+
+  <rect x="496" y="626" width="500" height="83" rx="14" fill="#f3f7fb" stroke="#dce5ee"/>
+  <text x="517" y="656" class="small">TX and RX cross by function:</text>
+  <text x="517" y="682" class="small">ESP RX ← E220 TXD    ·    ESP TX → E220 RXD</text>
+
+  <rect x="60" y="900" width="1480" height="123" rx="23" fill="#eaf1f8"/>
+  <text x="90" y="938" fill="#1d3047" font-family="Arial,sans-serif" font-size="19" font-weight="700">Important when building</text>
+  <text x="90" y="969" class="small">Use the printed GPIO labels on your board. Connect the UART signals directly; no pull-ups are needed for 3.3 V logic.</text>
+  <text x="90" y="997" class="small">Power the radio from a stable 3.3 V supply with enough transmit-current margin; connect both grounds and attach the antenna.</text>
+</svg>

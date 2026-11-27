@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="740" viewBox="0 0 1000 740"><rect width="1000" height="740" fill="white" /><g transform="translate(0 0)"><rect x="20" y="65" width="240" height="295" rx="10" class="shape" stroke="#222" stroke-width="2" fill="#fff" />
+<text x="45" y="105" class="label" font-family="Arial" font-size="18" fill="#222" font-weight="650">NodeMCU-32S</text><text x="45" y="133" class="small muted" font-family="Arial" font-size="15" fill="#666">GPIO labels, not pin numbers</text>
+<text x="45" y="185" class="pin" font-family="Arial" font-size="19" fill="#222" font-weight="700">P19 / GPIO19</text><circle cx="260" cy="180" r="5" class="shape" stroke="#222" stroke-width="2" fill="#fff" />
+<path d="M265 180 H350" class="wire" stroke="#222" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" /><rect x="350" y="167" width="92" height="26" class="shape" stroke="#222" stroke-width="2" fill="#fff" />
+<text x="354" y="147" class="label" font-family="Arial" font-size="18" fill="#222" font-weight="650">330 Ω</text>
+<path d="M442 180 H590" class="wire" stroke="#222" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M590 160 L590 200 L628 180 Z" class="shape" stroke="#222" stroke-width="2" fill="#fff" /><path d="M632 157 V203" class="wire" stroke="#222" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M611 148 L631 128 M624 154 L644 134 M631 128 L623 130 M631 128 L629 136 M644 134 L636 136 M644 134 L642 142" class="wire" stroke="#222" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<text x="655" y="140" class="label" font-family="Arial" font-size="18" fill="#222" font-weight="650">External LED</text>
+<text x="485" y="225" class="small" font-family="Arial" font-size="15" fill="#222">A · LONG leg (+)</text>
+<text x="655" y="225" class="small" font-family="Arial" font-size="15" fill="#222">K · SHORT leg (−)</text>
+<path d="M632 180 H930 V212 M913 212 H947 M919 220 H941 M925 228 H935" class="wire" stroke="#222" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<text x="903" y="255" class="small" font-family="Arial" font-size="15" fill="#222">GND</text>
+<text x="45" y="295" class="pin" font-family="Arial" font-size="19" fill="#222" font-weight="700">P18 / GPIO18</text><circle cx="260" cy="290" r="5" class="shape" stroke="#222" stroke-width="2" fill="#fff" />
+<path d="M265 290 H570 M640 290 H840 V320 M823 320 H857 M829 328 H851 M835 336 H845" class="wire" stroke="#222" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<circle cx="570" cy="290" r="5" class="shape" stroke="#222" stroke-width="2" fill="#fff" /><circle cx="640" cy="290" r="5" class="shape" stroke="#222" stroke-width="2" fill="#fff" /><path d="M574 287 L632 260" class="wire" stroke="#222" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<text x="543" y="337" class="label" font-family="Arial" font-size="18" fill="#222" font-weight="650">Pushbutton</text><text x="528" y="363" class="small muted" font-family="Arial" font-size="15" fill="#666">Normally open · press to GND</text>
+<text x="814" y="363" class="small" font-family="Arial" font-size="15" fill="#222">GND</text>
+<path d="M310 290 V270 M310 250 V230" class="wire dashed" stroke="#222" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" /><text x="294" y="217" class="small muted" font-family="Arial" font-size="15" fill="#666">↑ internal pull-up</text>
+<text x="45" y="330" class="small" font-family="Arial" font-size="15" fill="#222">Use any GND header</text>
+<text x="20" y="30" class="small muted" font-family="Arial" font-size="15" fill="#666">LED gets its positive drive from GPIO19 through the resistor. No separate LED wire to 3V3 or 5V.</text>
+</g><g transform="translate(0 430)"><path d="M160 125 V80 A55 55 0 0 1 270 80 V125 Z" class="shape" stroke="#222" stroke-width="2" fill="#fff" />
+<path d="M153 125 H277 V136 H153 Z" class="shape" stroke="#222" stroke-width="2" fill="#fff" />
+<path d="M270 94 V125" stroke="#db5540" stroke-width="5" />
+<path d="M189 136 V221 M240 136 V185" class="wire" stroke="#222" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<text x="70" y="248" class="label" font-family="Arial" font-size="18" fill="#222" font-weight="650">Long = anode (+)</text>
+<text x="265" y="215" class="label" font-family="Arial" font-size="18" fill="#222" font-weight="650">Short = cathode (−)</text>
+<path d="M282 105 H330" class="wire" stroke="#222" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" /><text x="336" y="111" class="small" font-family="Arial" font-size="15" fill="#222">Flat edge</text>
+<text x="36" y="25" class="small muted" font-family="Arial" font-size="15" fill="#666">Typical untrimmed, two-leg LED</text>
+</g><g transform="translate(520 430)"><rect x="130" y="45" width="190" height="170" rx="8" class="shape" stroke="#222" stroke-width="2" fill="#fff" />
+<circle cx="225" cy="130" r="36" class="shape" stroke="#222" stroke-width="2" fill="#fff" />
+<path d="M100 75 H158 V185 H100 M350 75 H292 V185 H350" class="wire" stroke="#222" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<circle cx="100" cy="75" r="5" class="shape" stroke="#222" stroke-width="2" fill="#fff" /><circle cx="100" cy="185" r="5" class="shape" stroke="#222" stroke-width="2" fill="#fff" />
+<circle cx="350" cy="75" r="5" class="shape" stroke="#222" stroke-width="2" fill="#fff" /><circle cx="350" cy="185" r="5" class="shape" stroke="#222" stroke-width="2" fill="#fff" />
+<path d="M158 130 H190 M260 130 H292" class="wire" stroke="#222" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<path id="contact" d="M190 130 L251 102" class="wire" stroke="#222" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<text x="65" y="63" class="small" font-family="Arial" font-size="15" fill="#222">A1</text><text x="65" y="211" class="small" font-family="Arial" font-size="15" fill="#222">A2</text>
+<text x="358" y="63" class="small" font-family="Arial" font-size="15" fill="#222">B1</text><text x="358" y="211" class="small" font-family="Arial" font-size="15" fill="#222">B2</text>
+<text x="18" y="120" class="small" font-family="Arial" font-size="15" fill="#222">GPIO18</text><path d="M43 106 V75 H95" class="wire" stroke="#222" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<text x="369" y="157" class="small" font-family="Arial" font-size="15" fill="#222">GND</text><path d="M355 185 H396 V167" class="wire" stroke="#222" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" />
+<text x="92" y="245" class="small muted" font-family="Arial" font-size="15" fill="#666">Pair A joined · pair B joined · press joins A to B</text>
+</g></svg>

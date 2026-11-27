@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NodeMCU-32S · LED and test button</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:24px;background:var(--background,#fafafa);color:var(--foreground,#171717);font:15px/1.5 var(--font-sans,system-ui,sans-serif)}main{max-width:1040px;margin:auto}h1{font-size:25px;letter-spacing:-.6px;margin:0 0 8px}h2{font-size:18px;margin:0 0 12px}p{margin:8px 0}.sub{color:var(--muted-foreground,#60646b)}.card{background:var(--card,#fff);color:var(--card-foreground,#171717);border:1px solid var(--border,#ddd);border-radius:12px;padding:20px;margin:18px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.grid .card{margin:0}svg{display:block;width:100%;height:auto}svg text{fill:var(--foreground,#171717);font-family:system-ui,sans-serif}svg .muted{fill:var(--muted-foreground,#60646b)}.wire{stroke:var(--foreground,#171717);stroke-width:3;fill:none;stroke-linejoin:round;stroke-linecap:round}.shape{stroke:var(--foreground,#171717);stroke-width:2;fill:var(--card,#fff)}.dashed{stroke-dasharray:5 5}.label{font-size:18px;font-weight:650}.small{font-size:15px}.pin{font-size:19px;font-weight:700}.note{padding:10px 14px;background:var(--muted,#f0f1f3);color:var(--foreground,#171717);border-radius:7px}code{font:14px var(--font-mono,monospace)}button{background:var(--secondary,#eee);color:var(--secondary-foreground,#171717);border:1px solid var(--border,#ddd);padding:9px 15px;border-radius:7px;font:inherit;cursor:pointer}button:hover{background:var(--accent,#e7e7ed);color:var(--accent-foreground,#171717)}button:focus-visible{outline:3px solid var(--ring,#2780ff)}.sources{font-size:12px;color:var(--muted-foreground,#60646b)}a{color:var(--primary,#265cbd)}@media(max-width:660px){body{padding:14px}.grid{grid-template-columns:1fr}.card{padding:13px}h1{font-size:22px}}@media print{button,.sources{display:none}.card{break-inside:avoid}body{padding:0}}
+</style></head><body><main>
+<h1>Connect an LED and a pushbutton</h1>
+<p class="sub">NodeMCU-32S ESP32 · add the same circuit to either LoRa unit. Disconnect power while wiring.</p>
+<div class="card">
+<h2>1 · Wire these three ESP32 pins</h2>
+<svg viewBox="0 0 1000 400" role="img" aria-label="GPIO19 to 330 ohm resistor to LED long anode leg; LED short cathode leg to GND. GPIO18 through normally open pushbutton to GND. Internal pull-up to 3.3 volts enabled in firmware.">
+<rect x="20" y="65" width="240" height="295" rx="10" class="shape"/>
+<text x="45" y="105" class="label">NodeMCU-32S</text><text x="45" y="133" class="small muted">GPIO labels, not pin numbers</text>
+<text x="45" y="185" class="pin">P19 / GPIO19</text><circle cx="260" cy="180" r="5" class="shape"/>
+<path d="M265 180 H350" class="wire"/><rect x="350" y="167" width="92" height="26" class="shape"/>
+<text x="354" y="147" class="label">330 Ω</text>
+<path d="M442 180 H590" class="wire"/>
+<path d="M590 160 L590 200 L628 180 Z" class="shape"/><path d="M632 157 V203" class="wire"/>
+<path d="M611 148 L631 128 M624 154 L644 134 M631 128 L623 130 M631 128 L629 136 M644 134 L636 136 M644 134 L642 142" class="wire"/>
+<text x="655" y="140" class="label">External LED</text>
+<text x="485" y="225" class="small">A · LONG leg (+)</text>
+<text x="655" y="225" class="small">K · SHORT leg (−)</text>
+<path d="M632 180 H930 V212 M913 212 H947 M919 220 H941 M925 228 H935" class="wire"/>
+<text x="903" y="255" class="small">GND</text>
+<text x="45" y="295" class="pin">P18 / GPIO18</text><circle cx="260" cy="290" r="5" class="shape"/>
+<path d="M265 290 H570 M640 290 H840 V320 M823 320 H857 M829 328 H851 M835 336 H845" class="wire"/>
+<circle cx="570" cy="290" r="5" class="shape"/><circle cx="640" cy="290" r="5" class="shape"/><path d="M574 287 L632 260" class="wire"/>
+<text x="543" y="337" class="label">Pushbutton</text><text x="528" y="363" class="small muted">Normally open · press to GND</text>
+<text x="814" y="363" class="small">GND</text>
+<path d="M310 290 V270 M310 250 V230" class="wire dashed"/><text x="294" y="217" class="small muted">↑ internal pull-up</text>
+<text x="45" y="330" class="small">Use any GND header</text>
+<text x="20" y="30" class="small muted">LED gets its positive drive from GPIO19 through the resistor. No separate LED wire to 3V3 or 5V.</text>
+</svg>
+<p class="note"><strong>GPIO19 → 330 Ω resistor → LED long leg.</strong> LED short leg → GND.<br><strong>GPIO18 → button contact A.</strong> Button contact B → GND. Internal pull-up enabled in the prepared firmware.</p>
+</div>
+<div class="grid">
+<section class="card"><h2>2 · Which LED leg is which?</h2>
+<svg viewBox="0 0 460 265" role="img" aria-label="Physical LED with longer positive anode leg on left and shorter negative cathode leg on right, flat package edge at cathode.">
+
+<path d="M160 125 V80 A55 55 0 0 1 270 80 V125 Z" class="shape"/>
+<path d="M153 125 H277 V136 H153 Z" class="shape"/>
+<path d="M270 94 V125" stroke="#db5540" stroke-width="5"/>
+<path d="M189 136 V221 M240 136 V185" class="wire"/>
+<text x="70" y="248" class="label">Long = anode (+)</text>
+<text x="265" y="215" class="label">Short = cathode (−)</text>
+<path d="M282 105 H330" class="wire"/><text x="336" y="111" class="small">Flat edge</text>
+<text x="36" y="25" class="small muted">Typical untrimmed, two-leg LED</text>
+</svg>
+<p>The <strong>flat edge</strong> on the LED rim usually marks the short, negative leg. If the legs were cut, confirm polarity with your meter’s diode mode.</p>
+</section>
+<section class="card"><h2>3 · Four legs, two contacts</h2>
+<svg viewBox="0 0 460 265" role="img" aria-label="Illustrative button top view with pair A1 and A2 joined, pair B1 and B2 joined. GPIO18 on A1 and GND on diagonal B2. Press bridges the two pairs.">
+<rect x="130" y="45" width="190" height="170" rx="8" class="shape"/>
+<circle cx="225" cy="130" r="36" class="shape"/>
+<path d="M100 75 H158 V185 H100 M350 75 H292 V185 H350" class="wire"/>
+<circle cx="100" cy="75" r="5" class="shape"/><circle cx="100" cy="185" r="5" class="shape"/>
+<circle cx="350" cy="75" r="5" class="shape"/><circle cx="350" cy="185" r="5" class="shape"/>
+<path d="M158 130 H190 M260 130 H292" class="wire"/>
+<path id="contact" d="M190 130 L251 102" class="wire"/>
+<text x="65" y="63" class="small">A1</text><text x="65" y="211" class="small">A2</text>
+<text x="358" y="63" class="small">B1</text><text x="358" y="211" class="small">B2</text>
+<text x="18" y="120" class="small">GPIO18</text><path d="M43 106 V75 H95" class="wire"/>
+<text x="369" y="157" class="small">GND</text><path d="M355 185 H396 V167" class="wire"/>
+<text x="92" y="245" class="small muted">Pair A joined · pair B joined · press joins A to B</text>
+</svg>
+<button id="press" type="button" aria-pressed="false">Show button pressed</button>
+<p id="button-state" class="small">Released: GPIO18 reads HIGH.</p>
+<p class="sub">Illustrative orientation, not a pin-number standard. Rotate your button to match the verified pairs. For a standard four-leg tactile switch, diagonal legs normally select opposite contacts.</p>
+</section>
+</div>
+<div class="card"><h2>Check the button before connecting</h2>
+<p>With power disconnected, use continuity mode: the two legs in one pair beep even without pressing. Across the two different pairs, the meter should beep <strong>only while pressed</strong>. Use one leg from each pair; the other two legs can stay unused.</p>
+<p><strong>Prepared behavior:</strong> one press sends one LoRa test packet. Receive LED (GPIO19): one flash per valid packet received. The board’s built-in blue LED (GPIO2) pulses once per transmitted packet and twice at startup when the E220 is ready. Button support requires the newly prepared firmware; the version already flashed uses the USB <code>t</code> command.</p>
+</div>
+<p class="sources">References: <a href="https://support.arduino.cc/hc/en-us/articles/360021532580-How-are-the-LEDs-represented-in-the-Starter-Kit-projects-book">Arduino LED polarity</a> · <a href="https://docs.espressif.com/projects/arduino-esp32/en/latest/api/gpio.html">Espressif GPIO pull-ups</a>. Assumption: standard normally open four-leg tactile pushbutton; a cross-shaped D-pad or illuminated switch needs its own pinout.</p>
+</main><script>
+const button=document.getElementById('press');button.onclick=()=>{const pressed=button.getAttribute('aria-pressed')!=='true';button.setAttribute('aria-pressed',String(pressed));button.textContent=pressed?'Show button released':'Show button pressed';document.getElementById('contact').setAttribute('d',pressed?'M190 130 H260':'M190 130 L251 102');document.getElementById('button-state').textContent=pressed?'Pressed: GPIO18 connects to GND and reads LOW.':'Released: GPIO18 reads HIGH.'};
+</script></body></html>

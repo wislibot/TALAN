@@ -1,0 +1,4 @@
+<resources>
+    <string name="stopped">Stopped</string>
+    <string name="starting">Starting location sharing…</string>
+</resources>

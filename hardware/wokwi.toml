@@ -1,0 +1,8 @@
+[wokwi]
+version = 1
+firmware = 'build/wokwi/TalanRelay.ino.merged.bin'
+elf = 'build/wokwi/TalanRelay.ino.elf'
+
+[[chip]]
+name = 'e220'
+binary = 'chips/e220.chip.wasm'

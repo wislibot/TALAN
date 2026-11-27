@@ -1,0 +1,238 @@
+{
+  "version": 1,
+  "author": "TALAN",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp32",
+      "top": 40,
+      "left": 300,
+      "attrs": {}
+    },
+    {
+      "type": "chip-e220",
+      "id": "e220",
+      "top": 90,
+      "left": 100,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 130.35,
+      "left": 430,
+      "attrs": {
+        "value": "330"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led1",
+      "top": 94,
+      "left": 505,
+      "attrs": {
+        "color": "red",
+        "label": "RX",
+        "flip": "1"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn1",
+      "top": 167,
+      "left": 440,
+      "attrs": {
+        "color": "green",
+        "label": "TEST",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r2",
+      "top": 254.35,
+      "left": 440,
+      "attrs": {
+        "value": "330"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "txled",
+      "top": 218,
+      "left": 505,
+      "attrs": {
+        "color": "blue",
+        "label": "TX (on-board)",
+        "flip": "1"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "note",
+      "top": 320,
+      "left": 90,
+      "attrs": {
+        "text": "E220 (manual pin no.)       ESP32\n1 M0  -> GPIO32     2 M1  -> GPIO33\n3 RXD -> GPIO25     4 TXD -> GPIO26\n5 AUX -> GPIO27     6 VCC -> 3V3     7 GND -> GND\nRX LED: GPIO19 -> 330R -> long leg | short leg -> GND\nTEST button: GPIO18 -> button -> GND\nTX LED: GPIO2 = NodeMCU on-board blue LED (drawn here)\nGeneric E220 symbol; antenna not drawn"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "esp32:32",
+      "e220:M0",
+      "blue",
+      [
+        "h-30",
+        "*",
+        "h30"
+      ]
+    ],
+    [
+      "esp32:33",
+      "e220:M1",
+      "purple",
+      [
+        "h-30",
+        "*",
+        "h30"
+      ]
+    ],
+    [
+      "esp32:25",
+      "e220:RXD",
+      "green",
+      [
+        "h-30",
+        "*",
+        "h30"
+      ]
+    ],
+    [
+      "esp32:26",
+      "e220:TXD",
+      "orange",
+      [
+        "h-30",
+        "*",
+        "h30"
+      ]
+    ],
+    [
+      "esp32:27",
+      "e220:AUX",
+      "gold",
+      [
+        "h-30",
+        "*",
+        "h30"
+      ]
+    ],
+    [
+      "esp32:GND.1",
+      "e220:GND",
+      "black",
+      [
+        "h-30",
+        "*",
+        "h30"
+      ]
+    ],
+    [
+      "esp32:3V3",
+      "e220:VCC",
+      "red",
+      [
+        "h-20",
+        "v-45",
+        "h-204.6",
+        "v226.2",
+        "*",
+        "v75.6",
+        "h12"
+      ]
+    ],
+    [
+      "esp32:19",
+      "r1:1",
+      "magenta",
+      []
+    ],
+    [
+      "r1:2",
+      "led1:A",
+      "magenta",
+      []
+    ],
+    [
+      "esp32:18",
+      "btn1:1.l",
+      "limegreen",
+      [
+        "h10",
+        "v34.4"
+      ]
+    ],
+    [
+      "esp32:2",
+      "r2:1",
+      "dodgerblue",
+      [
+        "h25",
+        "v56.8"
+      ]
+    ],
+    [
+      "r2:2",
+      "txled:A",
+      "dodgerblue",
+      []
+    ],
+    [
+      "esp32:GND.3",
+      "led1:C",
+      "black",
+      [
+        "h10",
+        "v-60",
+        "h159.2",
+        "v87.6",
+        "h-40"
+      ]
+    ],
+    [
+      "led1:C",
+      "btn1:2.r",
+      "black",
+      [
+        "v18",
+        "h40",
+        "v45"
+      ]
+    ],
+    [
+      "btn1:2.r",
+      "txled:C",
+      "black",
+      [
+        "h63",
+        "v73",
+        "h-40"
+      ]
+    ],
+    [
+      "esp32:TX",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "esp32:RX",
+      "$serialMonitor:TX",
+      "",
+      []
+    ]
+  ],
+  "dependencies": {}
+}
